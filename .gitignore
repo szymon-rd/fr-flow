@@ -1,0 +1,22 @@
+target/
+project/target/
+project/project/
+.bsp/
+.bloop/
+.metals/
+.idea/
+.vscode/
+.lake/
+
+# FrFlow: derived from the Scala definitions and Lean, or local to a run. Committed: the
+# ledger, the developer keys (.frflow/keys), the requests (.frflow/requests.json) and lean/Proofs.
+**/.frflow/kb.json
+**/.frflow/checks.json
+**/.frflow/tests.json
+**/.frflow/consistency.json
+**/.frflow/running.json
+**/.frflow/*.lock
+**/.frflow/*.tmp
+examples/*/lean/FrFlowGen/
+examples/*/lean/FrFlowAudit/
+
