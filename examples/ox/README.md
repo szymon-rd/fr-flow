@@ -4,9 +4,9 @@ A FrFlow model of `unsupervised` and `supervised`, of the scope class (`ox.OxErr
 a fork (`fork`, `forkUser`, `forkUnsupervised`, `forkCancellable`), and of the class Ox keeps a scope's threads
 in, `ox.internal.ThreadHerd`. The code is read from Ox's jar as it is compiled (its TASTy), unchanged. The
 statements are Scala (`src/main/scala/ox/scopes`, `src/main/scala/ox/threads`, `src/main/scala/ox/live`); each
-step is proven in Rocq (`rocq/Proofs/OxThreads`), the claims at the bottom against the trees read: against the
-program each method's tree is staged into when the model is built (`docs/EFFECT-TREES.md`, 4.8), which is what
-"proven of a tree" means below.
+step is proven in Rocq (`rocq/Proofs/OxThreads`), the claims at the bottom against the code read: against the
+statement each method's tree is translated into when the model is built, run by a step function
+(`docs/EFFECT-TREES.md`, 4.8), which is what "proven of a tree" means below.
 
 ## What is stated
 

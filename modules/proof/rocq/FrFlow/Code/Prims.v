@@ -1,12 +1,8 @@
-(** What staged code is written with.
+(** What the operations of the code's statements do (`Ir.prim`, `Ir.does`).
 
-    Code read as trees is given its meaning by `Meaning.denote`, which a proof computes step by step. Staged code
-    is that meaning computed where the code is read (`frflow.core.staged.Stage`): one program per method, per
-    initialiser, per function made in the code and per argument taken unevaluated, written with the functions
-    here. Each does what `Meaning` does where the tree has that form, on values: what `Meaning` reads of the
-    tree and of the scope is already read.
-
-    `bodies` is what `Conforms.run` asks first: the program of what is called, where it was staged. *)
+    Code is read into statements (`frflow.core.staged.Stage`, `Ir.stmt`), which `Ir.step` runs. A statement that
+    is an operation, on values, does what is written here: a program of the machine's operations, which is what
+    the JVM is taken to do for it. What the code's classes, methods and fields are is read of the table. *)
 
 From Stdlib Require Import String List ZArith Bool.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
@@ -47,32 +43,8 @@ Definition out (T : table) (s : sym) (on : val) (targs : list ty) (args : list v
   | _ => stuck "a definition from outside that is no member"
   end.
 
-(** The arguments of a call that takes some unevaluated (`Meaning.eval_args`): each is given as the value kept
-    for later, or as the program that evaluates it now, as the definition takes it. *)
-Fixpoint lazily (lazy : list bool) (args : list (val + D)) : X (list val) :=
-  match args with
-  | [] => oret []
-  | a :: rest =>
-      match lazy, a with
-      | true :: lazy', inl kept => vs <~ lazily lazy' rest ;; oret (kept :: vs)
-      | false :: lazy', inr d => v <~ d ;; vs <~ lazily lazy' rest ;; oret (v :: vs)
-      | [], inr d => v <~ d ;; vs <~ lazily [] rest ;; oret (v :: vs)
-      | _, _ => stuck "an argument given otherwise than the definition takes it"
-      end
-  end.
-
-Definition out_lazy (T : table) (s : sym) (on : val) (targs : list ty) (args : list (val + D)) : D :=
-  match s with
-  | Member owner name signature =>
-      match Outside.outside owner name signature with
-      | Some p => vs <~ lazily (p_lazy p) args ;; p_run p (context T) on targs vs
-      | None => stuck ("a definition from outside with no meaning here: " ++ owner ++ "." ++ name)
-      end
-  | _ => stuck "a definition from outside that is no member"
-  end.
-
-(** The staging takes a definition from outside to take the arguments `lazy` unevaluated, where it decides how
-    each argument is given (`out`, `out_lazy`): it is so where the library says the same. *)
+(** Where the code is read, a definition from outside is taken to take the arguments `lazy` unevaluated, which
+    decides how each argument is written (`Ir.OutLazy`): it is so where the library says the same. *)
 Definition takes (s : sym) (lazy : list bool) : bool :=
   match s with
   | Member owner name signature =>
@@ -181,32 +153,9 @@ Definition function_sought (T : table) (sc : scope) (k : string) : D :=
 
 (** ** Control *)
 
-Definition while_ (T : table) (c body : D) : D :=
-  Iter (fun _ : unit =>
-    pbind c (fun o => match o with
-      | Ok (VBool true) => pbind body (fun o' => turn o' (Ret (inl tt)))
-      | Ok (VBool false) => Ret (inr (Ok VUnit))
-      | Ok _ => pbind (stuck "a condition that gave no truth value") (fun o' => Ret (inr o'))
-      | Exc x => Ret (inr (Exc x))
-      | Brk v from => Ret (inr (Brk v from))
-      end)) tt (fun r => Ret r).
-
 Definition return_ (T : table) (v : val) (from : string) : D := Ret (Brk v from).
 Definition rethrow (T : table) (x : exn) : D := othrow x.
 Definition no_case (T : table) : D := othrow (Machine.Other "scala.MatchError").
-
-(** `try`, with what handles what is thrown and what is run last (`Meaning.denote_step`, `Try`). *)
-Definition try_ (T : table) (body : D) (handler : option (exn -> val -> D)) (last : option D) : D :=
-  let after (o : outcome val) : D :=
-    match last with
-    | None => Ret o
-    | Some f => pbind f (fun fo => match fo with Ok _ => Ret o | other => Ret other end)
-    end in
-  pbind body (fun o =>
-    match o, handler with
-    | Exc x, Some h => pbind (v <~ exn_val x ;; h x v) after
-    | _, _ => after o
-    end).
 
 (** ** Patterns *)
 
@@ -237,56 +186,4 @@ Definition unapplied (T : table) (n : nat) (r : val) : X (option (list val)) :=
   | VObj (Ref _ _) => xs <~ components T r 1 n ;; sized xs
   | VList (x :: xs) => sized [x; VList xs]
   | _ => stuck "an extractor's result that is no option, no truth value and no product"
-  end.
-
-(** ** The programs of what is called *)
-
-Definition program : Type := Machine.P code obj (Machine.res code obj).
-
-(** The units staged of some code: a method by its definition, an initialiser by its class, a function and an
-    argument taken unevaluated by the unit's name, which the value holds in the place of a body. *)
-Record units := Units {
-  u_method : sym -> option (val -> list val -> D);
-  u_init : string -> option (val -> list val -> D);
-  u_function : sym -> option (scope -> list val -> D);
-  u_by_name : sym -> option (scope -> D) }.
-
-(** What a call runs, where it was staged (`Meaning.interp`, with the unit in the place of the meaning of the
-    tree). A method is found as `Meaning.run_method` finds it, by the object's class; one that was not staged
-    is the meaning of its tree. *)
-Definition method (T : table) (u : units) (s : sym) (arg : val) : option program :=
-  match arg with
-  | VList (VCode _ :: _) => None
-  | VList (on :: args) =>
-      match class_of_object on with
-      | Some cls =>
-          match impl T cls s with
-          | Some d => option_map (fun f => leave (key (def_sym d)) (f on args)) (u_method u (def_sym d))
-          | None => None
-          end
-      | None => None
-      end
-  | _ => None
-  end.
-
-Definition bodies (T : table) (u : units) (c : code) : option (val -> program) :=
-  match c with
-  | Method s => Some (fun arg =>
-      match method T u s arg with
-      | Some p => p
-      | None => Meaning.interp T Outside.outside Library.supers c arg
-      end)
-  | Init cls => option_map (fun f arg =>
-      match arg with
-      | VList (this :: args) => leave "" (f this args)
-      | _ => chaos_res "an initialiser called on no object"
-      end) (u_init u cls)
-  | Fn d sc _ =>
-      match body_of d with
-      | Some (Ident s) => option_map (fun f arg =>
-          leave (key (def_sym d)) (f sc (match arg with VList vs => vs | _ => [] end))) (u_function u s)
-      | _ => None
-      end
-  | Thunk (Ident s) sc => option_map (fun f _ => leave "" (f sc)) (u_by_name u s)
-  | _ => None
   end.

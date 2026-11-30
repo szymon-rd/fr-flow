@@ -71,7 +71,7 @@ object OxClients:
        |Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value.
        |Require Import FrFlow.Scala.Meaning FrFlow.Scala.Library FrFlow.Scala.Run.
        |Require Import FrFlow.Code.Conforms FrFlow.Bridge.Frames.
-       |Require FrFlow.Code.Witness FrFlow.Code.Staged FrFlow.Bridge.Executed.
+       |Require FrFlow.Code.Witness FrFlow.Code.Ir FrFlow.Bridge.Executed.
        |Require Import Ox.Tree.All.
        |Require Ox.Client.Programs.
        |${files.map(n => s"Require Ox.Client.$n.").mkString("\n")}
@@ -100,7 +100,7 @@ object OxClients:
          |    $bodies.""".stripMargin
     s"""(** What is known of the classes Ox and the programs mention, from their class files; and the programs
        |    their code was staged into. *)
-       |${of("known", "(Staged.bodies T (Programs.Code_units T))")}
+       |${of("known", "(Ir.bodies T Programs.Code_units)")}
        |
        |(** The same, with no program in the place of a tree: what is called is the meaning of its tree. *)
        |${of("by_trees", "(fun _ => None)")}""".stripMargin

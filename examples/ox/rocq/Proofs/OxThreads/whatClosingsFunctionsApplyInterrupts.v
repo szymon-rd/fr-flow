@@ -59,8 +59,8 @@ Proof.
     assert (forall fldQ yQ, hsvar = [Held_mk fldQ yQ] -> names N yQ (vdata c_set [VList []])) as Hfirst.
     { intros fldQ yQ ->. inversion Hholding as [| fv hv fvs hvs [_ Hheld] _]; subst. exact Hheld. }
     (* the other variable; then in a turn, up to the first traversal *)
-    pass. meets_head. apply meets_iter with (J := fun _ w _ => wvar < w); [| lia].
-    intros tr1 wt s1 HJ IH.
+    pass. meets_head. apply meets_while with (J := fun _ w => wvar < w); [| lia].
+    intros tr1 wt HJ IH.
     pass. pass. meets_head; [pass | repeat pass |].
     pass.
     step. intros wt1 yst1 Hwt1 _ Hyst1 Hmk1. apply args_two in Hyst1 as (yset1 & yfun1 & -> & _ & Hyfun1).

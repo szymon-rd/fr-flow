@@ -13,7 +13,7 @@ import frflow.proof.prover.ast.*
 object CodeModules:
   def of(l: Lowering): List[ProverModule] = l.resolved.theory.code.read match
     case Nil => Nil
-    case us  => (us.map(unit(l, _)) :+ raw(l, programs(l), StagedModule(Stage(us.map(_.tree))))) :+
+    case us  => (us.map(unit(l, _)) :+ raw(l, programs(l), IrModule(Stage(us.map(_.tree))))) :+
       raw(l, l.layout.code, together(l, us))
 
   /** The module of the code's programs: each method staged (`core.staged.Stage`), where it could be. */
@@ -41,14 +41,14 @@ object CodeModules:
        |    ${texts(known.functions)}
        |    ${texts(known.heirs)}
        |    ${texts(known.objects)}
-       |    (Staged.bodies Code_table (Code_units Code_table)).""".stripMargin
+       |    (Ir.bodies Code_table Code_units).""".stripMargin
 
   private def requires(l: Lowering, us: List[ReadUnit]): String =
     val logical = (u: ReadUnit) => RocqProject.logical(l.layout.codeUnit(u.name))
     s"""From FrFlow Require Import Executions.
        |From Stdlib Require Import String List.
        |Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Code.Conforms.
-       |Require FrFlow.Code.Staged.
+       |Require FrFlow.Code.Ir.
        |Require Import ${RocqProject.logical(programs(l))}.
        |${us.map(u => s"Require Import ${logical(u)}.").mkString("\n")}
        |Import ListNotations.

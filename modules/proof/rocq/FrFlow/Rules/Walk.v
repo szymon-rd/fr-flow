@@ -12,7 +12,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Equal FrFlow.Scala.Value.
 Require Import FrFlow.Scala.Meaning FrFlow.Scala.Library FrFlow.Code.Outside FrFlow.Code.Conforms.
 Require Export FrFlow.Code.Classes.
-Require FrFlow.Scala.Jdk.
+Require FrFlow.Scala.Jdk FrFlow.Code.Ir.
 Import ListNotations.
 Open Scope string_scope.
 
@@ -713,3 +713,56 @@ Arguments responded_after {files T known N history} conformed {k a called r spaw
 Arguments method_over {files T known N history} conformed {a inside} s {cls r d y ys from k w resp spawns} _ _ _ _ _.
 Arguments function_over {files T known N history} conformed {a inside m c y ys from k w resp spawns} _ _ _ _ _ _.
 Arguments function_not_atomic {files T known N history} conformed {w a inside m c y ys resp spawns} _ _ _ _.
+
+(** ** The steps of code, computed *)
+
+(** A configuration of code written out: every definition it is made of unfolded, but those a walk is asked
+    about (`meets_answer`), so that a value that is not known stays the term it is. *)
+Ltac ir_whole c :=
+  eval lazy beta iota zeta delta -[implemented held equal val_eqb Jdk.as_exn any some_of receiver] in c.
+
+(** The steps of code that only move data, computed from a configuration written out: nothing but what such a
+    step is made of is unfolded. *)
+Ltac ir_skip T c :=
+  eval lazy beta iota zeta delta [Ir.skip Ir.silent Ir.step Ir.step_code Ir.step_back Ir.step_lazy Ir.run
+    Ir.back Ir.lost Ir.aval Ir.avals Ir.akept Ir.kept_scope Ir.ready Ir.with_val Ir.with_vals Ir.with_exn
+    Ir.with_share Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont Ir.e_sc Ir.e_args Ir.e_vals Ir.e_exns Ir.e_shares
+    lookup Prims.found p_lazy String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app negb andb orb fst snd]
+    in (Ir.skip T 400%nat c).
+
+(** Whether a result is known to be a value, an exception or a jump. *)
+Ltac ir_decided o :=
+  lazymatch o with
+  | Ok _ => constr:(true)
+  | Exc _ => constr:(true)
+  | Brk _ _ => constr:(true)
+  | _ => constr:(false)
+  end.
+
+(** A configuration after its steps that only move data, with `true`; or, where it is not known what it is at,
+    the configuration written out, with `false`. A result handed back to code that is written out already is
+    the one thing written out: the walk does not go through the rest again. *)
+Ltac ir_skipped T c :=
+  let c0 := eval lazy head beta iota zeta in c in
+  lazymatch c0 with
+  | Ir.back ?r ?o ?K =>
+      let o' := ir_whole o in
+      let known := ir_decided o' in
+      lazymatch known with
+      | true => let c' := ir_skip T (Ir.back r o' K) in constr:((true, c'))
+      | false => constr:((false, Ir.back r o' K))
+      end
+  | Ir.run _ _ _ => let c' := ir_skip T c0 in constr:((true, c'))
+  | _ =>
+      let c1 := ir_whole c in
+      lazymatch c1 with
+      | Ir.Config _ (Ir.Back ?o) _ =>
+          let known := ir_decided o in
+          lazymatch known with
+          | true => let c' := ir_skip T c1 in constr:((true, c'))
+          | false => constr:((false, c1))
+          end
+      | Ir.Config _ _ _ => let c' := ir_skip T c1 in constr:((true, c'))
+      | _ => constr:((false, c1))
+      end
+  end.

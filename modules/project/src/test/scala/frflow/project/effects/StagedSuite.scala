@@ -5,7 +5,7 @@ import frflow.core.staged.{Stage, StagedCode}
 import frflow.dsl.compiled.source.ReadSource
 import frflow.project.Live
 import frflow.project.rocq.ThreadsRocq
-import frflow.proof.rocq.StagedModule
+import frflow.proof.rocq.IrModule
 import java.nio.file.{Files, Path}
 
 /** Code staged from its trees into programs (`frflow.core.staged.Stage`): the sample classes, whose programs are
@@ -20,7 +20,7 @@ class StagedSuite extends munit.FunSuite:
   private def trees(of: List[(String, Datum)]): List[Datum] = of.sortBy(_._1).map(_._2)
   private lazy val samples_ : StagedCode =
     Stage(trees(ReadSource.only(classOf[samples.Scenarios], _.contains("/effects/samples/"))))
-  private lazy val text: String = StagedModule(samples_)
+  private lazy val text: String = IrModule(samples_)
 
   private lazy val ox_ : List[(String, Datum)] = ReadSource(classOf[ox.Ox])
   private val read = Set("ox/internal/ThreadHerd.tasty", "ox/OxError.tasty", "ox/unsupervised$package.tasty",
@@ -48,6 +48,7 @@ class StagedSuite extends munit.FunSuite:
 
   test("Rocq checks the programs staged from the sample classes".tag(Live)) {
     val library = List("Base", "Executions", "Jvm/Prog", "Jvm/Machine", "Scala/Tree", "Scala/Program", "Scala/Table",
-      "Scala/Equal", "Scala/Value", "Scala/Meaning", "Scala/Jdk", "Scala/Library", "Code/Outside", "Code/Staged")
+      "Scala/Equal", "Scala/Value", "Scala/Meaning", "Scala/Jdk", "Scala/Library", "Code/Outside", "Code/Prims",
+      "Code/Ir")
     assertEquals(ThreadsRocq.failing(List("Effects/Staged.v" -> text), library), None)
   }

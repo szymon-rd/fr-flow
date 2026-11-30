@@ -22,8 +22,8 @@ Proof.
   destruct Hmadevar as (rvar & yvar & hsvar & -> & Hclassvar & Hyvar & Hholding & Hevar).
   split; [miss |].
   (* in a turn, up to the first traversal *)
-  meets_head. apply meets_iter with (J := fun _ w _ => wvar < w); [| lia].
-  intros tr1 wt s1 HJ IH.
+  meets_head. apply meets_while with (J := fun _ w => wvar < w); [| lia].
+  intros tr1 wt HJ IH.
   pass. pass. meets_head; [pass | repeat pass |].
   (* the first traversal: its function applies `interruptIfNeeded`, which returns, and no more *)
   pass.

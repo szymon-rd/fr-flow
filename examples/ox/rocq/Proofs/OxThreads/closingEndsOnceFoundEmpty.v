@@ -39,8 +39,8 @@ Proof.
     rewrite (Hset _ _ _ _ _ (done_by_someone Hsetd)) in Hgives'.
     destruct x as [e | u]; [contradiction |].
     (* its two variables are made; then it loops: every turn comes after the call *)
-    repeat pass. meets_head. apply meets_iter with (J := fun _ w _ => from < w); [| lia].
-    intros tr1 wt s1 HJ IH.
+    repeat pass. meets_head. apply meets_while with (J := fun _ w => from < w); [| lia].
+    intros tr1 wt HJ IH.
     (* a turn: the set is read, and asked whether it is empty; asking does not throw *)
     step. intros wr vset yset Hwr _ Hyset Htyset Hread. split; [miss |].
     apply (proj2 (Hfields h)) in Hread. subst yset.

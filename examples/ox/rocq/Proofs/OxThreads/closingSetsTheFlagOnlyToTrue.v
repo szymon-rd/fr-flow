@@ -30,6 +30,6 @@ Proof.
     apply bool_named in Hy2. exact (proj2 Hy2 eq_refl). }
   (* its two variables are made; then its loop: a turn reads the set, asks whether it is empty, and on a no
      traverses it twice; past the loop the exception kept is read, and thrown if there is one *)
-  intros. repeat pass. apply meets_iter with (J := fun _ _ _ => True); [| exact I]. intros tr1 wt s1 _ IH.
+  intros. repeat pass. apply meets_while with (J := fun _ _ => True); [| exact I]. intros tr1 wt _ IH.
   repeat pass. apply IH; [lia | exact I].
 Qed.

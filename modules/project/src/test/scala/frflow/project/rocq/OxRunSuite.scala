@@ -3,7 +3,7 @@ package frflow.project.rocq
 import frflow.core.code.{ClassFacts, Datum}
 import frflow.core.staged.Stage
 import frflow.dsl.compiled.source.{ReadClasses, ReadSource}
-import frflow.proof.rocq.{PrintData, StagedModule}
+import frflow.proof.rocq.{IrModule, PrintData}
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
@@ -36,7 +36,7 @@ class OxRunSuite extends munit.FunSuite:
     code.map(ReadClasses.of(_, getClass.getClassLoader)).foldLeft(ClassFacts.none)(_ ++ _)
 
   /** Ox's code and the programs', staged: computed from the trees, and not kept. */
-  private lazy val staged: (String, String) = "Programs.v" -> StagedModule(Stage(code))
+  private lazy val staged: (String, String) = "Programs.v" -> IrModule(Stage(code))
 
   /** The programs' trees, and the files that say what each program gave on the JVM, now. */
   private lazy val files: List[(String, String)] =
@@ -59,10 +59,9 @@ class OxRunSuite extends munit.FunSuite:
 
   private val library = List("Base", "Executions", "Jvm/Prog", "Jvm/Machine", "Jvm/Races", "Scala/Tree",
     "Scala/Program", "Scala/Table", "Scala/Equal", "Scala/Value", "Scala/Meaning", "Scala/Jdk", "Scala/Library",
-    "Scala/Run", "Code/Outside", "Code/Conforms", "Code/Classes", "Rules/Walk", "Code/Witness", "Code/Staged",
-    "Bridge/Names",
-    "Bridge/Checks", "Bridge/Frames", "Bridge/Steps", "Bridge/Kept", "Bridge/Stages", "Bridge/Heap", "Bridge/Bridge",
-    "Bridge/Executed")
+    "Scala/Run", "Code/Outside", "Code/Conforms", "Code/Classes", "Code/Prims", "Code/Ir", "Rules/Walk",
+    "Code/Witness", "Bridge/Names", "Bridge/Checks", "Bridge/Frames", "Bridge/Steps", "Bridge/Kept", "Bridge/Stages",
+    "Bridge/Heap", "Bridge/Bridge", "Bridge/Executed")
 
   test("Rocq runs the meaning of each program over Ox's trees, and it gives what the JVM gave".tag(Rocq)) {
     val (lemmas, before) = files.partition((name, _) => OxClients.together(name))

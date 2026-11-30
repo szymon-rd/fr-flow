@@ -16,6 +16,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value.
 Require Import FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Code.Classes FrFlow.Rules.Walk.
+Require FrFlow.Code.Ir.
 Import ListNotations.
 Open Scope string_scope.
 Open Scope Z_scope.
@@ -281,17 +282,56 @@ Lemma takes_gave T known N a i w e called (typed : res -> Prop) (k : res -> prog
   takes T known N a i w e (Waiting called typed k) (Running (k (inr v))).
 Proof. intros He Hy Ht. eapply takes_response; [exact He | exact Hy | exact Ht]. Qed.
 
-(** What a program does next, past what makes no event. *)
+(** Code run step after step settles where it does once the steps that only move data, and the one after
+    them, are taken. *)
+Lemma settles_skipped T known n c (k : outcome val -> program) q :
+  settles T known (Iter (Ir.turn T) (Ir.skip T n c) k) q -> settles T known (Iter (Ir.turn T) c k) q.
+Proof.
+  revert c. induction n as [| n IH]; intros c H; [exact H |].
+  cbn [Ir.skip] in H. destruct (Ir.silent c); [| exact H].
+  destruct (Ir.step T c) as [c' | A p g | o] eqn:E; [| exact H | exact H].
+  apply settles_iter. unfold unfold_iter, Ir.turn. rewrite E. cbn [Ir.node pbind]. apply IH. exact H.
+Qed.
+
+Lemma settles_stepped T known n c (k : outcome val -> program) q :
+  settles T known (Ir.turns T 1 (Ir.skip T n c) k) q -> settles T known (Iter (Ir.turn T) c k) q.
+Proof.
+  intro H. apply settles_skipped with (n := n). revert H. generalize (Ir.skip T n c). clear c. intros c H.
+  cbn [Ir.turns] in H. destruct (Ir.at_loop c); [exact H |].
+  apply settles_iter. unfold unfold_iter, Ir.turn.
+  destruct (Ir.step T c) as [c' | A p g | o]; cbn [Ir.node pbind].
+  - exact H.
+  - rewrite Ir.pbind_pbind. exact H.
+  - exact H.
+Qed.
+
+(** What a program does next, past what makes no event. Of code run step after step, the steps that only move
+    data are taken at once; the head of a loop is one step. *)
 Ltac settle :=
   lazymatch goal with
   | |- settles ?T ?K ?p ?q =>
       let p' := eval lazy head beta iota zeta delta in p in
-      change (settles T K p' q);
       lazymatch p' with
-      | Iter _ _ _ => apply settles_iter; settle
-      | Call (Init _) _ _ => apply settles_init; settle
-      | Call (Thunk _ _) (VList []) _ => apply settles_forced; settle
-      | _ => apply settled
+      | Iter ?body ?s ?rest =>
+          tryif unify body (Ir.turn T)
+          then
+            let known := ir_skipped T s in
+            lazymatch known with
+            | (true, ?c') =>
+                let looping := eval lazy in (Ir.at_loop c') in
+                lazymatch looping with
+                | true =>
+                    apply settles_skipped with (n := 400%nat) (c := s) (k := rest);
+                    change (settles T K (Iter (Ir.turn T) c' rest) q); apply settles_iter; settle
+                | _ =>
+                    apply settles_stepped with (n := 400%nat) (c := s) (k := rest);
+                    change (settles T K (Ir.turns T 1%nat c' rest) q); settle
+                end
+            end
+          else (change (settles T K p' q); apply settles_iter; settle)
+      | Call (Init _) _ _ => change (settles T K p' q); apply settles_init; settle
+      | Call (Thunk _ _) (VList []) _ => change (settles T K p' q); apply settles_forced; settle
+      | _ => change (settles T K p' q); apply settled
       end
   end.
 

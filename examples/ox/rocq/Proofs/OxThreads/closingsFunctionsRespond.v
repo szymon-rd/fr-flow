@@ -43,8 +43,8 @@ Proof.
     Hcall Hh eq_refl _).
   intros args k0 Hargs _. apply vals_none in Hargs as ->.
   (* up to the loop, and in a turn up to the first traversal *)
-  repeat pass. meets_head. apply meets_iter with (J := fun _ w _ => from < w); [| lia].
-  intros tr1 wt s1 HJ IH.
+  repeat pass. meets_head. apply meets_while with (J := fun _ w => from < w); [| lia].
+  intros tr1 wt HJ IH.
   pass. pass. meets_head; [pass | repeat pass |].
   pass.
   step. intros wt1 yst1 Hwt1 _ Hyst1 Hmk1. apply args_two in Hyst1 as (yset1 & yfun1 & -> & _ & Hyfun1).

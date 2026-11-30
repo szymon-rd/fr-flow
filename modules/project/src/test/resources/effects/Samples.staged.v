@@ -1,959 +1,912 @@
-(** Staged: 54 programs. Left to the meaning of the tree: 0. *)
+(** Staged: 54 units. Left to the meaning of the tree: 0. *)
 
 From Stdlib Require Import String List ZArith.
-Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
-Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
-Require FrFlow.Code.Staged.
+Require Import FrFlow.Jvm.Machine.
+Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value.
+Require Import FrFlow.Code.Ir.
+Require FrFlow.Code.Prims.
 Import ListNotations.
 Open Scope string_scope.
-Open Scope meaning_scope.
 
-Section Units.
+Definition init_Account_new_1 : stmt :=
+  Given ["opening_1"]
+    (Bind "_"
+       (Do (PSetField (AVar "this") "opening" (AVar "opening_1")))
+     (Bind "balance_2"
+        (Do (PGetField (AVar "this") "opening"))
+      (Bind "_"
+         (Do (PSetField (AVar "this") "balance" (AVar "balance_2")))
+       (Bind "_"
+          (Do (PSetField (AVar "this") "refused" (AVal (vint (0)%Z))))
+        (Give (AVal VUnit)))))).
 
-  Variable T : table.
+Definition m_Account_withdraw_3 : stmt :=
+  Given ["n_1"]
+    (Bind "test_4"
+       (Bind "on_3"
+          (Bind "on_2"
+             (Do (PGetField (AVar "this") "balance"))
+           (Do (POut (Member "scala.Int" ">=" "scala.Int:scala.Boolean") (AVar "on_2") [] [(AVar "n_1")])))
+        (OutLazy (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") (AVar "on_3") []
+           [
+             inl (AByName (Local "<by-name>" 2) [("n#1", (AVar "n_1")); ("this:frflow.project.effects.samples.Account", (AVar "this")); ("this:java.lang.Object", (AVar "this"))] true)
+           ]))
+     (Truth (AVar "test_4")
+        (Bind "_"
+           (Bind "value_6"
+              (Bind "on_5"
+                 (Do (PGetField (AVar "this") "balance"))
+               (Do (POut (Member "scala.Int" "-" "scala.Int:scala.Int") (AVar "on_5") [] [(AVar "n_1")])))
+            (Do (PSetField (AVar "this") "balance" (AVar "value_6"))))
+         (Give (AVal (VBool true))))
+        (Bind "_"
+           (Bind "value_8"
+              (Bind "on_7"
+                 (Do (PGetField (AVar "this") "refused"))
+               (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVal (vint (1)%Z))])))
+            (Do (PSetField (AVar "this") "refused" (AVar "value_8"))))
+         (Give (AVal (VBool false)))))).
 
-  Definition init_Account_new_1 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [opening_1] =>
-        _ <~ Staged.set_field T this "opening" opening_1 ;;
-        balance_2 <~ Staged.get_field T this "opening" ;;
-        _ <~ Staged.set_field T this "balance" balance_2 ;;
-        _ <~ Staged.set_field T this "refused" (vint (0)%Z) ;;
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition by_name_2 : stmt :=
+  Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AFound "n#1") [] [(AVal (vint (0)%Z))]).
 
-  Definition m_Account_withdraw_3 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [n_1] =>
-        test_4 <~ (on_3 <~ (on_2 <~ Staged.get_field T this "balance" ;;
-              Staged.out T (Member "scala.Int" ">=" "scala.Int:scala.Boolean") on_2 [] [n_1]) ;;
-           Staged.out_lazy T (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") on_3 []
-             [
-               inl (VCode (Thunk (Ident (Local "<by-name>" 2)) ([("n#1", n_1); ("this:frflow.project.effects.samples.Account", this); ("this:java.lang.Object", this)] ++ sc)%list))
-             ]) ;;
-        match test_4 with
-        | VBool true =>
-            _ <~ (value_6 <~ (on_5 <~ Staged.get_field T this "balance" ;;
-                  Staged.out T (Member "scala.Int" "-" "scala.Int:scala.Int") on_5 [] [n_1]) ;;
-               Staged.set_field T this "balance" value_6) ;;
-            Staged.give (VBool true)
-        | VBool false =>
-            _ <~ (value_8 <~ (on_7 <~ Staged.get_field T this "refused" ;;
-                  Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_7 [] [(vint (1)%Z)]) ;;
-               Staged.set_field T this "refused" value_8) ;;
-            Staged.give (VBool false)
-        | _ =>
-            stuck "a condition that gave no truth value"
-        end
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Account_deposit_4 : stmt :=
+  Given ["n_1"]
+    (Bind "test_2"
+       (Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "n_1") [] [(AVal (vint (0)%Z))]))
+     (Truth (AVar "test_2")
+        (Bind "value_4"
+           (Bind "on_3"
+              (Do (PGetField (AVar "this") "balance"))
+            (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_3") [] [(AVar "n_1")])))
+         (Do (PSetField (AVar "this") "balance" (AVar "value_4"))))
+        (Give (AVal VUnit)))).
 
-  Definition by_name_2 (sc : scope) : D :=
-    Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") (Staged.found sc "n#1") [] [(vint (0)%Z)].
+Definition m_Account_total_5 : stmt :=
+  Given []
+    (Do (PGetField (AVar "this") "balance")).
 
-  Definition m_Account_deposit_4 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [n_1] =>
-        test_2 <~ Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") n_1 [] [(vint (0)%Z)] ;;
-        match test_2 with
-        | VBool true =>
-            value_4 <~ (on_3 <~ Staged.get_field T this "balance" ;;
-               Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_3 [] [n_1]) ;;
-            Staged.set_field T this "balance" value_4
-        | VBool false =>
-            Staged.give VUnit
-        | _ =>
-            stuck "a condition that gave no truth value"
-        end
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Account_refusals_6 : stmt :=
+  Given []
+    (Do (PGetField (AVar "this") "refused")).
 
-  Definition m_Account_total_5 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        Staged.get_field T this "balance"
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition init_Bank_new_7 : stmt :=
+  Given ["from_1"; "to_2"]
+    (Bind "_"
+       (Do (PSetField (AVar "this") "from" (AVar "from_1")))
+     (Bind "_"
+        (Do (PSetField (AVar "this") "to" (AVar "to_2")))
+      (Give (AVal VUnit)))).
 
-  Definition m_Account_refusals_6 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        Staged.get_field T this "refused"
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Bank_transfer_8 : stmt :=
+  Given ["n_1"]
+    (Bind "ok_3"
+       (Bind "on_2"
+          (Do (PGetField (AVar "this") "from"))
+        (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") (AVar "on_2") [(AVar "n_1")])))
+     (Bind "_"
+        (Truth (AVar "ok_3")
+           (Bind "on_4"
+              (Do (PGetField (AVar "this") "to"))
+            (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") (AVar "on_4") [(AVar "n_1")])))
+           (Give (AVal VUnit)))
+      (Give (AVar "ok_3")))).
 
-  Definition init_Bank_new_7 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [from_1; to_2] =>
-        _ <~ Staged.set_field T this "from" from_1 ;;
-        _ <~ Staged.set_field T this "to" to_2 ;;
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Bank_drain_9 : stmt :=
+  Given ["step_1"]
+    (Bind "moved_2"
+       (Do (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+     (Bind "_"
+        (While
+           (Bind "on_3"
+              (Do (PGetField (AVar "this") "from"))
+            (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") (AVar "on_3") [(AVar "step_1")])))
+           (Bind "_"
+              (Bind "on_4"
+                 (Do (PGetField (AVar "this") "to"))
+               (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") (AVar "on_4") [(AVar "step_1")])))
+            (Bind "value_6"
+               (Bind "on_5"
+                  (Do (PHeld (AVar "moved_2")))
+                (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_5") [] [(AVar "step_1")])))
+             (Do (PSetVar (AVar "moved_2") (AVar "value_6"))))))
+      (Do (PHeld (AVar "moved_2"))))).
 
-  Definition m_Bank_transfer_8 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [n_1] =>
-        ok_3 <~ (on_2 <~ Staged.get_field T this "from" ;;
-           Staged.call_method T (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") on_2 [n_1]) ;;
-        _ <~ (match ok_3 with
-           | VBool true =>
-               on_4 <~ Staged.get_field T this "to" ;;
-               Staged.call_method T (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") on_4 [n_1]
-           | VBool false =>
-               Staged.give VUnit
-           | _ =>
-               stuck "a condition that gave no truth value"
-           end) ;;
-        Staged.give ok_3
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Bank_drainAtMost_11 : stmt :=
+  Given ["step_1"; "times_2"]
+    (Bind "done_3"
+       (Do (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+     (Bind "_"
+        (While
+           (Bind "on_5"
+              (Bind "on_4"
+                 (Do (PHeld (AVar "done_3")))
+               (Do (POut (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "on_4") [] [(AVar "times_2")])))
+            (OutLazy (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") (AVar "on_5") []
+               [
+                 inl (AByName (Local "<by-name>" 10) [("done#8", (AVar "done_3")); ("step#6", (AVar "step_1")); ("this:frflow.project.effects.samples.Bank", (AVar "this")); ("this:java.lang.Object", (AVar "this")); ("times#7", (AVar "times_2"))] true)
+               ]))
+           (Bind "_"
+              (Bind "on_6"
+                 (Do (PGetField (AVar "this") "to"))
+               (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") (AVar "on_6") [(AVar "step_1")])))
+            (Bind "value_8"
+               (Bind "on_7"
+                  (Do (PHeld (AVar "done_3")))
+                (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVal (vint (1)%Z))])))
+             (Do (PSetVar (AVar "done_3") (AVar "value_8"))))))
+      (Do (PHeld (AVar "done_3"))))).
 
-  Definition m_Bank_drain_9 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [step_1] =>
-        moved_2 <~ Staged.new_var T "<var>:scala.Int" (vint (0)%Z) ;;
-        _ <~ (Staged.while_ T
-             (on_3 <~ Staged.get_field T this "from" ;;
-              Staged.call_method T (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") on_3 [step_1])
-             (_ <~ (on_4 <~ Staged.get_field T this "to" ;;
-                 Staged.call_method T (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") on_4 [step_1]) ;;
-              value_6 <~ (on_5 <~ Staged.held T moved_2 ;;
-                 Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_5 [] [step_1]) ;;
-              Staged.set_var T moved_2 value_6)) ;;
-        Staged.held T moved_2
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition by_name_10 : stmt :=
+  Bind "on_1"
+    (Do (PGetField (AFound "this:frflow.project.effects.samples.Bank") "from"))
+  (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") (AVar "on_1") [(AFound "step#6")])).
 
-  Definition m_Bank_drainAtMost_11 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [step_1; times_2] =>
-        done_3 <~ Staged.new_var T "<var>:scala.Int" (vint (0)%Z) ;;
-        _ <~ (Staged.while_ T
-             (on_5 <~ (on_4 <~ Staged.held T done_3 ;;
-                 Staged.out T (Member "scala.Int" "<" "scala.Int:scala.Boolean") on_4 [] [times_2]) ;;
-              Staged.out_lazy T (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") on_5 []
-                [
-                  inl (VCode (Thunk (Ident (Local "<by-name>" 10)) ([("done#8", done_3); ("step#6", step_1); ("this:frflow.project.effects.samples.Bank", this); ("this:java.lang.Object", this); ("times#7", times_2)] ++ sc)%list))
-                ])
-             (_ <~ (on_6 <~ Staged.get_field T this "to" ;;
-                 Staged.call_method T (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") on_6 [step_1]) ;;
-              value_8 <~ (on_7 <~ Staged.held T done_3 ;;
-                 Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_7 [] [(vint (1)%Z)]) ;;
-              Staged.set_var T done_3 value_8)) ;;
-        Staged.held T done_3
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition init_Cell_new_12 : stmt :=
+  Given ["start_1"]
+    (Bind "_"
+       (Do (PSetField (AVar "this") "start" (AVar "start_1")))
+     (Bind "held_2"
+        (Do (PGetField (AVar "this") "start"))
+      (Bind "_"
+         (Do (PSetField (AVar "this") "held" (AVar "held_2")))
+       (Give (AVal VUnit))))).
 
-  Definition by_name_10 (sc : scope) : D :=
-    on_1 <~ Staged.get_field T (Staged.found sc "this:frflow.project.effects.samples.Bank") "from" ;;
-    Staged.call_method T (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") on_1 [(Staged.found sc "step#6")].
+Definition m_Cell_held___13 : stmt :=
+  Given ["x_1_1"]
+    (Give (AVal VUnit)).
 
-  Definition init_Cell_new_12 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [start_1] =>
-        _ <~ Staged.set_field T this "start" start_1 ;;
-        held_2 <~ Staged.get_field T this "start" ;;
-        _ <~ Staged.set_field T this "held" held_2 ;;
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Cell_eq_14 : stmt :=
+  Given ["other_1"]
+    (Bind "on_2"
+       (Do (PGetField (AVar "this") "held"))
+     (Bind "arg_3"
+        (Do (PGetField (AVar "other_1") "held"))
+      (Do (POut (Member "scala.Int" "==" "scala.Int:scala.Boolean") (AVar "on_2") [] [(AVar "arg_3")])))).
 
-  Definition m_Cell_held___13 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [x_1_1] =>
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Cell_ne_15 : stmt :=
+  Given ["other_1"]
+    (Give (AVal (VBool false))).
 
-  Definition m_Cell_eq_14 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [other_1] =>
-        on_2 <~ Staged.get_field T this "held" ;;
-        arg_3 <~ Staged.get_field T other_1 "held" ;;
-        Staged.out T (Member "scala.Int" "==" "scala.Int:scala.Boolean") on_2 [] [arg_3]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Cell_add_16 : stmt :=
+  Given ["n_1"]
+    (Bind "_"
+       (Bind "value_3"
+          (Bind "on_2"
+             (Do (PGetField (AVar "this") "held"))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "n_1")])))
+        (Do (PSetField (AVar "this") "held" (AVar "value_3"))))
+     (Do (PGetField (AVar "this") "held"))).
 
-  Definition m_Cell_ne_15 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [other_1] =>
-        Staged.give (VBool false)
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Cell_add_17 : stmt :=
+  Given ["n_1"; "times_2"]
+    (Bind "left_3"
+       (Do (PNewVar "<var>:scala.Int" (AVar "times_2")))
+     (Bind "_"
+        (While
+           (Bind "on_4"
+              (Do (PHeld (AVar "left_3")))
+            (Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "on_4") [] [(AVal (vint (0)%Z))])))
+           (Bind "_"
+              (Bind "value_6"
+                 (Bind "on_5"
+                    (Do (PGetField (AVar "this") "held"))
+                  (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_5") [] [(AVar "n_1")])))
+               (Do (PSetField (AVar "this") "held" (AVar "value_6"))))
+            (Bind "value_8"
+               (Bind "on_7"
+                  (Do (PHeld (AVar "left_3")))
+                (Do (POut (Member "scala.Int" "-" "scala.Int:scala.Int") (AVar "on_7") [] [(AVal (vint (1)%Z))])))
+             (Do (PSetVar (AVar "left_3") (AVar "value_8"))))))
+      (Do (PGetField (AVar "this") "held")))).
 
-  Definition m_Cell_add_16 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [n_1] =>
-        _ <~ (value_3 <~ (on_2 <~ Staged.get_field T this "held" ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_2 [] [n_1]) ;;
-           Staged.set_field T this "held" value_3) ;;
-        Staged.get_field T this "held"
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition init_Counter_new_18 : stmt :=
+  Given ["start_1"]
+    (Bind "_"
+       (Do (PSetField (AVar "this") "start" (AVar "start_1")))
+     (Bind "count_2"
+        (Do (PGetField (AVar "this") "start"))
+      (Bind "_"
+         (Do (PSetField (AVar "this") "count" (AVar "count_2")))
+       (Give (AVal VUnit))))).
 
-  Definition m_Cell_add_17 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [n_1; times_2] =>
-        left_3 <~ Staged.new_var T "<var>:scala.Int" times_2 ;;
-        _ <~ (Staged.while_ T
-             (on_4 <~ Staged.held T left_3 ;;
-              Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") on_4 [] [(vint (0)%Z)])
-             (_ <~ (value_6 <~ (on_5 <~ Staged.get_field T this "held" ;;
-                    Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_5 [] [n_1]) ;;
-                 Staged.set_field T this "held" value_6) ;;
-              value_8 <~ (on_7 <~ Staged.held T left_3 ;;
-                 Staged.out T (Member "scala.Int" "-" "scala.Int:scala.Int") on_7 [] [(vint (1)%Z)]) ;;
-              Staged.set_var T left_3 value_8)) ;;
-        Staged.get_field T this "held"
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Counter_increment_19 : stmt :=
+  Given ["by_1"]
+    (Bind "_"
+       (Bind "value_3"
+          (Bind "on_2"
+             (Do (PGetField (AVar "this") "count"))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "by_1")])))
+        (Do (PSetField (AVar "this") "count" (AVar "value_3"))))
+     (Do (PGetField (AVar "this") "count"))).
 
-  Definition init_Counter_new_18 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [start_1] =>
-        _ <~ Staged.set_field T this "start" start_1 ;;
-        count_2 <~ Staged.get_field T this "start" ;;
-        _ <~ Staged.set_field T this "count" count_2 ;;
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Counter_current_20 : stmt :=
+  Given []
+    (Do (PGetField (AVar "this") "count")).
 
-  Definition m_Counter_increment_19 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [by_1] =>
-        _ <~ (value_3 <~ (on_2 <~ Staged.get_field T this "count" ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_2 [] [by_1]) ;;
-           Staged.set_field T this "count" value_3) ;;
-        Staged.get_field T this "count"
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Counter_sumTo_21 : stmt :=
+  Given ["n_1"]
+    (Bind "i_2"
+       (Do (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+     (Bind "s_3"
+        (Do (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+      (Bind "_"
+         (While
+            (Bind "on_4"
+               (Do (PHeld (AVar "i_2")))
+             (Do (POut (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "on_4") [] [(AVar "n_1")])))
+            (Bind "_"
+               (Bind "value_7"
+                  (Bind "on_5"
+                     (Do (PHeld (AVar "s_3")))
+                   (Bind "arg_6"
+                      (Do (PHeld (AVar "i_2")))
+                    (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_5") [] [(AVar "arg_6")]))))
+                (Do (PSetVar (AVar "s_3") (AVar "value_7"))))
+             (Bind "value_9"
+                (Bind "on_8"
+                   (Do (PHeld (AVar "i_2")))
+                 (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_8") [] [(AVal (vint (1)%Z))])))
+              (Do (PSetVar (AVar "i_2") (AVar "value_9"))))))
+       (Do (PHeld (AVar "s_3")))))).
 
-  Definition m_Counter_current_20 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        Staged.get_field T this "count"
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition init_Edges_new_22 : stmt :=
+  Given []
+    (Bind "first_4"
+       (Bind "on_3"
+          (Do (PGetField (AVar "this") "second"))
+        (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_3") [] [(AVal (vint (1)%Z))])))
+     (Bind "_"
+        (Do (PSetField (AVar "this") "first" (AVar "first_4")))
+      (Bind "_"
+         (Do (PSetField (AVar "this") "second" (AVal (vint (5)%Z))))
+       (Bind "early_2"
+          (Bind "on_1"
+             (Do (PGetField (AVar "this") "late"))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_1") [] [(AVal (vint (1)%Z))])))
+        (Bind "_"
+           (Do (PSetField (AVar "this") "early" (AVar "early_2")))
+         (Bind "_"
+            (Do (PSetField (AVar "this") "late" (AVal (vint (7)%Z))))
+          (Bind "_"
+             (Do (PSetField (AVar "this") "log" (AVal (vint (0)%Z))))
+           (Give (AVal VUnit))))))))).
 
-  Definition m_Counter_sumTo_21 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [n_1] =>
-        i_2 <~ Staged.new_var T "<var>:scala.Int" (vint (0)%Z) ;;
-        s_3 <~ Staged.new_var T "<var>:scala.Int" (vint (0)%Z) ;;
-        _ <~ (Staged.while_ T
-             (on_4 <~ Staged.held T i_2 ;;
-              Staged.out T (Member "scala.Int" "<" "scala.Int:scala.Boolean") on_4 [] [n_1])
-             (_ <~ (value_7 <~ (on_5 <~ Staged.held T s_3 ;;
-                    arg_6 <~ Staged.held T i_2 ;;
-                    Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_5 [] [arg_6]) ;;
-                 Staged.set_var T s_3 value_7) ;;
-              value_9 <~ (on_8 <~ Staged.held T i_2 ;;
-                 Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_8 [] [(vint (1)%Z)]) ;;
-              Staged.set_var T i_2 value_9)) ;;
-        Staged.held T s_3
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_keep_23 : stmt :=
+  Given ["c_1"; "mark_2"]
+    (Bind "_"
+       (Do (PSetField (AVar "c_1") "held" (AVar "mark_2")))
+     (Give (AVar "c_1"))).
 
-  Definition init_Edges_new_22 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        first_4 <~ (on_3 <~ Staged.get_field T this "second" ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_3 [] [(vint (1)%Z)]) ;;
-        _ <~ Staged.set_field T this "first" first_4 ;;
-        _ <~ Staged.set_field T this "second" (vint (5)%Z) ;;
-        early_2 <~ (on_1 <~ Staged.get_field T this "late" ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_1 [] [(vint (1)%Z)]) ;;
-        _ <~ Staged.set_field T this "early" early_2 ;;
-        _ <~ Staged.set_field T this "late" (vint (7)%Z) ;;
-        _ <~ Staged.set_field T this "log" (vint (0)%Z) ;;
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_receiver_24 : stmt :=
+  Given []
+    (Bind "c_1"
+       (Do (PConstruct "frflow.project.effects.samples.Cell" [] false [(AVal (vint (0)%Z))]))
+     (Bind "i_2"
+        (Do (PNewVar "<var>:scala.Int" (AVal (vint (1)%Z))))
+      (Bind "_"
+         (Bind "test_4"
+            (Bind "on_3"
+               (Do (PGetField (AVar "c_1") "held"))
+             (Do (POut (Member "scala.Int" "==" "scala.Int:scala.Boolean") (AVar "on_3") [] [(AVal (vint (0)%Z))])))
+          (Truth (AVar "test_4")
+             (Bind "on_6"
+                (Bind "arg_5"
+                   (Bind "_"
+                      (Do (PSetVar (AVar "i_2") (AVal (vint (5)%Z))))
+                    (Do (PHeld (AVar "i_2"))))
+                 (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "keep" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") (AVar "this") [(AVar "c_1"); (AVar "arg_5")])))
+              (Do (PSetField (AVar "on_6") "held" (AVal (vint (2)%Z)))))
+             (Give (AVal VUnit))))
+       (Bind "on_7"
+          (Do (PHeld (AVar "i_2")))
+        (Bind "arg_9"
+           (Bind "on_8"
+              (Do (PGetField (AVar "c_1") "held"))
+            (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_8") [] [(AVal (vint (10)%Z))])))
+         (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVar "arg_9")]))))))).
 
-  Definition m_Edges_keep_23 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [c_1; mark_2] =>
-        _ <~ Staged.set_field T c_1 "held" mark_2 ;;
-        Staged.give c_1
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_looping_25 : stmt :=
+  Given []
+    (Bind "c_1"
+       (Do (PConstruct "frflow.project.effects.samples.Cell" [] false [(AVal (vint (0)%Z))]))
+     (Bind "i_2"
+        (Do (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+      (Bind "_"
+         (While
+            (Bind "on_3"
+               (Do (PHeld (AVar "i_2")))
+             (Do (POut (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "on_3") [] [(AVal (vint (3)%Z))])))
+            (Bind "on_7"
+               (Bind "arg_6"
+                  (Bind "_"
+                     (Bind "value_5"
+                        (Bind "on_4"
+                           (Do (PHeld (AVar "i_2")))
+                         (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_4") [] [(AVal (vint (1)%Z))])))
+                      (Do (PSetVar (AVar "i_2") (AVar "value_5"))))
+                   (Do (PHeld (AVar "i_2"))))
+                (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "keep" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") (AVar "this") [(AVar "c_1"); (AVar "arg_6")])))
+             (Bind "value_8"
+                (Do (PHeld (AVar "i_2")))
+              (Do (PSetField (AVar "on_7") "held" (AVar "value_8"))))))
+       (Bind "on_10"
+          (Bind "on_9"
+             (Do (PHeld (AVar "i_2")))
+           (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_9") [] [(AVal (vint (10)%Z))])))
+        (Bind "arg_11"
+           (Do (PGetField (AVar "c_1") "held"))
+         (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_10") [] [(AVar "arg_11")]))))))).
 
-  Definition m_Edges_receiver_24 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        c_1 <~ Staged.construct_ T "frflow.project.effects.samples.Cell" [] [(vint (0)%Z)] ;;
-        i_2 <~ Staged.new_var T "<var>:scala.Int" (vint (1)%Z) ;;
-        _ <~ (test_4 <~ (on_3 <~ Staged.get_field T c_1 "held" ;;
-              Staged.out T (Member "scala.Int" "==" "scala.Int:scala.Boolean") on_3 [] [(vint (0)%Z)]) ;;
-           match test_4 with
-           | VBool true =>
-               on_6 <~ (arg_5 <~ (_ <~ Staged.set_var T i_2 (vint (5)%Z) ;;
-                     Staged.held T i_2) ;;
-                  Staged.call_method T (Member "frflow.project.effects.samples.Edges" "keep" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") this [c_1; arg_5]) ;;
-               Staged.set_field T on_6 "held" (vint (2)%Z)
-           | VBool false =>
-               Staged.give VUnit
-           | _ =>
-               stuck "a condition that gave no truth value"
-           end) ;;
-        on_7 <~ Staged.held T i_2 ;;
-        arg_9 <~ (on_8 <~ Staged.get_field T c_1 "held" ;;
-           Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_8 [] [(vint (10)%Z)]) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_7 [] [arg_9]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_cells_26 : stmt :=
+  Given []
+    (Bind "a_1"
+       (Do (PConstruct "frflow.project.effects.samples.Cell" [] false [(AVal (vint (1)%Z))]))
+     (Bind "b_2"
+        (Do (PConstruct "frflow.project.effects.samples.Cell" [] false [(AVal (vint (1)%Z))]))
+      (Bind "_"
+         (Do (PSetField (AVar "a_1") "held" (AVal (vint (7)%Z))))
+       (Bind "_"
+          (Do (PSetField (AVar "b_2") "held" (AVal (vint (7)%Z))))
+        (Bind "on_7"
+           (Bind "on_4"
+              (Bind "test_3"
+                 (Do (PCallMethod (Member "frflow.project.effects.samples.Cell" "eq" "frflow.project.effects.samples.Cell:scala.Boolean") (AVar "a_1") [(AVar "b_2")]))
+               (Truth (AVar "test_3")
+                  (Give (AVal (vint (1)%Z)))
+                  (Give (AVal (vint (0)%Z)))))
+            (Bind "arg_6"
+               (Bind "test_5"
+                  (Do (PCallMethod (Member "frflow.project.effects.samples.Cell" "ne" "frflow.project.effects.samples.Cell:scala.Boolean") (AVar "a_1") [(AVar "b_2")]))
+                (Truth (AVar "test_5")
+                   (Give (AVal (vint (10)%Z)))
+                   (Give (AVal (vint (0)%Z)))))
+             (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_4") [] [(AVar "arg_6")]))))
+         (Bind "arg_9"
+            (Bind "on_8"
+               (Do (PGetField (AVar "a_1") "held"))
+             (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_8") [] [(AVal (vint (100)%Z))])))
+          (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVar "arg_9")])))))))).
 
-  Definition m_Edges_looping_25 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        c_1 <~ Staged.construct_ T "frflow.project.effects.samples.Cell" [] [(vint (0)%Z)] ;;
-        i_2 <~ Staged.new_var T "<var>:scala.Int" (vint (0)%Z) ;;
-        _ <~ (Staged.while_ T
-             (on_3 <~ Staged.held T i_2 ;;
-              Staged.out T (Member "scala.Int" "<" "scala.Int:scala.Boolean") on_3 [] [(vint (3)%Z)])
-             (on_7 <~ (arg_6 <~ (_ <~ (value_5 <~ (on_4 <~ Staged.held T i_2 ;;
-                          Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_4 [] [(vint (1)%Z)]) ;;
-                       Staged.set_var T i_2 value_5) ;;
-                    Staged.held T i_2) ;;
-                 Staged.call_method T (Member "frflow.project.effects.samples.Edges" "keep" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") this [c_1; arg_6]) ;;
-              value_8 <~ Staged.held T i_2 ;;
-              Staged.set_field T on_7 "held" value_8)) ;;
-        on_10 <~ (on_9 <~ Staged.held T i_2 ;;
-           Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_9 [] [(vint (10)%Z)]) ;;
-        arg_11 <~ Staged.get_field T c_1 "held" ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_10 [] [arg_11]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_overloads_27 : stmt :=
+  Given []
+    (Bind "c_1"
+       (Do (PConstruct "frflow.project.effects.samples.Cell" [] false [(AVal (vint (1)%Z))]))
+     (Bind "on_8"
+        (Bind "on_5"
+           (Bind "on_2"
+              (Do (PCallMethod (Member "frflow.project.effects.samples.Cell" "add" "scala.Int:scala.Int") (AVar "c_1") [(AVal (vint (2)%Z))]))
+            (Bind "arg_4"
+               (Bind "on_3"
+                  (Do (PCallMethod (Member "frflow.project.effects.samples.Cell" "add" "scala.Int,scala.Int:scala.Int") (AVar "c_1") [(AVal (vint (3)%Z)); (AVal (vint (4)%Z))]))
+                (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_3") [] [(AVal (vint (100)%Z))])))
+             (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "arg_4")]))))
+         (Bind "arg_7"
+            (Bind "on_6"
+               (Do (PGetField (AVar "this") "early"))
+             (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_6") [] [(AVal (vint (10000)%Z))])))
+          (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_5") [] [(AVar "arg_7")]))))
+      (Bind "arg_10"
+         (Bind "on_9"
+            (Do (PGetField (AVar "this") "late"))
+          (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_9") [] [(AVal (vint (100000)%Z))])))
+       (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_8") [] [(AVar "arg_10")]))))).
 
-  Definition m_Edges_cells_26 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        a_1 <~ Staged.construct_ T "frflow.project.effects.samples.Cell" [] [(vint (1)%Z)] ;;
-        b_2 <~ Staged.construct_ T "frflow.project.effects.samples.Cell" [] [(vint (1)%Z)] ;;
-        _ <~ Staged.set_field T a_1 "held" (vint (7)%Z) ;;
-        _ <~ Staged.set_field T b_2 "held" (vint (7)%Z) ;;
-        on_7 <~ (on_4 <~ (test_3 <~ Staged.call_method T (Member "frflow.project.effects.samples.Cell" "eq" "frflow.project.effects.samples.Cell:scala.Boolean") a_1 [b_2] ;;
-              match test_3 with
-              | VBool true =>
-                  Staged.give (vint (1)%Z)
-              | VBool false =>
-                  Staged.give (vint (0)%Z)
-              | _ =>
-                  stuck "a condition that gave no truth value"
-              end) ;;
-           arg_6 <~ (test_5 <~ Staged.call_method T (Member "frflow.project.effects.samples.Cell" "ne" "frflow.project.effects.samples.Cell:scala.Boolean") a_1 [b_2] ;;
-              match test_5 with
-              | VBool true =>
-                  Staged.give (vint (10)%Z)
-              | VBool false =>
-                  Staged.give (vint (0)%Z)
-              | _ =>
-                  stuck "a condition that gave no truth value"
-              end) ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_4 [] [arg_6]) ;;
-        arg_9 <~ (on_8 <~ Staged.get_field T a_1 "held" ;;
-           Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_8 [] [(vint (100)%Z)]) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_7 [] [arg_9]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_mark_28 : stmt :=
+  Given ["d_1"]
+    (Bind "_"
+       (Bind "value_4"
+          (Bind "on_3"
+             (Bind "on_2"
+                (Do (PGetField (AVar "this") "log"))
+              (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_2") [] [(AVal (vint (10)%Z))])))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_3") [] [(AVar "d_1")])))
+        (Do (PSetField (AVar "this") "log" (AVar "value_4"))))
+     (Give (AVar "d_1"))).
 
-  Definition m_Edges_overloads_27 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        c_1 <~ Staged.construct_ T "frflow.project.effects.samples.Cell" [] [(vint (1)%Z)] ;;
-        on_8 <~ (on_5 <~ (on_2 <~ Staged.call_method T (Member "frflow.project.effects.samples.Cell" "add" "scala.Int:scala.Int") c_1 [(vint (2)%Z)] ;;
-              arg_4 <~ (on_3 <~ Staged.call_method T (Member "frflow.project.effects.samples.Cell" "add" "scala.Int,scala.Int:scala.Int") c_1 [(vint (3)%Z); (vint (4)%Z)] ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_3 [] [(vint (100)%Z)]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_2 [] [arg_4]) ;;
-           arg_7 <~ (on_6 <~ Staged.get_field T this "early" ;;
-              Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_6 [] [(vint (10000)%Z)]) ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_5 [] [arg_7]) ;;
-        arg_10 <~ (on_9 <~ Staged.get_field T this "late" ;;
-           Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_9 [] [(vint (100000)%Z)]) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_8 [] [arg_10]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_pick_29 : stmt :=
+  Given ["c_1"; "d_2"]
+    (Bind "_"
+       (Bind "value_5"
+          (Bind "on_4"
+             (Bind "on_3"
+                (Do (PGetField (AVar "this") "log"))
+              (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_3") [] [(AVal (vint (10)%Z))])))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_4") [] [(AVar "d_2")])))
+        (Do (PSetField (AVar "this") "log" (AVar "value_5"))))
+     (Give (AVar "c_1"))).
 
-  Definition m_Edges_mark_28 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [d_1] =>
-        _ <~ (value_4 <~ (on_3 <~ (on_2 <~ Staged.get_field T this "log" ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_2 [] [(vint (10)%Z)]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_3 [] [d_1]) ;;
-           Staged.set_field T this "log" value_4) ;;
-        Staged.give d_1
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Edges_ordering_30 : stmt :=
+  Given []
+    (Bind "c_2"
+       (Bind "arg_1"
+          (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") (AVar "this") [(AVal (vint (1)%Z))]))
+        (Do (PConstruct "frflow.project.effects.samples.Cell" [] false [(AVar "arg_1")])))
+     (Bind "added_6"
+        (Bind "on_3"
+           (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "pick" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") (AVar "this") [(AVar "c_2"); (AVal (vint (2)%Z))]))
+         (Bind "arg_4"
+            (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") (AVar "this") [(AVal (vint (3)%Z))]))
+          (Bind "arg_5"
+             (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") (AVar "this") [(AVal (vint (4)%Z))]))
+           (Do (PCallMethod (Member "frflow.project.effects.samples.Cell" "add" "scala.Int,scala.Int:scala.Int") (AVar "on_3") [(AVar "arg_4"); (AVar "arg_5")])))))
+      (Bind "_"
+         (Bind "value_11"
+            (Bind "on_7"
+               (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") (AVar "this") [(AVal (vint (5)%Z))]))
+             (Bind "arg_10"
+                (Bind "on_8"
+                   (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") (AVar "this") [(AVal (vint (6)%Z))]))
+                 (Bind "arg_9"
+                    (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") (AVar "this") [(AVal (vint (7)%Z))]))
+                  (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_8") [] [(AVar "arg_9")]))))
+              (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVar "arg_10")]))))
+          (Do (PSetField (AVar "c_2") "held" (AVar "value_11"))))
+       (Bind "test_12"
+          (Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "added_6") [] [(AVal (vint (0)%Z))]))
+        (Truth (AVar "test_12")
+           (Do (PGetField (AVar "this") "log"))
+           (Give (AVal (vint (0)%Z)))))))).
 
-  Definition m_Edges_pick_29 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [c_1; d_2] =>
-        _ <~ (value_5 <~ (on_4 <~ (on_3 <~ Staged.get_field T this "log" ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_3 [] [(vint (10)%Z)]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_4 [] [d_2]) ;;
-           Staged.set_field T this "log" value_5) ;;
-        Staged.give c_1
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition init_Numbers_new_31 : stmt :=
+  Given []
+    (Give (AVal VUnit)).
 
-  Definition m_Edges_ordering_30 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        c_2 <~ (arg_1 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") this [(vint (1)%Z)] ;;
-           Staged.construct_ T "frflow.project.effects.samples.Cell" [] [arg_1]) ;;
-        added_6 <~ (on_3 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "pick" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") this [c_2; (vint (2)%Z)] ;;
-           arg_4 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") this [(vint (3)%Z)] ;;
-           arg_5 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") this [(vint (4)%Z)] ;;
-           Staged.call_method T (Member "frflow.project.effects.samples.Cell" "add" "scala.Int,scala.Int:scala.Int") on_3 [arg_4; arg_5]) ;;
-        _ <~ (value_11 <~ (on_7 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") this [(vint (5)%Z)] ;;
-              arg_10 <~ (on_8 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") this [(vint (6)%Z)] ;;
-                 arg_9 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") this [(vint (7)%Z)] ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_8 [] [arg_9]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_7 [] [arg_10]) ;;
-           Staged.set_field T c_2 "held" value_11) ;;
-        test_12 <~ Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") added_6 [] [(vint (0)%Z)] ;;
-        match test_12 with
-        | VBool true =>
-            Staged.get_field T this "log"
-        | VBool false =>
-            Staged.give (vint (0)%Z)
-        | _ =>
-            stuck "a condition that gave no truth value"
-        end
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Numbers_largest_32 : stmt :=
+  Given ["a_1"; "b_2"; "c_3"]
+    (Bind "best_4"
+       (Do (PNewVar "<var>:scala.Int" (AVar "a_1")))
+     (Bind "_"
+        (Bind "test_6"
+           (Bind "arg_5"
+              (Do (PHeld (AVar "best_4")))
+            (Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "b_2") [] [(AVar "arg_5")])))
+         (Truth (AVar "test_6")
+            (Do (PSetVar (AVar "best_4") (AVar "b_2")))
+            (Give (AVal VUnit))))
+      (Bind "_"
+         (Bind "test_8"
+            (Bind "arg_7"
+               (Do (PHeld (AVar "best_4")))
+             (Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "c_3") [] [(AVar "arg_7")])))
+          (Truth (AVar "test_8")
+             (Do (PSetVar (AVar "best_4") (AVar "c_3")))
+             (Give (AVal VUnit))))
+       (Do (PHeld (AVar "best_4")))))).
 
-  Definition init_Numbers_new_31 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Numbers_power_33 : stmt :=
+  Given ["base_1"; "n_2"]
+    (Bind "result_3"
+       (Do (PNewVar "<var>:scala.Int" (AVal (vint (1)%Z))))
+     (Bind "left_4"
+        (Do (PNewVar "<var>:scala.Int" (AVar "n_2")))
+      (Bind "_"
+         (While
+            (Bind "on_5"
+               (Do (PHeld (AVar "left_4")))
+             (Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "on_5") [] [(AVal (vint (0)%Z))])))
+            (Bind "_"
+               (Bind "value_7"
+                  (Bind "on_6"
+                     (Do (PHeld (AVar "result_3")))
+                   (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_6") [] [(AVar "base_1")])))
+                (Do (PSetVar (AVar "result_3") (AVar "value_7"))))
+             (Bind "value_9"
+                (Bind "on_8"
+                   (Do (PHeld (AVar "left_4")))
+                 (Do (POut (Member "scala.Int" "-" "scala.Int:scala.Int") (AVar "on_8") [] [(AVal (vint (1)%Z))])))
+              (Do (PSetVar (AVar "left_4") (AVar "value_9"))))))
+       (Do (PHeld (AVar "result_3")))))).
 
-  Definition m_Numbers_largest_32 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [a_1; b_2; c_3] =>
-        best_4 <~ Staged.new_var T "<var>:scala.Int" a_1 ;;
-        _ <~ (test_6 <~ (arg_5 <~ Staged.held T best_4 ;;
-              Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") b_2 [] [arg_5]) ;;
-           match test_6 with
-           | VBool true =>
-               Staged.set_var T best_4 b_2
-           | VBool false =>
-               Staged.give VUnit
-           | _ =>
-               stuck "a condition that gave no truth value"
-           end) ;;
-        _ <~ (test_8 <~ (arg_7 <~ Staged.held T best_4 ;;
-              Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") c_3 [] [arg_7]) ;;
-           match test_8 with
-           | VBool true =>
-               Staged.set_var T best_4 c_3
-           | VBool false =>
-               Staged.give VUnit
-           | _ =>
-               stuck "a condition that gave no truth value"
-           end) ;;
-        Staged.held T best_4
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Numbers_gcd_34 : stmt :=
+  Given ["a_1"; "b_2"]
+    (Bind "x_3"
+       (Do (PNewVar "<var>:scala.Int" (AVar "a_1")))
+     (Bind "y_4"
+        (Do (PNewVar "<var>:scala.Int" (AVar "b_2")))
+      (Bind "_"
+         (While
+            (Bind "on_5"
+               (Do (PHeld (AVar "x_3")))
+             (Bind "arg_6"
+                (Do (PHeld (AVar "y_4")))
+              (Do (POut (Member "scala.Int" "!=" "scala.Int:scala.Boolean") (AVar "on_5") [] [(AVar "arg_6")]))))
+            (Bind "test_9"
+               (Bind "on_7"
+                  (Do (PHeld (AVar "x_3")))
+                (Bind "arg_8"
+                   (Do (PHeld (AVar "y_4")))
+                 (Do (POut (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "on_7") [] [(AVar "arg_8")]))))
+             (Truth (AVar "test_9")
+                (Bind "value_12"
+                   (Bind "on_10"
+                      (Do (PHeld (AVar "x_3")))
+                    (Bind "arg_11"
+                       (Do (PHeld (AVar "y_4")))
+                     (Do (POut (Member "scala.Int" "-" "scala.Int:scala.Int") (AVar "on_10") [] [(AVar "arg_11")]))))
+                 (Do (PSetVar (AVar "x_3") (AVar "value_12"))))
+                (Bind "value_15"
+                   (Bind "on_13"
+                      (Do (PHeld (AVar "y_4")))
+                    (Bind "arg_14"
+                       (Do (PHeld (AVar "x_3")))
+                     (Do (POut (Member "scala.Int" "-" "scala.Int:scala.Int") (AVar "on_13") [] [(AVar "arg_14")]))))
+                 (Do (PSetVar (AVar "y_4") (AVar "value_15")))))))
+       (Do (PHeld (AVar "x_3")))))).
 
-  Definition m_Numbers_power_33 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [base_1; n_2] =>
-        result_3 <~ Staged.new_var T "<var>:scala.Int" (vint (1)%Z) ;;
-        left_4 <~ Staged.new_var T "<var>:scala.Int" n_2 ;;
-        _ <~ (Staged.while_ T
-             (on_5 <~ Staged.held T left_4 ;;
-              Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") on_5 [] [(vint (0)%Z)])
-             (_ <~ (value_7 <~ (on_6 <~ Staged.held T result_3 ;;
-                    Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_6 [] [base_1]) ;;
-                 Staged.set_var T result_3 value_7) ;;
-              value_9 <~ (on_8 <~ Staged.held T left_4 ;;
-                 Staged.out T (Member "scala.Int" "-" "scala.Int:scala.Int") on_8 [] [(vint (1)%Z)]) ;;
-              Staged.set_var T left_4 value_9)) ;;
-        Staged.held T result_3
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Numbers_triangle_35 : stmt :=
+  Given ["rows_1"]
+    (Bind "total_2"
+       (Do (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+     (Bind "row_3"
+        (Do (PNewVar "<var>:scala.Int" (AVal (vint (1)%Z))))
+      (Bind "_"
+         (While
+            (Bind "on_4"
+               (Do (PHeld (AVar "row_3")))
+             (Do (POut (Member "scala.Int" "<=" "scala.Int:scala.Boolean") (AVar "on_4") [] [(AVar "rows_1")])))
+            (Bind "column_5"
+               (Do (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+             (Bind "_"
+                (While
+                   (Bind "on_6"
+                      (Do (PHeld (AVar "column_5")))
+                    (Bind "arg_7"
+                       (Do (PHeld (AVar "row_3")))
+                     (Do (POut (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "on_6") [] [(AVar "arg_7")]))))
+                   (Bind "_"
+                      (Bind "value_9"
+                         (Bind "on_8"
+                            (Do (PHeld (AVar "total_2")))
+                          (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_8") [] [(AVal (vint (1)%Z))])))
+                       (Do (PSetVar (AVar "total_2") (AVar "value_9"))))
+                    (Bind "value_11"
+                       (Bind "on_10"
+                          (Do (PHeld (AVar "column_5")))
+                        (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_10") [] [(AVal (vint (1)%Z))])))
+                     (Do (PSetVar (AVar "column_5") (AVar "value_11"))))))
+              (Bind "value_13"
+                 (Bind "on_12"
+                    (Do (PHeld (AVar "row_3")))
+                  (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_12") [] [(AVal (vint (1)%Z))])))
+               (Do (PSetVar (AVar "row_3") (AVar "value_13")))))))
+       (Do (PHeld (AVar "total_2")))))).
 
-  Definition m_Numbers_gcd_34 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [a_1; b_2] =>
-        x_3 <~ Staged.new_var T "<var>:scala.Int" a_1 ;;
-        y_4 <~ Staged.new_var T "<var>:scala.Int" b_2 ;;
-        _ <~ (Staged.while_ T
-             (on_5 <~ Staged.held T x_3 ;;
-              arg_6 <~ Staged.held T y_4 ;;
-              Staged.out T (Member "scala.Int" "!=" "scala.Int:scala.Boolean") on_5 [] [arg_6])
-             (test_9 <~ (on_7 <~ Staged.held T x_3 ;;
-                 arg_8 <~ Staged.held T y_4 ;;
-                 Staged.out T (Member "scala.Int" ">" "scala.Int:scala.Boolean") on_7 [] [arg_8]) ;;
-              match test_9 with
-              | VBool true =>
-                  value_12 <~ (on_10 <~ Staged.held T x_3 ;;
-                     arg_11 <~ Staged.held T y_4 ;;
-                     Staged.out T (Member "scala.Int" "-" "scala.Int:scala.Int") on_10 [] [arg_11]) ;;
-                  Staged.set_var T x_3 value_12
-              | VBool false =>
-                  value_15 <~ (on_13 <~ Staged.held T y_4 ;;
-                     arg_14 <~ Staged.held T x_3 ;;
-                     Staged.out T (Member "scala.Int" "-" "scala.Int:scala.Int") on_13 [] [arg_14]) ;;
-                  Staged.set_var T y_4 value_15
-              | _ =>
-                  stuck "a condition that gave no truth value"
-              end)) ;;
-        Staged.held T x_3
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Numbers_signOf_36 : stmt :=
+  Given ["n_1"]
+    (Bind "test_2"
+       (Do (POut (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "n_1") [] [(AVal (vint (0)%Z))]))
+     (Truth (AVar "test_2")
+        (Give (AVal (vint (-1)%Z)))
+        (Bind "test_3"
+           (Do (POut (Member "scala.Int" "==" "scala.Int:scala.Boolean") (AVar "n_1") [] [(AVal (vint (0)%Z))]))
+         (Truth (AVar "test_3")
+            (Give (AVal (vint (0)%Z)))
+            (Give (AVal (vint (1)%Z))))))).
 
-  Definition m_Numbers_triangle_35 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [rows_1] =>
-        total_2 <~ Staged.new_var T "<var>:scala.Int" (vint (0)%Z) ;;
-        row_3 <~ Staged.new_var T "<var>:scala.Int" (vint (1)%Z) ;;
-        _ <~ (Staged.while_ T
-             (on_4 <~ Staged.held T row_3 ;;
-              Staged.out T (Member "scala.Int" "<=" "scala.Int:scala.Boolean") on_4 [] [rows_1])
-             (column_5 <~ Staged.new_var T "<var>:scala.Int" (vint (0)%Z) ;;
-              _ <~ (Staged.while_ T
-                   (on_6 <~ Staged.held T column_5 ;;
-                    arg_7 <~ Staged.held T row_3 ;;
-                    Staged.out T (Member "scala.Int" "<" "scala.Int:scala.Boolean") on_6 [] [arg_7])
-                   (_ <~ (value_9 <~ (on_8 <~ Staged.held T total_2 ;;
-                          Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_8 [] [(vint (1)%Z)]) ;;
-                       Staged.set_var T total_2 value_9) ;;
-                    value_11 <~ (on_10 <~ Staged.held T column_5 ;;
-                       Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_10 [] [(vint (1)%Z)]) ;;
-                    Staged.set_var T column_5 value_11)) ;;
-              value_13 <~ (on_12 <~ Staged.held T row_3 ;;
-                 Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_12 [] [(vint (1)%Z)]) ;;
-              Staged.set_var T row_3 value_13)) ;;
-        Staged.held T total_2
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
-
-  Definition m_Numbers_signOf_36 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [n_1] =>
-        test_2 <~ Staged.out T (Member "scala.Int" "<" "scala.Int:scala.Boolean") n_1 [] [(vint (0)%Z)] ;;
-        match test_2 with
-        | VBool true =>
-            Staged.give (vint (-1)%Z)
-        | VBool false =>
-            test_3 <~ Staged.out T (Member "scala.Int" "==" "scala.Int:scala.Boolean") n_1 [] [(vint (0)%Z)] ;;
-            match test_3 with
-            | VBool true =>
-                Staged.give (vint (0)%Z)
-            | VBool false =>
-                Staged.give (vint (1)%Z)
-            | _ =>
-                stuck "a condition that gave no truth value"
-            end
-        | _ =>
-            stuck "a condition that gave no truth value"
-        end
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
-
-  Definition m_Numbers_either_40 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [a_1; b_2] =>
-        on_3 <~ (Staged.out_lazy T (Member "scala.Boolean" "||" "scala.Boolean:scala.Boolean") a_1 []
-             [
-               inl (VCode (Thunk (Ident (Local "<by-name>" 37)) ([("a#17", a_1); ("b#18", b_2); ("this:frflow.project.effects.samples.Numbers", this); ("this:java.lang.Object", this)] ++ sc)%list))
-             ]) ;;
-        Staged.out_lazy T (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") on_3 []
+Definition m_Numbers_either_40 : stmt :=
+  Given ["a_1"; "b_2"]
+    (Bind "on_3"
+       (OutLazy (Member "scala.Boolean" "||" "scala.Boolean:scala.Boolean") (AVar "a_1") []
           [
-            inl (VCode (Thunk (Ident (Local "<by-name>" 38)) ([("a#17", a_1); ("b#18", b_2); ("this:frflow.project.effects.samples.Numbers", this); ("this:java.lang.Object", this)] ++ sc)%list))
-          ]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+            inl (AByName (Local "<by-name>" 37) [("a#17", (AVar "a_1")); ("b#18", (AVar "b_2")); ("this:frflow.project.effects.samples.Numbers", (AVar "this")); ("this:java.lang.Object", (AVar "this"))] true)
+          ])
+     (OutLazy (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") (AVar "on_3") []
+        [
+          inl (AByName (Local "<by-name>" 38) [("a#17", (AVar "a_1")); ("b#18", (AVar "b_2")); ("this:frflow.project.effects.samples.Numbers", (AVar "this")); ("this:java.lang.Object", (AVar "this"))] true)
+        ])).
 
-  Definition by_name_37 (sc : scope) : D :=
-    Staged.give (Staged.found sc "b#18").
+Definition by_name_37 : stmt :=
+  Give (AFound "b#18").
 
-  Definition by_name_39 (sc : scope) : D :=
-    Staged.give (Staged.found sc "b#18").
+Definition by_name_39 : stmt :=
+  Give (AFound "b#18").
 
-  Definition by_name_38 (sc : scope) : D :=
-    on_1 <~ (Staged.out_lazy T (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") (Staged.found sc "a#17") []
-         [
-           inl (VCode (Thunk (Ident (Local "<by-name>" 39)) sc))
-         ]) ;;
-    Staged.out T (Member "scala.Boolean" "unary_!" ":scala.Boolean") on_1 [] [].
+Definition by_name_38 : stmt :=
+  Bind "on_1"
+    (OutLazy (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") (AFound "a#17") []
+       [
+         inl (AByName (Local "<by-name>" 39) [] true)
+       ])
+  (Do (POut (Member "scala.Boolean" "unary_!" ":scala.Boolean") (AVar "on_1") [] [])).
 
-  Definition init_Pair_new_41 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [left_1; right_2] =>
-        _ <~ Staged.set_field T this "left" left_1 ;;
-        _ <~ Staged.set_field T this "right" right_2 ;;
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition init_Pair_new_41 : stmt :=
+  Given ["left_1"; "right_2"]
+    (Bind "_"
+       (Do (PSetField (AVar "this") "left" (AVar "left_1")))
+     (Bind "_"
+        (Do (PSetField (AVar "this") "right" (AVar "right_2")))
+      (Give (AVal VUnit)))).
 
-  Definition m_Pair_bump_42 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        on_2 <~ (on_1 <~ Staged.get_field T this "left" ;;
-           Staged.call_method T (Member "frflow.project.effects.samples.Counter" "increment" "scala.Int:scala.Int") on_1 [(vint (1)%Z)]) ;;
-        arg_4 <~ (on_3 <~ Staged.get_field T this "right" ;;
-           Staged.call_method T (Member "frflow.project.effects.samples.Counter" "increment" "scala.Int:scala.Int") on_3 [(vint (2)%Z)]) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_2 [] [arg_4]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Pair_bump_42 : stmt :=
+  Given []
+    (Bind "on_2"
+       (Bind "on_1"
+          (Do (PGetField (AVar "this") "left"))
+        (Do (PCallMethod (Member "frflow.project.effects.samples.Counter" "increment" "scala.Int:scala.Int") (AVar "on_1") [(AVal (vint (1)%Z))])))
+     (Bind "arg_4"
+        (Bind "on_3"
+           (Do (PGetField (AVar "this") "right"))
+         (Do (PCallMethod (Member "frflow.project.effects.samples.Counter" "increment" "scala.Int:scala.Int") (AVar "on_3") [(AVal (vint (2)%Z))])))
+      (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "arg_4")])))).
 
-  Definition m_Pair_same_43 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        left_1 <~ Staged.get_field T this "left" ;;
-        arg_2 <~ Staged.get_field T this "right" ;;
-        Staged.same_ T left_1 arg_2
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Pair_same_43 : stmt :=
+  Given []
+    (Bind "left_1"
+       (Do (PGetField (AVar "this") "left"))
+     (Bind "arg_2"
+        (Do (PGetField (AVar "this") "right"))
+      (Do (PSame (AVar "left_1") (AVar "arg_2"))))).
 
-  Definition init_Scenarios_new_44 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        Staged.give VUnit
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition init_Scenarios_new_44 : stmt :=
+  Given []
+    (Give (AVal VUnit)).
 
-  Definition m_Scenarios_counters_45 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        pair_3 <~ (arg_1 <~ Staged.construct_ T "frflow.project.effects.samples.Counter" [] [(vint (10)%Z)] ;;
-           arg_2 <~ Staged.construct_ T "frflow.project.effects.samples.Counter" [] [(vint (20)%Z)] ;;
-           Staged.construct_ T "frflow.project.effects.samples.Pair" [] [arg_1; arg_2]) ;;
-        on_7 <~ (on_4 <~ Staged.call_method T (Member "frflow.project.effects.samples.Pair" "bump" ":scala.Int") pair_3 [] ;;
-           arg_6 <~ (on_5 <~ Staged.get_field T pair_3 "left" ;;
-              Staged.call_method T (Member "frflow.project.effects.samples.Counter" "sumTo" "scala.Int:scala.Int") on_5 [(vint (5)%Z)]) ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_4 [] [arg_6]) ;;
-        arg_9 <~ (on_8 <~ Staged.get_field T pair_3 "right" ;;
-           Staged.call_method T (Member "frflow.project.effects.samples.Counter" "current" ":scala.Int") on_8 []) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_7 [] [arg_9]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_counters_45 : stmt :=
+  Given []
+    (Bind "pair_3"
+       (Bind "arg_1"
+          (Do (PConstruct "frflow.project.effects.samples.Counter" [] false [(AVal (vint (10)%Z))]))
+        (Bind "arg_2"
+           (Do (PConstruct "frflow.project.effects.samples.Counter" [] false [(AVal (vint (20)%Z))]))
+         (Do (PConstruct "frflow.project.effects.samples.Pair" [] false [(AVar "arg_1"); (AVar "arg_2")]))))
+     (Bind "on_7"
+        (Bind "on_4"
+           (Do (PCallMethod (Member "frflow.project.effects.samples.Pair" "bump" ":scala.Int") (AVar "pair_3") []))
+         (Bind "arg_6"
+            (Bind "on_5"
+               (Do (PGetField (AVar "pair_3") "left"))
+             (Do (PCallMethod (Member "frflow.project.effects.samples.Counter" "sumTo" "scala.Int:scala.Int") (AVar "on_5") [(AVal (vint (5)%Z))])))
+          (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_4") [] [(AVar "arg_6")]))))
+      (Bind "arg_9"
+         (Bind "on_8"
+            (Do (PGetField (AVar "pair_3") "right"))
+          (Do (PCallMethod (Member "frflow.project.effects.samples.Counter" "current" ":scala.Int") (AVar "on_8") [])))
+       (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVar "arg_9")]))))).
 
-  Definition m_Scenarios_sharing_46 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        one_1 <~ Staged.construct_ T "frflow.project.effects.samples.Counter" [] [(vint (1)%Z)] ;;
-        pair_2 <~ Staged.construct_ T "frflow.project.effects.samples.Pair" [] [one_1; one_1] ;;
-        bumped_3 <~ Staged.call_method T (Member "frflow.project.effects.samples.Pair" "bump" ":scala.Int") pair_2 [] ;;
-        test_4 <~ Staged.call_method T (Member "frflow.project.effects.samples.Pair" "same" ":scala.Boolean") pair_2 [] ;;
-        match test_4 with
-        | VBool true =>
-            arg_5 <~ Staged.call_method T (Member "frflow.project.effects.samples.Counter" "current" ":scala.Int") one_1 [] ;;
-            Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") bumped_3 [] [arg_5]
-        | VBool false =>
-            Staged.give (vint (0)%Z)
-        | _ =>
-            stuck "a condition that gave no truth value"
-        end
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_sharing_46 : stmt :=
+  Given []
+    (Bind "one_1"
+       (Do (PConstruct "frflow.project.effects.samples.Counter" [] false [(AVal (vint (1)%Z))]))
+     (Bind "pair_2"
+        (Do (PConstruct "frflow.project.effects.samples.Pair" [] false [(AVar "one_1"); (AVar "one_1")]))
+      (Bind "bumped_3"
+         (Do (PCallMethod (Member "frflow.project.effects.samples.Pair" "bump" ":scala.Int") (AVar "pair_2") []))
+       (Bind "test_4"
+          (Do (PCallMethod (Member "frflow.project.effects.samples.Pair" "same" ":scala.Boolean") (AVar "pair_2") []))
+        (Truth (AVar "test_4")
+           (Bind "arg_5"
+              (Do (PCallMethod (Member "frflow.project.effects.samples.Counter" "current" ":scala.Int") (AVar "one_1") []))
+            (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "bumped_3") [] [(AVar "arg_5")])))
+           (Give (AVal (vint (0)%Z)))))))).
 
-  Definition m_Scenarios_banking_47 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        a_1 <~ Staged.construct_ T "frflow.project.effects.samples.Account" [] [(vint (100)%Z)] ;;
-        b_2 <~ Staged.construct_ T "frflow.project.effects.samples.Account" [] [(vint (5)%Z)] ;;
-        bank_3 <~ Staged.construct_ T "frflow.project.effects.samples.Bank" [] [a_1; b_2] ;;
-        moved_5 <~ (test_4 <~ Staged.call_method T (Member "frflow.project.effects.samples.Bank" "transfer" "scala.Int:scala.Boolean") bank_3 [(vint (30)%Z)] ;;
-           match test_4 with
-           | VBool true =>
-               Staged.give (vint (1)%Z)
-           | VBool false =>
-               Staged.give (vint (0)%Z)
-           | _ =>
-               stuck "a condition that gave no truth value"
-           end) ;;
-        again_7 <~ (test_6 <~ Staged.call_method T (Member "frflow.project.effects.samples.Bank" "transfer" "scala.Int:scala.Boolean") bank_3 [(vint (500)%Z)] ;;
-           match test_6 with
-           | VBool true =>
-               Staged.give (vint (1)%Z)
-           | VBool false =>
-               Staged.give (vint (0)%Z)
-           | _ =>
-               stuck "a condition that gave no truth value"
-           end) ;;
-        on_15 <~ (on_12 <~ (on_9 <~ (arg_8 <~ Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") again_7 [] [(vint (10)%Z)] ;;
-                 Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") moved_5 [] [arg_8]) ;;
-              arg_11 <~ (on_10 <~ Staged.call_method T (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") a_1 [] ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_10 [] [(vint (100)%Z)]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_9 [] [arg_11]) ;;
-           arg_14 <~ (on_13 <~ Staged.call_method T (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") b_2 [] ;;
-              Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_13 [] [(vint (10000)%Z)]) ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_12 [] [arg_14]) ;;
-        arg_17 <~ (on_16 <~ Staged.call_method T (Member "frflow.project.effects.samples.Account" "refusals" ":scala.Int") a_1 [] ;;
-           Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_16 [] [(vint (1000000)%Z)]) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_15 [] [arg_17]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_banking_47 : stmt :=
+  Given []
+    (Bind "a_1"
+       (Do (PConstruct "frflow.project.effects.samples.Account" [] false [(AVal (vint (100)%Z))]))
+     (Bind "b_2"
+        (Do (PConstruct "frflow.project.effects.samples.Account" [] false [(AVal (vint (5)%Z))]))
+      (Bind "bank_3"
+         (Do (PConstruct "frflow.project.effects.samples.Bank" [] false [(AVar "a_1"); (AVar "b_2")]))
+       (Bind "moved_5"
+          (Bind "test_4"
+             (Do (PCallMethod (Member "frflow.project.effects.samples.Bank" "transfer" "scala.Int:scala.Boolean") (AVar "bank_3") [(AVal (vint (30)%Z))]))
+           (Truth (AVar "test_4")
+              (Give (AVal (vint (1)%Z)))
+              (Give (AVal (vint (0)%Z)))))
+        (Bind "again_7"
+           (Bind "test_6"
+              (Do (PCallMethod (Member "frflow.project.effects.samples.Bank" "transfer" "scala.Int:scala.Boolean") (AVar "bank_3") [(AVal (vint (500)%Z))]))
+            (Truth (AVar "test_6")
+               (Give (AVal (vint (1)%Z)))
+               (Give (AVal (vint (0)%Z)))))
+         (Bind "on_15"
+            (Bind "on_12"
+               (Bind "on_9"
+                  (Bind "arg_8"
+                     (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "again_7") [] [(AVal (vint (10)%Z))]))
+                   (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "moved_5") [] [(AVar "arg_8")])))
+                (Bind "arg_11"
+                   (Bind "on_10"
+                      (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") (AVar "a_1") []))
+                    (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_10") [] [(AVal (vint (100)%Z))])))
+                 (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_9") [] [(AVar "arg_11")]))))
+             (Bind "arg_14"
+                (Bind "on_13"
+                   (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") (AVar "b_2") []))
+                 (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_13") [] [(AVal (vint (10000)%Z))])))
+              (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_12") [] [(AVar "arg_14")]))))
+          (Bind "arg_17"
+             (Bind "on_16"
+                (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "refusals" ":scala.Int") (AVar "a_1") []))
+              (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_16") [] [(AVal (vint (1000000)%Z))])))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_15") [] [(AVar "arg_17")]))))))))).
 
-  Definition m_Scenarios_draining_48 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        a_1 <~ Staged.construct_ T "frflow.project.effects.samples.Account" [] [(vint (50)%Z)] ;;
-        b_2 <~ Staged.construct_ T "frflow.project.effects.samples.Account" [] [(vint (0)%Z)] ;;
-        bank_3 <~ Staged.construct_ T "frflow.project.effects.samples.Bank" [] [a_1; b_2] ;;
-        some_4 <~ Staged.call_method T (Member "frflow.project.effects.samples.Bank" "drainAtMost" "scala.Int,scala.Int:scala.Int") bank_3 [(vint (7)%Z); (vint (3)%Z)] ;;
-        rest_5 <~ Staged.call_method T (Member "frflow.project.effects.samples.Bank" "drain" "scala.Int:scala.Int") bank_3 [(vint (7)%Z)] ;;
-        on_13 <~ (on_10 <~ (on_7 <~ (arg_6 <~ Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") rest_5 [] [(vint (100)%Z)] ;;
-                 Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") some_4 [] [arg_6]) ;;
-              arg_9 <~ (on_8 <~ Staged.call_method T (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") a_1 [] ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_8 [] [(vint (10000)%Z)]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_7 [] [arg_9]) ;;
-           arg_12 <~ (on_11 <~ Staged.call_method T (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") b_2 [] ;;
-              Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_11 [] [(vint (100000)%Z)]) ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_10 [] [arg_12]) ;;
-        arg_15 <~ (on_14 <~ Staged.call_method T (Member "frflow.project.effects.samples.Account" "refusals" ":scala.Int") a_1 [] ;;
-           Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_14 [] [(vint (10000000)%Z)]) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_13 [] [arg_15]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_draining_48 : stmt :=
+  Given []
+    (Bind "a_1"
+       (Do (PConstruct "frflow.project.effects.samples.Account" [] false [(AVal (vint (50)%Z))]))
+     (Bind "b_2"
+        (Do (PConstruct "frflow.project.effects.samples.Account" [] false [(AVal (vint (0)%Z))]))
+      (Bind "bank_3"
+         (Do (PConstruct "frflow.project.effects.samples.Bank" [] false [(AVar "a_1"); (AVar "b_2")]))
+       (Bind "some_4"
+          (Do (PCallMethod (Member "frflow.project.effects.samples.Bank" "drainAtMost" "scala.Int,scala.Int:scala.Int") (AVar "bank_3") [(AVal (vint (7)%Z)); (AVal (vint (3)%Z))]))
+        (Bind "rest_5"
+           (Do (PCallMethod (Member "frflow.project.effects.samples.Bank" "drain" "scala.Int:scala.Int") (AVar "bank_3") [(AVal (vint (7)%Z))]))
+         (Bind "on_13"
+            (Bind "on_10"
+               (Bind "on_7"
+                  (Bind "arg_6"
+                     (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "rest_5") [] [(AVal (vint (100)%Z))]))
+                   (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "some_4") [] [(AVar "arg_6")])))
+                (Bind "arg_9"
+                   (Bind "on_8"
+                      (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") (AVar "a_1") []))
+                    (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_8") [] [(AVal (vint (10000)%Z))])))
+                 (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVar "arg_9")]))))
+             (Bind "arg_12"
+                (Bind "on_11"
+                   (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") (AVar "b_2") []))
+                 (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_11") [] [(AVal (vint (100000)%Z))])))
+              (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_10") [] [(AVar "arg_12")]))))
+          (Bind "arg_15"
+             (Bind "on_14"
+                (Do (PCallMethod (Member "frflow.project.effects.samples.Account" "refusals" ":scala.Int") (AVar "a_1") []))
+              (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_14") [] [(AVal (vint (10000000)%Z))])))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_13") [] [(AVar "arg_15")]))))))))).
 
-  Definition m_Scenarios_computing_50 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        n_1 <~ Staged.construct_ T "frflow.project.effects.samples.Numbers" [] [] ;;
-        truths_4 <~ (test_3 <~ (on_2 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") n_1 [(VBool true); (VBool false)] ;;
-              Staged.out_lazy T (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") on_2 []
-                [
-                  inl (VCode (Thunk (Ident (Local "<by-name>" 49)) ([("n#14", n_1); ("this:frflow.project.effects.samples.Scenarios", this); ("this:java.lang.Object", this)] ++ sc)%list))
-                ]) ;;
-           match test_3 with
-           | VBool true =>
-               Staged.give (vint (1)%Z)
-           | VBool false =>
-               Staged.give (vint (0)%Z)
-           | _ =>
-               stuck "a condition that gave no truth value"
-           end) ;;
-        on_13 <~ (on_11 <~ (on_8 <~ (on_5 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "largest" "scala.Int,scala.Int,scala.Int:scala.Int") n_1 [(vint (3)%Z); (vint (9)%Z); (vint (4)%Z)] ;;
-                 arg_7 <~ (on_6 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "gcd" "scala.Int,scala.Int:scala.Int") n_1 [(vint (84)%Z); (vint (36)%Z)] ;;
-                    Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_6 [] [(vint (10)%Z)]) ;;
-                 Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_5 [] [arg_7]) ;;
-              arg_10 <~ (on_9 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "triangle" "scala.Int:scala.Int") n_1 [(vint (6)%Z)] ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_9 [] [(vint (1000)%Z)]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_8 [] [arg_10]) ;;
-           arg_12 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "signOf" "scala.Int:scala.Int") n_1 [(vint (-5)%Z)] ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_11 [] [arg_12]) ;;
-        arg_14 <~ Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") truths_4 [] [(vint (100000)%Z)] ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_13 [] [arg_14]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_computing_50 : stmt :=
+  Given []
+    (Bind "n_1"
+       (Do (PConstruct "frflow.project.effects.samples.Numbers" [] false []))
+     (Bind "truths_4"
+        (Bind "test_3"
+           (Bind "on_2"
+              (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") (AVar "n_1") [(AVal (VBool true)); (AVal (VBool false))]))
+            (OutLazy (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean") (AVar "on_2") []
+               [
+                 inl (AByName (Local "<by-name>" 49) [("n#14", (AVar "n_1")); ("this:frflow.project.effects.samples.Scenarios", (AVar "this")); ("this:java.lang.Object", (AVar "this"))] true)
+               ]))
+         (Truth (AVar "test_3")
+            (Give (AVal (vint (1)%Z)))
+            (Give (AVal (vint (0)%Z)))))
+      (Bind "on_13"
+         (Bind "on_11"
+            (Bind "on_8"
+               (Bind "on_5"
+                  (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "largest" "scala.Int,scala.Int,scala.Int:scala.Int") (AVar "n_1") [(AVal (vint (3)%Z)); (AVal (vint (9)%Z)); (AVal (vint (4)%Z))]))
+                (Bind "arg_7"
+                   (Bind "on_6"
+                      (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "gcd" "scala.Int,scala.Int:scala.Int") (AVar "n_1") [(AVal (vint (84)%Z)); (AVal (vint (36)%Z))]))
+                    (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_6") [] [(AVal (vint (10)%Z))])))
+                 (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_5") [] [(AVar "arg_7")]))))
+             (Bind "arg_10"
+                (Bind "on_9"
+                   (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "triangle" "scala.Int:scala.Int") (AVar "n_1") [(AVal (vint (6)%Z))]))
+                 (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_9") [] [(AVal (vint (1000)%Z))])))
+              (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_8") [] [(AVar "arg_10")]))))
+          (Bind "arg_12"
+             (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "signOf" "scala.Int:scala.Int") (AVar "n_1") [(AVal (vint (-5)%Z))]))
+           (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_11") [] [(AVar "arg_12")]))))
+       (Bind "arg_14"
+          (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "truths_4") [] [(AVal (vint (100000)%Z))]))
+        (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_13") [] [(AVar "arg_14")])))))).
 
-  Definition by_name_49 (sc : scope) : D :=
-    on_1 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") (Staged.found sc "n#14") [(VBool true); (VBool true)] ;;
-    Staged.out T (Member "scala.Boolean" "unary_!" ":scala.Boolean") on_1 [] [].
+Definition by_name_49 : stmt :=
+  Bind "on_1"
+    (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") (AFound "n#14") [(AVal (VBool true)); (AVal (VBool true))]))
+  (Do (POut (Member "scala.Boolean" "unary_!" ":scala.Boolean") (AVar "on_1") [] [])).
 
-  Definition m_Scenarios_wrapping_51 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        n_1 <~ Staged.construct_ T "frflow.project.effects.samples.Numbers" [] [] ;;
-        on_2 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") n_1 [(vint (7)%Z); (vint (20)%Z)] ;;
-        arg_3 <~ Staged.call_method T (Member "frflow.project.effects.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") n_1 [(vint (-3)%Z); (vint (31)%Z)] ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_2 [] [arg_3]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_wrapping_51 : stmt :=
+  Given []
+    (Bind "n_1"
+       (Do (PConstruct "frflow.project.effects.samples.Numbers" [] false []))
+     (Bind "on_2"
+        (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") (AVar "n_1") [(AVal (vint (7)%Z)); (AVal (vint (20)%Z))]))
+      (Bind "arg_3"
+         (Do (PCallMethod (Member "frflow.project.effects.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") (AVar "n_1") [(AVal (vint (-3)%Z)); (AVal (vint (31)%Z))]))
+       (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "arg_3")]))))).
 
-  Definition m_Scenarios_edges_52 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        e_1 <~ Staged.construct_ T "frflow.project.effects.samples.Edges" [] [] ;;
-        on_8 <~ (on_5 <~ (on_2 <~ Staged.get_field T e_1 "first" ;;
-              arg_4 <~ (on_3 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "receiver" ":scala.Int") e_1 [] ;;
-                 Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_3 [] [(vint (10)%Z)]) ;;
-              Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_2 [] [arg_4]) ;;
-           arg_7 <~ (on_6 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "looping" ":scala.Int") e_1 [] ;;
-              Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_6 [] [(vint (1000)%Z)]) ;;
-           Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_5 [] [arg_7]) ;;
-        arg_10 <~ (on_9 <~ Staged.call_method T (Member "frflow.project.effects.samples.Edges" "cells" ":scala.Int") e_1 [] ;;
-           Staged.out T (Member "scala.Int" "*" "scala.Int:scala.Int") on_9 [] [(vint (100000)%Z)]) ;;
-        Staged.out T (Member "scala.Int" "+" "scala.Int:scala.Int") on_8 [] [arg_10]
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_edges_52 : stmt :=
+  Given []
+    (Bind "e_1"
+       (Do (PConstruct "frflow.project.effects.samples.Edges" [] false []))
+     (Bind "on_8"
+        (Bind "on_5"
+           (Bind "on_2"
+              (Do (PGetField (AVar "e_1") "first"))
+            (Bind "arg_4"
+               (Bind "on_3"
+                  (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "receiver" ":scala.Int") (AVar "e_1") []))
+                (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_3") [] [(AVal (vint (10)%Z))])))
+             (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "arg_4")]))))
+         (Bind "arg_7"
+            (Bind "on_6"
+               (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "looping" ":scala.Int") (AVar "e_1") []))
+             (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_6") [] [(AVal (vint (1000)%Z))])))
+          (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_5") [] [(AVar "arg_7")]))))
+      (Bind "arg_10"
+         (Bind "on_9"
+            (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "cells" ":scala.Int") (AVar "e_1") []))
+          (Do (POut (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_9") [] [(AVal (vint (100000)%Z))])))
+       (Do (POut (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_8") [] [(AVar "arg_10")]))))).
 
-  Definition m_Scenarios_naming_53 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        on_1 <~ Staged.construct_ T "frflow.project.effects.samples.Edges" [] [] ;;
-        Staged.call_method T (Member "frflow.project.effects.samples.Edges" "overloads" ":scala.Int") on_1 []
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_naming_53 : stmt :=
+  Given []
+    (Bind "on_1"
+       (Do (PConstruct "frflow.project.effects.samples.Edges" [] false []))
+     (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "overloads" ":scala.Int") (AVar "on_1") []))).
 
-  Definition m_Scenarios_ordering_54 (this : val) (args : list val) : D :=
-    sc <~ Staged.captured T this ;;
-    match args with
-    | [] =>
-        on_1 <~ Staged.construct_ T "frflow.project.effects.samples.Edges" [] [] ;;
-        Staged.call_method T (Member "frflow.project.effects.samples.Edges" "ordering" ":scala.Int") on_1 []
-    | _ =>
-        stuck "a call given other than what the definition takes"
-    end.
+Definition m_Scenarios_ordering_54 : stmt :=
+  Given []
+    (Bind "on_1"
+       (Do (PConstruct "frflow.project.effects.samples.Edges" [] false []))
+     (Do (PCallMethod (Member "frflow.project.effects.samples.Edges" "ordering" ":scala.Int") (AVar "on_1") []))).
 
-  Definition Code_units : Staged.units := Staged.Units
-    (fun s =>
-      if sym_eqb s (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") then Some m_Account_withdraw_3 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") then Some m_Account_deposit_4 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") then Some m_Account_total_5 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Account" "refusals" ":scala.Int") then Some m_Account_refusals_6 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Bank" "transfer" "scala.Int:scala.Boolean") then Some m_Bank_transfer_8 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Bank" "drain" "scala.Int:scala.Int") then Some m_Bank_drain_9 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Bank" "drainAtMost" "scala.Int,scala.Int:scala.Int") then Some m_Bank_drainAtMost_11 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Cell" "held_=" "scala.Int:scala.Unit") then Some m_Cell_held___13 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Cell" "eq" "frflow.project.effects.samples.Cell:scala.Boolean") then Some m_Cell_eq_14 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Cell" "ne" "frflow.project.effects.samples.Cell:scala.Boolean") then Some m_Cell_ne_15 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Cell" "add" "scala.Int:scala.Int") then Some m_Cell_add_16 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Cell" "add" "scala.Int,scala.Int:scala.Int") then Some m_Cell_add_17 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Counter" "increment" "scala.Int:scala.Int") then Some m_Counter_increment_19 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Counter" "current" ":scala.Int") then Some m_Counter_current_20 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Counter" "sumTo" "scala.Int:scala.Int") then Some m_Counter_sumTo_21 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "keep" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") then Some m_Edges_keep_23 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "receiver" ":scala.Int") then Some m_Edges_receiver_24 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "looping" ":scala.Int") then Some m_Edges_looping_25 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "cells" ":scala.Int") then Some m_Edges_cells_26 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "overloads" ":scala.Int") then Some m_Edges_overloads_27 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") then Some m_Edges_mark_28 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "pick" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") then Some m_Edges_pick_29 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Edges" "ordering" ":scala.Int") then Some m_Edges_ordering_30 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "largest" "scala.Int,scala.Int,scala.Int:scala.Int") then Some m_Numbers_largest_32 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_power_33 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "gcd" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_gcd_34 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "triangle" "scala.Int:scala.Int") then Some m_Numbers_triangle_35 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "signOf" "scala.Int:scala.Int") then Some m_Numbers_signOf_36 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") then Some m_Numbers_either_40 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Pair" "bump" ":scala.Int") then Some m_Pair_bump_42 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Pair" "same" ":scala.Boolean") then Some m_Pair_same_43 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "counters" ":scala.Int") then Some m_Scenarios_counters_45 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "sharing" ":scala.Int") then Some m_Scenarios_sharing_46 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "banking" ":scala.Int") then Some m_Scenarios_banking_47 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "draining" ":scala.Int") then Some m_Scenarios_draining_48 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "computing" ":scala.Int") then Some m_Scenarios_computing_50 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "wrapping" ":scala.Int") then Some m_Scenarios_wrapping_51 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "edges" ":scala.Int") then Some m_Scenarios_edges_52 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "naming" ":scala.Int") then Some m_Scenarios_naming_53 else
-      if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "ordering" ":scala.Int") then Some m_Scenarios_ordering_54 else
-      None)
-    (fun cls =>
-      if String.eqb cls "frflow.project.effects.samples.Account" then Some init_Account_new_1 else
-      if String.eqb cls "frflow.project.effects.samples.Bank" then Some init_Bank_new_7 else
-      if String.eqb cls "frflow.project.effects.samples.Cell" then Some init_Cell_new_12 else
-      if String.eqb cls "frflow.project.effects.samples.Counter" then Some init_Counter_new_18 else
-      if String.eqb cls "frflow.project.effects.samples.Edges" then Some init_Edges_new_22 else
-      if String.eqb cls "frflow.project.effects.samples.Numbers" then Some init_Numbers_new_31 else
-      if String.eqb cls "frflow.project.effects.samples.Pair" then Some init_Pair_new_41 else
-      if String.eqb cls "frflow.project.effects.samples.Scenarios" then Some init_Scenarios_new_44 else
-      None)
-    (fun s =>
-      None)
-    (fun s =>
-      if sym_eqb s (Local "<by-name>" 2) then Some by_name_2 else
-      if sym_eqb s (Local "<by-name>" 10) then Some by_name_10 else
-      if sym_eqb s (Local "<by-name>" 37) then Some by_name_37 else
-      if sym_eqb s (Local "<by-name>" 39) then Some by_name_39 else
-      if sym_eqb s (Local "<by-name>" 38) then Some by_name_38 else
-      if sym_eqb s (Local "<by-name>" 49) then Some by_name_49 else
-      None).
-
-End Units.
+Definition Code_units : units := Units
+  (fun s =>
+    if sym_eqb s (Member "frflow.project.effects.samples.Account" "withdraw" "scala.Int:scala.Boolean") then Some m_Account_withdraw_3 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Account" "deposit" "scala.Int:scala.Unit") then Some m_Account_deposit_4 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Account" "total" ":scala.Int") then Some m_Account_total_5 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Account" "refusals" ":scala.Int") then Some m_Account_refusals_6 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Bank" "transfer" "scala.Int:scala.Boolean") then Some m_Bank_transfer_8 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Bank" "drain" "scala.Int:scala.Int") then Some m_Bank_drain_9 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Bank" "drainAtMost" "scala.Int,scala.Int:scala.Int") then Some m_Bank_drainAtMost_11 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Cell" "held_=" "scala.Int:scala.Unit") then Some m_Cell_held___13 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Cell" "eq" "frflow.project.effects.samples.Cell:scala.Boolean") then Some m_Cell_eq_14 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Cell" "ne" "frflow.project.effects.samples.Cell:scala.Boolean") then Some m_Cell_ne_15 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Cell" "add" "scala.Int:scala.Int") then Some m_Cell_add_16 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Cell" "add" "scala.Int,scala.Int:scala.Int") then Some m_Cell_add_17 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Counter" "increment" "scala.Int:scala.Int") then Some m_Counter_increment_19 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Counter" "current" ":scala.Int") then Some m_Counter_current_20 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Counter" "sumTo" "scala.Int:scala.Int") then Some m_Counter_sumTo_21 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "keep" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") then Some m_Edges_keep_23 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "receiver" ":scala.Int") then Some m_Edges_receiver_24 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "looping" ":scala.Int") then Some m_Edges_looping_25 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "cells" ":scala.Int") then Some m_Edges_cells_26 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "overloads" ":scala.Int") then Some m_Edges_overloads_27 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "mark" "scala.Int:scala.Int") then Some m_Edges_mark_28 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "pick" "frflow.project.effects.samples.Cell,scala.Int:frflow.project.effects.samples.Cell") then Some m_Edges_pick_29 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Edges" "ordering" ":scala.Int") then Some m_Edges_ordering_30 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "largest" "scala.Int,scala.Int,scala.Int:scala.Int") then Some m_Numbers_largest_32 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_power_33 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "gcd" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_gcd_34 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "triangle" "scala.Int:scala.Int") then Some m_Numbers_triangle_35 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "signOf" "scala.Int:scala.Int") then Some m_Numbers_signOf_36 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") then Some m_Numbers_either_40 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Pair" "bump" ":scala.Int") then Some m_Pair_bump_42 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Pair" "same" ":scala.Boolean") then Some m_Pair_same_43 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "counters" ":scala.Int") then Some m_Scenarios_counters_45 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "sharing" ":scala.Int") then Some m_Scenarios_sharing_46 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "banking" ":scala.Int") then Some m_Scenarios_banking_47 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "draining" ":scala.Int") then Some m_Scenarios_draining_48 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "computing" ":scala.Int") then Some m_Scenarios_computing_50 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "wrapping" ":scala.Int") then Some m_Scenarios_wrapping_51 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "edges" ":scala.Int") then Some m_Scenarios_edges_52 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "naming" ":scala.Int") then Some m_Scenarios_naming_53 else
+    if sym_eqb s (Member "frflow.project.effects.samples.Scenarios" "ordering" ":scala.Int") then Some m_Scenarios_ordering_54 else
+    None)
+  (fun cls =>
+    if String.eqb cls "frflow.project.effects.samples.Account" then Some init_Account_new_1 else
+    if String.eqb cls "frflow.project.effects.samples.Bank" then Some init_Bank_new_7 else
+    if String.eqb cls "frflow.project.effects.samples.Cell" then Some init_Cell_new_12 else
+    if String.eqb cls "frflow.project.effects.samples.Counter" then Some init_Counter_new_18 else
+    if String.eqb cls "frflow.project.effects.samples.Edges" then Some init_Edges_new_22 else
+    if String.eqb cls "frflow.project.effects.samples.Numbers" then Some init_Numbers_new_31 else
+    if String.eqb cls "frflow.project.effects.samples.Pair" then Some init_Pair_new_41 else
+    if String.eqb cls "frflow.project.effects.samples.Scenarios" then Some init_Scenarios_new_44 else
+    None)
+  (fun s =>
+    None)
+  (fun s =>
+    if sym_eqb s (Local "<by-name>" 2) then Some by_name_2 else
+    if sym_eqb s (Local "<by-name>" 10) then Some by_name_10 else
+    if sym_eqb s (Local "<by-name>" 37) then Some by_name_37 else
+    if sym_eqb s (Local "<by-name>" 39) then Some by_name_39 else
+    if sym_eqb s (Local "<by-name>" 38) then Some by_name_38 else
+    if sym_eqb s (Local "<by-name>" 49) then Some by_name_49 else
+    None).
 
 (** The definitions from outside the code calls, each with the arguments the staging took it to take
     unevaluated: the library says the same of each. *)
@@ -971,5 +924,5 @@ Definition Code_outside : list (sym * list bool) :=
    ((Member "scala.Boolean" "||" "scala.Boolean:scala.Boolean"), [true]);
    ((Member "scala.Boolean" "unary_!" ":scala.Boolean"), [])].
 
-Lemma Code_outside_agrees : forallb (fun taken => Staged.takes (fst taken) (snd taken)) Code_outside = true.
+Lemma Code_outside_agrees : forallb (fun taken => Prims.takes (fst taken) (snd taken)) Code_outside = true.
 Proof. vm_compute. reflexivity. Qed.

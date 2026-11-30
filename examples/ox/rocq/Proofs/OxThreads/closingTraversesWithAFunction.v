@@ -17,8 +17,8 @@ Proof.
     Hcall Hh eq_refl _).
   intros args k Hargs _. apply vals_none in Hargs as ->.
   (* the check that the caller is the owner; the flag is read, and set; the two variables are made *)
-  repeat pass. meets_head. apply meets_iter with (J := fun _ w _ => from < w); [| lia].
-  intros tr1 wt s1 HJ IH.
+  repeat pass. meets_head. apply meets_while with (J := fun _ w => from < w); [| lia].
+  intros tr1 wt HJ IH.
   (* a turn: the set is read, and asked whether it is empty *)
   pass. pass. meets_head; [pass | repeat pass |].
   (* not empty: the set is read and traversed, twice; each traversal is given a function written here *)

@@ -702,28 +702,49 @@ Limits.
   or translated correctly, with a test.
 - The tests compare the final results of single-threaded executions.
 - There is no proven relation between the programs of 4.1 to 4.6 and the earlier representations. Section
-  4.8 lists the tests that relate staged programs to the meaning of trees.
+  4.8 lists the tests that relate the statements of 4.8 to the meaning of trees.
 - TASTy contains the code as typed, before inlining and erasure. The emitter rejects constructs that those
   phases change.
 - The worked examples are hand-written programs over a single number. They are not emitter output and
   contain no objects.
 
-### 4.8 Staged programs for the JVM machine
+### 4.8 Statements and their step function, for the JVM machine
 
-The Ox model ([EXECUTIONS.md](EXECUTIONS.md)) reads code as the tree its TASTy holds and defines the meaning
-of a tree in Rocq (`FrFlow/Scala/Meaning.v`, `denote`). A proof about a method evaluated `denote` on the
-method's tree at each step. This section specifies a translation that performs that evaluation once, when
-the code is read, and gives the prover one program per unit of code. The programs are over the operations of
-the existing machine (`FrFlow/Jvm/Machine.v`); values are the machine's untyped values. The typed pipeline
-of 4.1 to 4.6 is separate.
+The Ox model ([EXECUTIONS.md](EXECUTIONS.md)) reads code as the tree its TASTy holds. This section specifies
+the form the prover is given the code in: one statement per unit of code, as data, and a function that says
+what one step of a statement does. The operations a step runs are those of the existing machine
+(`FrFlow/Jvm/Machine.v`); values are the machine's untyped values. The typed pipeline of 4.1 to 4.6 is
+separate.
 
 Terms:
 
 | Term | Definition |
 |---|---|
 | unit | A method, the initialiser of a class, a function written in the code (a lambda or a local `def`), or an argument passed by name. |
-| staged program | The program of a unit: a Rocq function from the unit's inputs to a program of the machine. |
+| atom | A local by its name, a value, a list of atoms, a function value, a by-name argument, or a variable of the kept scope (`Ir.atom`). An atom is evaluated without running an operation. |
+| operation | One thing the machine is asked to do, on atoms: a field read or written, an object made, a call, a comparison, a type test (`Ir.prim`). |
+| statement | The code of a unit (`Ir.stmt`). Its forms are listed below. |
 | kept scope | The variables a function value, a by-name argument or an object of a local class holds, as a list of pairs of a key and a value. |
+| environment | The kept scope, the arguments, the locals, the exceptions caught and the statements shared, at one point of a unit (`Ir.env`). |
+| frame | What remains to do once the statement being run gives its result, with the environment of the place it was begun in (`Ir.frame`). |
+| configuration | An environment, what is being done (a statement, an operation with its operands evaluated, a result, or the arguments of a call that takes some unevaluated) and a list of frames (`Ir.config`). |
+
+Statements:
+
+| Form | Meaning |
+|---|---|
+| `Give a` | the value of `a` |
+| `Bind x p next` | run `p`; with its result as `x`, run `next` |
+| `Let x a next` | with the value of `a` as `x`, run `next` |
+| `Do p` | the operation `p` |
+| `Truth a yes no` | `yes` if `a` is true, `no` if it is false |
+| `Unapply n a names found missed` | take the result `a` of an extractor apart into `n` parts; `found` with the parts as `names`, or `missed` |
+| `Share x shared next`, `Use x` | a statement used at several places of `next` (the cases of a `match` that share a body) |
+| `Given names body` | the arguments of the unit as `names`, then `body` |
+| `Handle body handler last` | `try`, with what handles an exception and what runs last |
+| `While c body` | `while` |
+| `OutLazy s on targs args` | a call of a definition from outside that takes some arguments unevaluated; each argument is an atom or a statement |
+| `Stuck why` | code the translation has no statement for |
 
 Translation (`frflow.core.staged.Stage`):
 
@@ -731,12 +752,12 @@ Translation (`frflow.core.staged.Stage`):
   `Code/<file>.v` hold. The translation does not use the Scala compiler interface.
 - Output: `frflow.core.staged.StagedCode`. It holds the units, the units that were not translated with the
   reason for each, and the definitions from outside the code that the units call.
-- A unit that is not translated keeps the meaning of its tree. Units that are translated and units that are
-  not can call each other.
+- A unit that is not translated keeps the meaning of its tree (`FrFlow/Scala/Meaning.v`). Units that are
+  translated and units that are not can call each other.
 
-The translation follows `Meaning.denote` case by case. The following is decided when the code is read:
+The following is decided when the code is read:
 
-| Decided when the code is read | Left to the program |
+| Decided when the code is read | Left to the step function |
 |---|---|
 | what a name refers to: a local value, a variable of a kept scope, a field, a method, an object, a definition from outside | the value read |
 | which arguments a method of the code takes by name | evaluation of the argument |
@@ -745,19 +766,25 @@ The translation follows `Meaning.denote` case by case. The following is decided 
 | the fields a constructor assigns, and the order of parents and member initialisers | the writes |
 | the class of an object made by `new` | the object |
 
-The following is not decided when the code is read, and is an operation of `FrFlow/Code/Staged.v`: equality
-of values, type tests, the method an object's class has for a call, whether a definition from outside takes
-an argument by name, and every operation on objects, variables and threads.
+The following is not decided when the code is read, and is what an operation does (`FrFlow/Code/Prims.v`):
+equality of values, type tests, the method an object's class has for a call, whether a definition from outside
+takes an argument by name, and every operation on objects, variables and threads.
 
-Inputs of a staged program:
+Step function (`FrFlow/Code/Ir.v`). `step : config -> move`, where a move is one of:
 
-| Unit | Inputs |
+| Move | Meaning |
 |---|---|
-| method, initialiser | the object, the list of arguments |
-| function | the kept scope, the list of arguments |
-| by-name argument | the kept scope |
+| `Tau c` | the next configuration is `c`; no operation is run |
+| `Runs p k` | the program `p` of machine operations is run; the next configuration is `k` of its result |
+| `Ends o` | the unit ends with the result `o` |
 
-Function values. A function value made by staged code is `Fn d sc []`, where `d` is the function's definition
+There is one rule per form of statement and one per form of frame. A rule does not inspect a statement inside
+the one it is for. A frame holds the environment of the place it was pushed at, and a result handed back to a
+frame continues in that environment: a local is in scope where the code binds it. `exec c` is the
+configuration `c` run step after step, as one program of the machine (`Iter`), so the machine, executions and
+the bridge between them (`machine_conforms`) are unchanged.
+
+Function values. A function value made by a statement is `Fn d sc []`, where `d` is the function's definition
 with the name of its unit in the place of its body, and `sc` is the kept scope. A by-name argument is
 `Thunk (Ident u) sc`, where `u` is the name of its unit. The name of a function's unit is the class the
 function is written in together with the function's local name; a local name is unique within a file, and a
@@ -769,12 +796,11 @@ Connection to the machine and to executions (`FrFlow/Code/Conforms.v`):
 2. `run known c arg` is `f arg` if `bodies known c = Some f`, and the meaning of the tree of `c` otherwise.
 3. A function value is the code's (`written`) if its tree is among the trees read or `bodies` has a program
    for it.
-4. `Staged.bodies T units` finds a method's unit by the class of the receiver, as `Meaning.run_method`
-   does. No other definition of the machine, of executions or of the bridge between them
-   (`machine_conforms`) refers to staged programs.
+4. `Ir.bodies T units` gives, for a unit, `exec` of the configuration that begins its statement. It finds a
+   method's unit by the class of the receiver.
 
-Generated file. `Code/Programs.v` holds one definition per unit, the table `Code_units`, and the list
-`Code_outside` with the lemma `Code_outside_agrees` (see Tests below). Example, from
+Generated file. `Code/Programs.v` holds one definition of type `stmt` per unit, the table `Code_units`, and
+the list `Code_outside` with the lemma `Code_outside_agrees` (see Tests below). Example, from
 `ox.internal.ThreadHerd`:
 
 ```scala
@@ -784,24 +810,29 @@ private def assertOnOwnerThread(): Unit =
 ```
 
 ```coq
-Definition m_ThreadHerd_assertOnOwnerThread_86 (this : val) (args : list val) : D :=
-  sc <~ Staged.captured T this ;;
-  match args with
-  | [] =>
-      current_2 <~ (on_1 <~ Staged.out T (Member "java.lang" "Thread" "") VUnit [] [] ;;
-         Staged.out T (Member "java.lang.Thread$" "currentThread" ":java.lang.Thread") on_1 [] []) ;;
-      test_4 <~ (arg_3 <~ Staged.get_field T this "herdOwner" ;;
-         Staged.ne_ T current_2 arg_3) ;;
-      match test_4 with
-      | VBool true =>
-          arg_5 <~ Staged.out T (Member "java.lang.IllegalStateException" "<init>" "...") VUnit [] [(vstr "...")] ;;
-          Staged.out T (Member "<special-ops>" "throw" "java.lang.Throwable:scala.Nothing") VUnit [] [arg_5]
-      | VBool false => Staged.give VUnit
-      | _ => stuck "a condition that gave no truth value"
-      end
-  | _ => stuck "a call given other than what the definition takes"
-  end.
+Definition m_ThreadHerd_assertOnOwnerThread_86 : stmt :=
+  Given []
+    (Bind "current_2"
+       (Bind "on_1"
+          (Do (POut (Member "java.lang" "Thread" "") (AVal VUnit) [] []))
+        (Do (POut (Member "java.lang.Thread$" "currentThread" ":java.lang.Thread") (AVar "on_1") [] [])))
+     (Bind "test_4"
+        (Bind "arg_3"
+           (Do (PGetField (AVar "this") "herdOwner"))
+         (Do (PNe (AVar "current_2") (AVar "arg_3"))))
+      (Truth (AVar "test_4")
+         (Bind "arg_5"
+            (Do (POut (Member "java.lang.IllegalStateException" "<init>" "...") (AVal VUnit) [] [(AVal (vstr "..."))]))
+          (Do (POut (Member "<special-ops>" "throw" "java.lang.Throwable:scala.Nothing") (AVal VUnit) []
+                 [(AVar "arg_5")])))
+         (Give (AVal VUnit))))).
 ```
+
+Proofs. A proof about a unit goes through its steps with the rules of `FrFlow/Rules/Logic.v` and
+`FrFlow/Rules/Live.v`. The steps that only move data (a local bound, the operands of an operation evaluated,
+a result handed to a frame) are computed together (`Ir.skip`, `meets_stepped`); the proof states what holds
+at each operation the unit runs. A `while` loop is taken by `meets_while`: the configuration at the head of
+the loop is the same at every turn, and the invariant is stated over the moments of the execution.
 
 Coverage:
 
@@ -812,39 +843,35 @@ Coverage:
 
 Tests:
 
-1. Proofs. The 121 proof files of the Ox model compile against the staged programs. The only change to
-   them is one more argument of `written`.
-2. Comparison with the JVM (`OxRunSuite`). Ox and 25 client programs are staged. The machine that writes its
-   run as an execution runs each client program under four orders of thread turns. Rocq proves by
+1. Proofs. The 121 proof files of the Ox model compile against the statements and the step function, each
+   within the memory limit of the check (4000 MB).
+2. Comparison with the JVM (`OxRunSuite`). Ox and 25 client programs are translated. The machine that writes
+   its run as an execution runs each client program under four orders of thread turns. Rocq proves by
    computation that each run ends and gives the number the JVM gave.
 3. Comparison with the meaning of the trees (`OxRunSuite`). For each of the 25 programs, under one order,
-   Rocq proves by computation that the run of the staged programs and the run of the meaning of the trees
-   make the same list of events.
+   Rocq proves by computation that the run of the statements and the run of the meaning of the trees make the
+   same list of events.
 4. Definitions from outside. The translation decides how each argument of a call from outside is given from
    a table of the library members that take an argument by name. `Code_outside` lists each definition from
    outside that the code calls with what the translation took. `Code_outside_agrees` proves by computation
    that the library (`FrFlow/Scala/Library.v`) says the same of each.
-5. Printer (`StagedPrintSuite`), stored output for sample classes and the two counts above
-   (`StagedSuite`).
-
-Translating and running the whole of Ox found three defects in earlier versions of the translation that the
-121 proof files did not detect: function units named by a name that is unique only within a file (test 2);
-a table of by-name library members that disagreed with the library for `Either.fold` (test 2; test 4 was
-added for it); a unit value whose type Rocq could not infer (compilation of the generated file).
+5. Printer (`IrPrintSuite`), stored output for sample classes and the two counts above (`StagedSuite`).
 
 Limits:
 
-- The translation is tested and not proven. There is no proof that a staged program equals the meaning of
-  the tree. Computing the meaning of one method's tree to a normal form in Rocq exceeded the memory limit.
+- The translation is tested and not proven. There is no proof that the steps of a statement equal the meaning
+  of the tree.
 - Tests 2 and 3 cover the units that the 25 client programs reach.
-- The staged programs are Rocq functions. A property of the text of a program, such as the fields it reads,
-  cannot be computed from them in Rocq.
+- A member that is a `lazy val`, and a call on a function value used as an object with one method, are run by
+  the meaning of the tree (`Meaning.run_method`), not by a statement.
+- No property of a statement's text, such as the fields it reads, is computed in Rocq yet (5.6).
 - This translation and the typed pipeline of 4.1 are separate implementations. Their correspondence:
 
 | | 4.1 to 4.6 | 4.8 |
 |---|---|---|
 | input | TASTy through the compiler interface | the trees as data |
 | intermediate form | normalised Scala | none |
+| form given to the prover | a program (a Rocq function) | a statement (data) and a step function |
 | values | typed by generated names | the machine's values |
 | Scala covered | 5.1 | what `Meaning.denote` covers |
 | used by | tests | the Ox model |
@@ -907,7 +934,7 @@ same name in the generated file.
 | Proof kind | Provided by the model | Status |
 |---|---|---|
 | library laws | library operations with laws; rewriting; no reference to objects | on an example |
-| JVM | interleaving of the same programs under JVM-level laws | on an example for the model of section 3; the Ox proofs are over staged programs (4.8) and the executions of [EXECUTIONS.md](EXECUTIONS.md) |
+| JVM | interleaving of the same programs under JVM-level laws | on an example for the model of section 3; the Ox proofs are over the statements of 4.8 and the executions of [EXECUTIONS.md](EXECUTIONS.md) |
 | induction | inductive programs, loop invariants, specifications | designed |
 | separation logic | one rule per operation over the same programs | designed |
 
@@ -957,7 +984,7 @@ The proofs rest on five assumptions that are specific to Ox and are justified by
 | `closingKeepsItsVariableToItself` | a variable that `closing` makes is touched only by the thread that called `closing` |
 
 Target. Each assumption is replaced by a rule of the JVM that holds for every class, and a statement about
-Ox's code that is proven on the staged programs (4.8).
+Ox's code that is proven on the statements of its units (4.8).
 
 | Rule of the JVM, for every class | Source |
 |---|---|
@@ -967,8 +994,8 @@ Ox's code that is proven on the staged programs (4.8).
 
 | Statement about the code, per unit | Proven by |
 |---|---|
-| S1. The fields a unit reads and writes, and on which object: the object it was called on, or one it made. | a walk of the staged program |
-| S2. The values a unit hands to other code: arguments, results, values written to fields. | a walk of the staged program |
+| S1. The fields a unit reads and writes, and on which object: the object it was called on, or one it made. | computed from the unit's statement |
+| S2. The values a unit hands to other code: arguments, results, values written to fields. | computed from the unit's statement |
 
 From R2 and S1, a read of a herd's `val` is made by a unit written in `ThreadHerd`, on the herd that unit
 belongs to. From R3 and S2, that unit is a method called on the herd or a function made by such a method.
@@ -986,16 +1013,15 @@ Obstacles found:
 3. A call whose program reaches `stuck` may make any event. S1 and S2 therefore hold of a unit only together
    with a proof that the unit does not reach `stuck` for inputs of the types conformance gives. The existing
    rules (`FrFlow/Rules`) prove this along one walk; S1 and S2 require the walk of every branch.
-4. A staged program is a Rocq function, so S1 and S2 cannot be computed from it. Either each is proven by a
-   walk, or the translation also emits the staged form as data with a function that gives the program, and
-   S1 and S2 are computed from the data with one proof that the computation is sound.
+4. A unit is a statement, which is data (4.8), so S1 and S2 can be computed from it. The computation needs one
+   proof that it is sound: that every step of the statement reads, writes and hands on only what was computed.
 
 Order of work:
 
 1. Naming available to statements; `frflow.code` words for "a unit written in class C" and "a function
    holding the object".
 2. R2 and R3 in `conforms`; checks in the machine; bridge proofs; JVM comparison.
-3. Staged form as data, the function to programs, and the lemma that the generated programs equal it.
+3. Done: a unit is a statement as data, run by a step function (4.8).
 4. S1 and S2 computed per unit; soundness lemma including obstacle 3.
 5. The five assumptions restated as R1 to R3 for `ThreadHerd`, the scope class and `closing`; the three
    race statements re-proven.

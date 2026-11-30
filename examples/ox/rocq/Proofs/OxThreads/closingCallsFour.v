@@ -30,8 +30,8 @@ Proof.
   split; [intros inner Hmk; rewrite <- (makes_one Hmkset Hmk); eauto 8 |].
   intros wsetd rset xset Hwsetd _ _ _.
   (* its two variables are made; then it loops *)
-  repeat pass. meets_head. apply meets_iter with (J := fun _ w _ => from < w); [| lia].
-  intros tr1 wt s1 HJ IH.
+  repeat pass. meets_head. apply meets_while with (J := fun _ w => from < w); [| lia].
+  intros tr1 wt HJ IH.
   (* a turn: the set is read, and asked whether it is empty *)
   pass.
   step. intros wask ysask Hwask _ Hysask Hmkask. apply args_one in Hysask as (yseta & -> & _).
