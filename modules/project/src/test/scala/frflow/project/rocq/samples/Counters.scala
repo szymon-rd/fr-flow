@@ -1,4 +1,4 @@
-package frflow.project.effects.samples
+package frflow.project.rocq.samples
 
 /** A number kept and added to: a field read and written, a loop over two variables. */
 final class Counter(start: Int):

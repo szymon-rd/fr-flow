@@ -24,10 +24,10 @@ object IrModule:
     List(left(code), header, held_, code.units.map(unit(_, printer)).mkString("\n\n"), table(code.units, printer),
       outside(code, printer)).filter(_.nonEmpty).mkString("\n\n") + "\n"
 
-  /** What was not staged, and why: the meaning of its tree answers for it. */
+  /** What was not read into a statement, and why: a call of it may do anything. */
   private def left(code: StagedCode): String =
     val each = code.unstaged.map((what, why) => s"    - $what: $why")
-    (s"(** Staged: ${code.units.size} units. Left to the meaning of the tree: ${code.unstaged.size}." :: each)
+    (s"(** Statements: ${code.units.size} units. Not read into a statement: ${code.unstaged.size}." :: each)
       .mkString("\n") + " *)"
 
   private def stub(d: Datum, name: String): String = s"Definition $name : tree :=\n${PrintData(d, 2)}."
@@ -48,9 +48,11 @@ object IrModule:
       (s"  (fun $over =>" :: chosen) :+ "    None)"
     val methods = by({ case UnitKind.Method(s) => s"sym_eqb s ${printer.sym(s)}" }, "s")
     val inits = by({ case UnitKind.Init(c) => s"String.eqb cls \"$c\"" }, "cls")
+    val lazies = by({ case UnitKind.Lazy(s) => s"sym_eqb s ${printer.sym(s)}" }, "s")
     val functions = by({ case UnitKind.Function(s) => s"sym_eqb s ${printer.sym(s)}" }, "s")
     val byName = by({ case UnitKind.ByName(s) => s"sym_eqb s ${printer.sym(s)}" }, "s")
-    ("Definition Code_units : units := Units" :: methods ::: inits ::: functions ::: byName).mkString("\n") + "."
+    ("Definition Code_units : units := Units" :: methods ::: inits ::: lazies ::: functions ::: byName)
+      .mkString("\n") + "."
 
   /** What the staging took of the definitions from outside, and that the library says the same. */
   private def outside(code: StagedCode, printer: PrintIr): String =

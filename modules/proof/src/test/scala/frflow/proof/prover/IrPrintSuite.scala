@@ -37,8 +37,8 @@ class IrPrintSuite extends munit.FunSuite:
 
   private def has(part: String): Unit = assert(printed.contains(part), s"not in the file:\n$part\n\n$printed")
 
-  test("the file says how many units it holds, and what is left to the meaning of the tree, with the reason") {
-    has("(** Staged: 4 units. Left to the meaning of the tree: 1.\n" +
+  test("the file says how many units it holds, and what was not read into a statement, with the reason") {
+    has("(** Statements: 4 units. Not read into a statement: 1.\n" +
       "    - a.Herd.later: a lazy value made in a method *)")
   }
 

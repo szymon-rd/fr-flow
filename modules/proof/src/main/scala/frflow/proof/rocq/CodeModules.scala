@@ -67,4 +67,4 @@ object CodeModules:
        |
        |(** The execution is one of the code. *)
        |Definition Code_runs (history : Z -> Event) : Prop :=
-       |  runs Code_files Code_table Code_classes history.""".stripMargin
+       |  runs Code_table Code_classes history.""".stripMargin

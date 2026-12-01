@@ -1,6 +1,6 @@
 (** What a Scala value is when the code runs, and what a piece of code gives.
 
-    The meaning of Scala's trees (`Meaning.v`) is a program over the JVM's operations (`FrFlow.Jvm.Machine`).
+    What code does (`FrFlow.Code.Ir`) is a program over the JVM's operations (`FrFlow.Jvm.Machine`).
     The machine leaves open what a closure and the program's data are; here they are said.
 
     - A value of the JVM's heap is a reference with its class (`Ref`): an object of the program, whose fields

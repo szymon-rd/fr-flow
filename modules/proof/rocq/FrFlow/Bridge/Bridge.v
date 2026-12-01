@@ -1,6 +1,6 @@
 (** A run of the machine is an execution of the code.
 
-    The machine of `Frames` runs the meaning of the code's trees, one thread's step after another, and writes
+    The machine of `Frames` runs the code's statements, one thread's step after another, and writes
     each step as an event. `Conforms` says what it is for the events at each moment to be an execution of the
     code: the laws the model's statements are proven from. Here the two are joined: the events of a run of the
     machine, from any configuration it keeps well (`Kept.inv`), meet the laws that speak of calls, objects made
@@ -48,7 +48,6 @@ Qed.
 
 Section Bridge.
 
-  Variable files : list tree.
   Variable T : table.
   Variable known : classes.
   Variable named : string -> list val -> option program.
@@ -368,7 +367,7 @@ Section Bridge.
   (** ** A call the machine made of the code follows its program *)
 
   (** The thread at the place `n`, the thread `t`, made a call at `j` that the laws are asked of: it runs
-      `does T known x`, and from then on it is where the machine has it. *)
+      `does known x`, and from then on it is where the machine has it. *)
   Lemma called_follows (j n : nat) (t : tid) (top : call) (lp : program) (k : res -> program)
       (under : list (call * (res -> program))) (kd : kind) :
     (j < len)%nat -> has_name R (VTid t) -> outside_ (CallOf (Z.of_nat j) kd) = false ->
@@ -415,7 +414,7 @@ Section Bridge.
     history w = Event_Invoke a inside (Invocation_mk m ys) ->
     exists j t shown kd act lp k top under p,
       w = Z.of_nat j /\ (j < len)%nat /\ a = name_of R (VTid t) /\ has_name R (VTid t) /\
-      Forall2 (names N) ys shown /\ calls T known named p kd m shown act lp k /\
+      Forall2 (names N) ys shown /\ calls known named p kd m shown act lp k /\
       agreed T known m shown act = true /\
       nth_error (ths (conf (S j))) (who j) = Some (Active t (CallOf (Z.of_nat j) kd) lp ((top, k) :: under)).
   Proof.
@@ -438,8 +437,8 @@ Section Bridge.
     inversion Hys as [| y0 v0 ys0 rest Hy0 Hrest]; subst. pose proof (names_one N _ _ _ Hy0 Hy) as ->.
     destruct (agreed_method T known _ _ _ s cls r d rest Hag eq_refl eq_refl Hd) as [-> Hpassed].
     exists rest. split; [exact Hrest | split; [exact Hpassed |]].
-    rewrite (calls_does T known named _ _ _ _ _ _ _ Hcalls) in Hpushed.
-    exact (called_follows j _ t top _ k under kd Hj Ht (calls_inside T known named _ _ _ _ _ _ _ _ Hcalls) Hpushed).
+    rewrite (calls_does known named _ _ _ _ _ _ _ Hcalls) in Hpushed.
+    exact (called_follows j _ t top _ k under kd Hj Ht (calls_inside known named _ _ _ _ _ _ _ _ Hcalls) Hpushed).
   Qed.
 
   (** Each call of a method of an object alone of its class, with no state, runs the method on the object. *)
@@ -450,12 +449,12 @@ Section Bridge.
       Hys & Hcalls & Hag & Hpushed).
     destruct (agreed_module T known _ _ _ owner name signature c d Hag eq_refl Hc Hmod Hat Hd) as [-> Hpassed].
     exists shown. split; [exact Hys | split; [exact Hpassed |]].
-    rewrite (calls_does T known named _ _ _ _ _ _ _ Hcalls) in Hpushed.
-    exact (called_follows j _ t top _ k under kd Hj Ht (calls_inside T known named _ _ _ _ _ _ _ _ Hcalls) Hpushed).
+    rewrite (calls_does known named _ _ _ _ _ _ _ Hcalls) in Hpushed.
+    exact (called_follows j _ t top _ k under kd Hj Ht (calls_inside known named _ _ _ _ _ _ _ _ Hcalls) Hpushed).
   Qed.
 
   (** Each call that applies a function runs it. *)
-  Lemma run_function_calls : function_calls files T known N history.
+  Lemma run_function_calls : function_calls T known N history.
   Proof.
     intros i a inside m c y ys He Happ Hy _.
     destruct (call_made _ _ _ _ _ He) as (j & t & shown & kd & act & lp & k & top & under & p & -> & Hj & -> & Ht &
@@ -463,8 +462,8 @@ Section Bridge.
     inversion Hys as [| y0 v0 ys0 rest Hy0 Hrest]; subst. pose proof (names_one N _ _ _ Hy0 Hy) as ->.
     destruct (agreed_function T known _ _ _ c rest Hag Happ eq_refl) as [-> Hgiven].
     exists rest. split; [exact Hrest | split; [exact Hgiven |]].
-    rewrite (calls_does T known named _ _ _ _ _ _ _ Hcalls) in Hpushed.
-    exact (called_follows j _ t top _ k under kd Hj Ht (calls_inside T known named _ _ _ _ _ _ _ _ Hcalls) Hpushed).
+    rewrite (calls_does known named _ _ _ _ _ _ _ Hcalls) in Hpushed.
+    exact (called_follows j _ t top _ k under kd Hj Ht (calls_inside known named _ _ _ _ _ _ _ _ Hcalls) Hpushed).
   Qed.
 
   (** No event of the machine is a call made and responded to at once. *)
@@ -474,7 +473,7 @@ Section Bridge.
     rewrite (history_at j Hj) in He. exact (render_not_atomic R _ _ _ _ _ _ He).
   Qed.
 
-  Lemma run_never_atomic : never_atomic files T known N history.
+  Lemma run_never_atomic : never_atomic T known N history.
   Proof. intros w a inside m ys resp sp He. destruct (run_no_atomic _ _ _ _ _ _ He). Qed.
 
   (** The machine calls no constructor of a class of the code by its label: it makes the object where it is

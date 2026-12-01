@@ -430,11 +430,13 @@ Qed.
 
 Definition program : Type := Machine.P code obj (Machine.res code obj).
 
-(** The statements of some code: a method by its definition, an initialiser by its class, a function and an
-    argument passed by name by the unit's name, which the value holds in the place of a body. *)
+(** The statements of some code: a method by its definition, an initialiser by its class, a value of a class
+    that is computed once by its definition, a function and an argument passed by name by the unit's name,
+    which the value holds in the place of a body. *)
 Record units := Units {
   u_method : sym -> option stmt;
   u_init : string -> option stmt;
+  u_lazy : sym -> option stmt;
   u_function : sym -> option stmt;
   u_by_name : sym -> option stmt }.
 
@@ -445,30 +447,48 @@ Definition begun (this : option val) (sc : scope) (args : list val) (s : stmt) :
 Definition on_object (T : table) (on : val) (args : list val) (s : stmt) : D :=
   sc <~ Prims.captured T on ;; exec T (begun (Some on) sc args s).
 
-(** What a call runs, where the code has a statement for it. A method is found by the object's class; one the
-    code has no statement for is the meaning of its tree. *)
-Definition method (T : table) (u : units) (s : sym) (arg : val) : option program :=
-  match arg with
-  | VList (VCode _ :: _) => None
-  | VList (on :: args) =>
+(** A member of an object, called. A method is the statement of the definition the object's class has for
+    it. A value of the class is read; one computed once is computed by its statement the first time. A function
+    used as an object with one method is called. Where the code has no statement for it, anything may happen. *)
+Definition member (T : table) (u : units) (s : sym) (on : val) (args : list val) : program :=
+  match on with
+  | VCode f => Call f (VList args) (fun r => Ret r)
+  | _ =>
       match class_of_object on with
       | Some cls =>
           match impl T cls s with
-          | Some d => option_map (fun b => leave (key (def_sym d)) (on_object T on args b)) (u_method u (def_sym d))
-          | None => None
+          | Some d =>
+              match u_method u (def_sym d) with
+              | Some b => leave (key (def_sym d)) (on_object T on args b)
+              | None => chaos_res (cat "a method the code has no statement for: " (key s))
+              end
+          | None =>
+              let name := match s with Member _ n _ => n | _ => "" end in
+              match named T cls name, on with
+              | Some (ValDef x flags _ (Some _)), VObj (Ref _ r) =>
+                  if flagged "Lazy" flags then
+                    match u_lazy u x with
+                    | Some b => leave "" (lazily r name OfMember (on_object T on [] b))
+                    | None => chaos_res (cat "a value computed once that the code has no statement for: " (key s))
+                    end
+                  else leave "" (get_field on name)
+              | Some (ValDef _ _ _ None), _ => leave "" (get_field on name)
+              | _, _ => chaos_res (cat "a method the object's class does not have: " (key s))
+              end
           end
-      | None => None
+      | None => chaos_res (cat "a method of the program called on what is no object of it: " (key s))
       end
-  | _ => None
   end.
 
+(** What a call runs: the statement of its unit, run step after step. *)
 Definition bodies (T : table) (u : units) (c : code) : option (val -> program) :=
   match c with
   | Method s => Some (fun arg =>
-      match method T u s arg with
-      | Some p => p
-      | None => Meaning.interp T Outside.outside Library.supers c arg
+      match arg with
+      | VList (on :: args) => member T u s on args
+      | _ => chaos_res "a method called on nothing"
       end)
+  | Bound s on => Some (fun _ => member T u s on [])
   | Init cls => option_map (fun b arg =>
       match arg with
       | VList (this :: args) => leave "" (on_object T this args b)

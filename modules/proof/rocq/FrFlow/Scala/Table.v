@@ -1,5 +1,5 @@
-(** A program's classes and members, found by name: what the meaning of a call or of an object's making looks
-    up. Built once from the trees of the program's files. *)
+(** A program's classes and members, found by name: what a call or the making of an object looks up. Built
+    once from the trees of the program's files. *)
 
 From Stdlib Require Import String List Bool.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program.
@@ -27,8 +27,8 @@ Fixpoint assoc_sym {A : Type} (xs : list (sym * A)) (s : sym) : option A :=
   | (s', a) :: rest => if sym_eqb s' s then Some a else assoc_sym rest s
   end.
 
-(** A name no program defines: one inside `java`, `javax` or `scala`, or the compiler's own. The meaning never
-    looks such a name up among a program's definitions: so what a call of the JDK or a test on one of its
+(** A name no program defines: one inside `java`, `javax` or `scala`, or the compiler's own. Such a name is never
+    looked up among a program's definitions: so what a call of the JDK or a test on one of its
     classes means does not depend on the program, and what a program's own names mean does not depend on what
     is defined after them (`extend`). *)
 Definition foreign (name : string) : bool :=

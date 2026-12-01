@@ -1,10 +1,10 @@
-(** Running a program: the meaning of its trees, executed.
+(** Running a program: the machine's operations, executed.
 
     The machine (`FrFlow.Jvm.Machine`) says what a step may do; here each operation is given one thing it does,
     so that a program can be run: a new object takes the next free number, a call that waits is not taken until
     it can return, a class does the first of the things its protocol lets it do. Threads take turns in an order
-    given. A run is one of the runs the machine allows (`run_reaches`); it is what the meaning is tested with,
-    against what the same program gives on the JVM. It proves nothing of the other runs. *)
+    given. A run is one of the runs the machine allows (`run_reaches`); it is what the code as the prover has
+    it is tested with, against what the same program gives on the JVM. It proves nothing of the other runs. *)
 
 From Stdlib Require Import String List ZArith NArith Bool Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
@@ -364,14 +364,6 @@ Section Start.
     leave "" (on <~ module_obj T owner ;; ocall (Method main) (VList [on])).
 
   Definition config0 (main : sym) : config := ([Running first (program main)], state0 (Method main)).
-
-  (** The program run from `main`, for at most `fuel` steps, the threads taking turns as `order` says. *)
-  Definition execute_under (order : nat -> nat) (fuel : nat) (main : sym) : verdict :=
-    fst (run (interp T outside supers) named order fuel (config0 main) (S (List.length (stateful_modules T)))
-      0 0 0).
-
-  (** Each thread in turn. *)
-  Definition execute : nat -> sym -> verdict := execute_under (fun turn => turn).
 
   (** What the first thread gave, where every thread ended. *)
   Definition result (v : verdict) : option res :=

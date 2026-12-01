@@ -2,8 +2,8 @@ package frflow.core.staged
 
 import frflow.core.code.Datum
 
-/** An expression staged (`Meaning.denote_step`): the program its tree means, with what the meaning reads of the
-  * tree and of the scope read here.
+/** An expression read into statements: what its tree says of names and of the order of evaluation is read
+  * here; what depends on values is left to the operations.
   */
 private[staged] trait StageExprs extends StageBase:
   import Tree.*
@@ -51,7 +51,7 @@ private[staged] trait StageExprs extends StageBase:
     case Datum.Of("CUnit", _)              => P.Give(V.Unit)
     case _                                 => P.Give(V.Const(c))
 
-  /** `this` of the class `cls` (`Meaning.this_val`). */
+  /** `this` of the class `cls`. */
   def thisOf(cls: String)(using e: Env): P = table.classOf(cls) match
     case Some(c) if table.isModule(c) => op("module_obj", Arg.Text(cls))
     case Some(_)                      => read(s"this:$cls") match

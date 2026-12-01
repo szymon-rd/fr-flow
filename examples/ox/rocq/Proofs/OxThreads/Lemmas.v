@@ -8,7 +8,7 @@ Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow
 (** A call of a method of the code, on an object the execution says was made: the object is one of the code, and
     the call is no event made and responded to at once. *)
 Lemma method_begun {history : Z -> Event} {N} s {cls d h ys c from} :
-  conforms Code_files Code_table Code_classes N history -> madeBefore history h cls from ->
+  conforms Code_table Code_classes N history -> madeBefore history h cls from ->
   impl Code_table cls s = Some d -> calledBy history (Invocation_mk (label_of s) (h :: ys)) c from ->
   exists r inside, names N h (vref cls r) /\
     history from = Event_Invoke c inside (Invocation_mk (label_of s) (h :: ys)).
@@ -38,7 +38,7 @@ Proof. intros H. exists c. exact (done_completed H). Qed.
 (** Proven of `ThreadHerd.assertOnOwnerThread`'s tree: it compares `Thread.currentThread()` with the herd's
     owner and throws if they differ, so a call of it by the owner does not throw. *)
 Lemma assertOnOwnerThread_returns {heldIn} {history : Z -> Event} {N h r inside w1} :
-  conforms Code_files Code_table Code_classes N history ->
+  conforms Code_table Code_classes N history ->
   readAs history h L.ThreadHerd_herdOwner (heldIn L.ThreadHerd_herdOwner h) ->
   (forall c from response to, completedBy history
     (Invocation_mk L.Thread_currentThread []) c from response to ->
@@ -66,7 +66,7 @@ Qed.
 
 (** Proven of `ThreadHerd.isOwnerOrHerdThread`'s tree: what a call of it returns is a truth value. *)
 Lemma isOwnerOrHerdThread_returns {history : Z -> Event} {N h r t c inside w1} :
-  conforms Code_files Code_table Code_classes N history ->
+  conforms Code_table Code_classes N history ->
   names N h (vref "ox.internal.ThreadHerd" r) ->
   history w1 = Event_Invoke c inside
     (Invocation_mk L.ThreadHerd_isOwnerOrHerdThread [h; t]) ->
@@ -96,12 +96,12 @@ Proof.
 Qed.
 
 Lemma completed_after {history : Z -> Event} {N c who from r to} :
-  conforms Code_files Code_table Code_classes N history -> completedBy history c who from r to -> from < to.
+  conforms Code_table Code_classes N history -> completedBy history c who from r to -> from < to.
 Proof. intros C [[_ ->] | [_ (sp & Hr)]]; [lia |]. pose proof (responded_after C Hr). lia. Qed.
 
 (** A call that completes after a moment and was made before it is pending at it: it is responded to once. *)
 Lemma still_pending {history : Z -> Event} {N c who from r to} m :
-  conforms Code_files Code_table Code_classes N history -> completedBy history c who from r to -> from < m -> m < to ->
+  conforms Code_table Code_classes N history -> completedBy history c who from r to -> from < m -> m < to ->
   from < m /\ begun history c who from /\ ~ overBy history who from m.
 Proof.
   intros C [[_ ->] | [Hb (sp & Hr)]] Hfm Hmt; [lia |].
@@ -207,7 +207,7 @@ Qed.
     again. *)
 Lemma made_then_settled (history : Z -> Event) (N : naming) (h : Value) (cls : string) (c : Value)
     (from k : Z) r sp (field : string) :
-  conforms Code_files Code_table Code_classes N history ->
+  conforms Code_table Code_classes N history ->
   (exists m hs, history m = Event_Make c (Some from) h cls hs) ->
   history k = Event_Respond c from r sp ->
   (forall w, k < w -> ~ direct c from (history w)) ->
@@ -266,7 +266,7 @@ Proof. intros (k & r & sp & _ & E). left. exists k, r, sp. exact E. Qed.
 
 (** What a call inside another gave, where the execution says how it completed: the one response. *)
 Lemma done_gave {history : Z -> Event} {N c from m ys w1 r w2} who r' w2' :
-  conforms Code_files Code_table Code_classes N history ->
+  conforms Code_table Code_classes N history ->
   done_inside history c from m ys w1 r w2 -> completedBy history (Invocation_mk m ys) who w1 r' w2' -> r = r'.
 Proof.
   intros C [(sp & E & _) | (E & _ & sp & Er)] [[(ins & sp' & E') _] | [[ins E'] [sp' Er']]].

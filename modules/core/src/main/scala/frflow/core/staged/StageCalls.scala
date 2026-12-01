@@ -1,10 +1,9 @@
 package frflow.core.staged
 
 import frflow.core.code.Datum
-import frflow.core.effect.Idents
 
-/** A call staged (`Meaning.applied_step`, `select_with`, `ident_with`, `construct`): what a member is, and which
-  * arguments it takes unevaluated, is read of the table here.
+/** A call read into statements: what a member is, and which arguments it takes unevaluated, is read of the
+  * table here.
   */
 private[staged] trait StageCalls extends StageExprs:
   import Tree.*
@@ -18,7 +17,7 @@ private[staged] trait StageCalls extends StageExprs:
     case Typed(g, _)           => applied(g, targs, args)
     case _                     => P.Stuck("a call of what is neither a name nor a member")
 
-  /** The arguments of a call in order (`Meaning.eval_args`): one taken unevaluated is kept for later. */
+  /** The arguments of a call in order: one taken unevaluated is kept for later. */
   def evaluated(lazily: List[Boolean], args: List[Given])(next: List[V] => P)(using Env): P = args match
     case Nil       => next(Nil)
     case a :: rest =>
@@ -59,14 +58,14 @@ private[staged] trait StageCalls extends StageExprs:
       case _              => select(thisOf(owner), s, targs, args)
     case Sym.NoSym                       => P.Stuck("a name that names nothing")
 
-  /** A function made in the code, called (`Meaning.call_local`). */
+  /** A function made in the code, called. */
   private def local(key: String, args: List[Given])(using e: Env): P = e.bound.get(key) match
     case Some(Bound.Made(f, d)) => evaluated(takenByName(d), args)(vs => op("apply_", value(f), Arg.Vals(vs)))
     case Some(_)                => P.Stuck(s"a call of what is no function: $key")
     case None                   => e.rest.fold(P.Stuck(s"a function that is not in scope: $key"))(sc =>
       evaluated(Nil, args)(vs => op("call_sought", variable(sc), Arg.Text(key), Arg.Vals(vs))))
 
-  /** What is said of every value, and so is no method of a class (`Meaning.universal`). */
+  /** What is said of every value, and so is no method of a class. */
   private def universal(member: (String, String))(on: P, targs: List[Datum], args: List[Given])(using Env)
       : Option[P] =
     val (owner, name) = member
@@ -101,7 +100,7 @@ private[staged] trait StageCalls extends StageExprs:
   /** A definition from outside is called: noted, with the arguments it is taken to take unevaluated. */
   private def calling(s: Sym, taken: List[Boolean]): Unit = { val _ = called += (s -> taken) }
 
-  /** A definition from outside called (`Meaning.call_outside`). */
+  /** A definition from outside called. */
   def outside(s: Sym, on: V, targs: List[Datum], args: List[Given])(using Env): P = s match
     case Sym.Member(owner, name, _) if lazily(owner, name).nonEmpty =>
       calling(s, lazily(owner, name))
@@ -116,7 +115,7 @@ private[staged] trait StageCalls extends StageExprs:
       evaluated(Nil, args)(vs => op("out", Arg.Name(s), value(on), Arg.Types(targs), Arg.Vals(vs)))
     case _                   => P.Stuck("a definition from outside that is no member")
 
-  /** An object made (`Meaning.construct`). One of a class written inside a method keeps the variables in scope. */
+  /** An object made. One of a class written inside a method keeps the variables in scope. */
   private def construct(ty: Datum, ctor: Sym, targs: List[Datum], args: List[Given])(using e: Env): P =
     Defined.tyClass(ty) match
       case None      => P.Stuck("an object made of a type that is no class")
@@ -144,7 +143,7 @@ private[staged] trait StageCalls extends StageExprs:
         g.s.key -> Bound.Made(V.Function(Defined.stub(g.data, unitOf(g)), Kept(Nil, Some("sc"))), g))
       val inner = e.inside("sc", names).havingAll(siblings).havingAll(params.map(given_))
       val program = P.Given(params.map(_._2), expr(body)(using inner))
-      nested += StagedUnit(UnitKind.Function(unitOf(d)), s"fn_${Idents.plain(d.s.key)}_${numbered()}", program)
+      nested += StagedUnit(UnitKind.Function(unitOf(d)), s"fn_${Plain(d.s.key)}_${numbered()}", program)
     }
     V.Function(Defined.stub(d.data, unitOf(d)), e.kept)
 

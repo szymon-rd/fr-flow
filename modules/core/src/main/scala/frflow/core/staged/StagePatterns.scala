@@ -3,8 +3,8 @@ package frflow.core.staged
 import frflow.core.code.Datum
 import frflow.core.code.Datum.{Of, Text}
 
-/** A `match` and a `try` staged (`Meaning.denote_step`, `pmatch_step`): which case takes a value is decided
-  * when the code runs; what each case binds is known here.
+/** A `match` and a `try` read into statements: which case takes a value is decided when the code runs; what
+  * each case binds is known here.
   */
 private[staged] trait StagePatterns extends StageCalls:
   import Tree.*
@@ -25,7 +25,7 @@ private[staged] trait StagePatterns extends StageCalls:
     case None    => expr(body)
     case Some(g) => bind(expr(g), "guard")(b => P.Truth(b, expr(body), otherwise))
 
-  /** A pattern on a value (`Meaning.pmatch_step`): `hit` in the scope it leaves where it takes the value,
+  /** A pattern on a value: `hit` in the scope it leaves where it takes the value,
     * `miss` where it does not.
     */
   private def taken(p: Tree, v: V, miss: P)(hit: Env => P)(using e: Env): P = p match
@@ -61,7 +61,7 @@ private[staged] trait StagePatterns extends StageCalls:
       P.Parts(op("unapplied", Arg.Count(ps.size), value(r)), names, each(e), miss)
     }
 
-  /** A handler's pattern that takes whatever is thrown (`Meaning.takes_all`): `_: Throwable`, named or not. */
+  /** A handler's pattern that takes whatever is thrown: `_: Throwable`, named or not. */
   private def takesAll(p: Tree): Boolean = p match
     case Typed(Wildcard, ty)    => allThrown(ty)
     case TypeTest(Wildcard, ty) => allThrown(ty)

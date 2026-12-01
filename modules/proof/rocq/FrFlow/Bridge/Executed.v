@@ -55,7 +55,6 @@ Qed.
 
 Section Executed.
 
-  Variable files : list tree.
   Variable T : table.
   Variable known : classes.
   Variable named : string -> list val -> option program.
@@ -65,7 +64,7 @@ Section Executed.
   Theorem trace_conforms (c0 : cfg) (log : list (nat * action)) (cs : list cfg) :
     trace T known named 0 c0 log cs -> inv 0 c0 ->
     (forall r cls fs, s_obj (heap c0) r = Some (cls, fs) -> is_var cls = false) ->
-    runs files T known (history T c0 log cs).
+    runs T known (history T c0 log cs).
   Proof.
     intros Hrun Hinv Hvars.
     pose proof (conf_inv T known named c0 log cs Hrun Hinv (List.length log) (le_n _)) as Hlast.
@@ -76,8 +75,8 @@ Section Executed.
     exists N. refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _))))))).
     - exact (run_method_calls T known named c0 log cs Hrun Hinv N Hall).
     - exact (run_module_calls T known named c0 log cs Hrun Hinv N Hall).
-    - exact (run_function_calls files T known named c0 log cs Hrun Hinv N Hall).
-    - exact (run_never_atomic files T known c0 log cs N).
+    - exact (run_function_calls T known named c0 log cs Hrun Hinv N Hall).
+    - exact (run_never_atomic T known c0 log cs N).
     - exact (run_made_once T known named c0 log cs Hrun Hinv N Hall).
     - exact (run_answered_once T known named c0 log cs Hrun Hinv N Hall).
     - exact (run_constructor_calls T known named c0 log cs Hrun Hinv N Hall).
@@ -146,7 +145,7 @@ Section Executed.
 
   Theorem machine_conforms (order : nat -> nat) (fuel : nat) (main : sym) v es R' :
     no_variable_modules = true ->
-    execute_frames T known named order fuel main = (v, es, R') -> runs files T known (history_of es).
+    execute_frames T known named order fuel main = (v, es, R') -> runs T known (history_of es).
   Proof.
     intros Hmods H. unfold execute_frames in H.
     destruct (run_trace order fuel _ _ _ _ _ _ _ _ _ _ H) as (log & cs & Htr & Hlast & Hes).

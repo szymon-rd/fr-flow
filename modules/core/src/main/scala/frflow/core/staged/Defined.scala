@@ -3,7 +3,7 @@ package frflow.core.staged
 import frflow.core.code.Datum
 import frflow.core.code.Datum.{Many, Of, Text}
 
-/** What a member is, where the code names it (`Meaning.kind_of`). */
+/** What a member is, where the code names it. */
 enum Kind:
   case Method(d: Tree.DefDef)
   case Field
@@ -120,7 +120,7 @@ object Defined:
     case TypeTree(ty)    => Some(ty)
     case _               => None
 
-  /** The arguments of a constructor called: of every list (`Meaning.spine_args`). */
+  /** The arguments of a constructor called: of every list. */
   def spineArgs(t: Tree): List[Tree] = t match
     case Apply(f, args)  => spineArgs(f) ++ args
     case TypeApply(f, _) => spineArgs(f)

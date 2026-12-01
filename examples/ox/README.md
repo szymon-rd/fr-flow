@@ -6,7 +6,7 @@ in, `ox.internal.ThreadHerd`. The code is read from Ox's jar as it is compiled (
 statements are Scala (`src/main/scala/ox/scopes`, `src/main/scala/ox/threads`, `src/main/scala/ox/live`); each
 step is proven in Rocq (`rocq/Proofs/OxThreads`), the claims at the bottom against the code read: against the
 statement each method's tree is translated into when the model is built, run by a step function
-(`docs/EFFECT-TREES.md`, 4.8), which is what "proven of a tree" means below.
+(`docs/CODE.md`), which is what "proven of a tree" means below.
 
 ## What is stated
 
@@ -439,9 +439,9 @@ A call of an inline method (`discard`, in the function `startThread` hands the f
 from TASTy, a call: the model has it as a call of a method outside the code, where the JVM runs its expansion
 in place.
 
-Beside the nodes, four things are taken of Scala and the JVM: what an execution of the code is (the meaning of
-its trees in Rocq, written by hand, and the staging of the trees into programs, written in Scala; both tested
-against the JVM and against each other, and neither proven, `docs/EXECUTIONS.md`, `docs/EFFECT-TREES.md` 4.8); that the events of
+Beside the nodes, four things are taken of Scala and the JVM: what an execution of the code is (the reading of
+its trees into statements, written in Scala, and the step function that runs a statement, written in Rocq; tested
+against the JVM and not proven, `docs/EXECUTIONS.md`, `docs/CODE.md`); that the events of
 threads come one after another; that what a thread reads of a variable is what was last written there, where
 that thread alone made the variable and writes it (the order of one thread's own actions, JLS 17.4.5; nothing
 is taken of a variable two threads write, nor of what a read of a field finds, which is assumed of a val by a

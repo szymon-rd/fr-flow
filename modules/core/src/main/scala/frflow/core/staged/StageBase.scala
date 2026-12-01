@@ -1,9 +1,8 @@
 package frflow.core.staged
 
-import frflow.core.effect.Idents
 import scala.collection.mutable
 
-/** Code the staging does not take: the unit it is in is left to the meaning of its tree. */
+/** Code that is not read into a statement: the unit it is in has none, and a call of it may do anything. */
 final class Unstaged(val why: String) extends RuntimeException(why)
 
 /** What a name in scope is bound to: a value read as it is; one read through what holds it (a `var`, an argument
@@ -30,7 +29,7 @@ final class Names:
 
   def fresh(hint: String): String =
     last += 1
-    s"${Idents.plain(hint)}_$last"
+    s"${Plain(hint)}_$last"
 
 /** Where a tree is staged: what each key in scope is bound to, the scope the unit was itself given (a variable
   * of the program, looked into when the code runs), and the unit's names.
@@ -91,7 +90,7 @@ private[staged] trait StageBase:
     case Nil       => next(Nil)
     case p :: rest => bind(p, hint)(v => each(rest, hint)(vs => next(v :: vs)))
 
-  /** A variable read (`Meaning.read`). */
+  /** A variable read. */
   def read(key: String)(using e: Env): P = e.bound.get(key) match
     case Some(Bound.Plain(v))                         => P.Give(v)
     case Some(Bound.Made(v, d)) if d.paramss.nonEmpty => P.Give(v)

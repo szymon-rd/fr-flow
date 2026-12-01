@@ -35,7 +35,6 @@ Set Implicit Arguments.
 
 Section Live.
 
-  Variable files : list tree.
   Variable T : table.
   Variable known : classes.
   Variable N : naming.
@@ -194,7 +193,7 @@ Section Live.
     - intros ins inner E. rewrite He in E. discriminate E.
   Qed.
 
-  Hypothesis conformed : conforms files T known N history.
+  Hypothesis conformed : conforms T known N history.
 
   (** A call that waits is where it is until the response it waits for, and makes no event of its own. *)
   Lemma waits_until at_ w1 called typed (k : res -> program) w2 r sp :
@@ -453,11 +452,11 @@ Section Live.
   Proof. intro H. apply leads_skip with (n := n). apply leads_turns with (n := 1%nat). exact H. Qed.
 
   Lemma leads_made w0 cls arg (k : res -> program) :
-    leads w0 (Running (pbind (run T known (Init cls) arg) k)) -> leads w0 (Running (Call (Init cls) arg k)).
+    leads w0 (Running (pbind (run known (Init cls) arg) k)) -> leads w0 (Running (Call (Init cls) arg k)).
   Proof. apply leads_alike. intros v e st. apply takes_made. Qed.
 
   Lemma leads_stood w0 b sc (k : res -> program) :
-    leads w0 (Running (pbind (run T known (Thunk b sc) (VList [])) k)) ->
+    leads w0 (Running (pbind (run known (Thunk b sc) (VList [])) k)) ->
     leads w0 (Running (Call (Thunk b sc) (VList []) k)).
   Proof. apply leads_alike. intros v e st. apply takes_stood. Qed.
 
@@ -479,7 +478,7 @@ Section Live.
     history i = Event_Invoke a inside (Invocation_mk (label_of s) (y :: ys)) ->
     names N y (vref cls r) -> impl T cls s = Some d -> moves ->
     (forall args, Forall2 (names N) ys args -> passed known d args ->
-       leads (i + 1) (Running (run T known (Method s) (VList (vref cls r :: args))))) ->
+       leads (i + 1) (Running (run known (Method s) (VList (vref cls r :: args))))) ->
     G.
   Proof.
     intros He Hy Hd Hm H. destruct conformed as (Hcalls & _).
@@ -496,7 +495,7 @@ Section Live.
     moves ->
     (forall args, Forall2 (names N) ys args -> passed known d args ->
        leads (i + 1)
-         (Running (run T known (Method (Member owner name signature)) (VList (module_val T owner :: args))))) ->
+         (Running (run known (Method (Member owner name signature)) (VList (module_val T owner :: args))))) ->
     G.
   Proof.
     intros He Hc Hmod Hat Hd Hm H. destruct conformed as (_ & Hcalls & _).
@@ -508,8 +507,8 @@ Section Live.
   (** A call of a function the code wrote. *)
   Lemma function_leads inside m c y ys :
     history i = Event_Invoke a inside (Invocation_mk m (y :: ys)) ->
-    applies known m = true -> names N y (VCode c) -> written files known c -> moves ->
-    (forall args, Forall2 (names N) ys args -> given known c args -> leads (i + 1) (Running (run T known c (VList args)))) ->
+    applies known m = true -> names N y (VCode c) -> written known c -> moves ->
+    (forall args, Forall2 (names N) ys args -> given known c args -> leads (i + 1) (Running (run known c (VList args)))) ->
     G.
   Proof.
     intros He Hap Hy Hw Hm H. destruct conformed as (_ & _ & Hcalls & _).
@@ -520,10 +519,10 @@ Section Live.
 
 End Live.
 
-Arguments method_leads {files T known N history a i} G conformed {inside} s {cls r d y ys} _ _ _ _ _.
-Arguments module_leads {files T known N history a i} G conformed {inside} owner name signature {c d ys}
+Arguments method_leads {T known N history a i} G conformed {inside} s {cls r d y ys} _ _ _ _ _.
+Arguments module_leads {T known N history a i} G conformed {inside} owner name signature {c d ys}
   _ _ _ _ _ _ _.
-Arguments function_leads {files T known N history a i} G conformed {inside m c y ys} _ _ _ _ _ _.
+Arguments function_leads {T known N history a i} G conformed {inside m c y ys} _ _ _ _ _ _.
 
 (** ** Going through a program, to what it comes to *)
 

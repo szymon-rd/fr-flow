@@ -7,12 +7,10 @@ import frflow.proof.rocq.{IrModule, PrintData}
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
-/** Programs written against Ox (`clients`), read into trees as Ox itself is, and the meaning of the trees run in
-  * Rocq as the programs an execution of the code is of (`FrFlow/Code/Outside.v`), by the machine that writes its
-  * run out as an execution (`FrFlow/Bridge/Frames.v`): each must give there what the same method gives on the JVM.
-  * What Rocq runs is the code staged into programs (`frflow.core.staged.Stage`), Ox's and the programs': it is
-  * how the staging, and the meaning given to Scala's trees and to the JDK, are tested. `FRFLOW_ROCQ_WRITE=1`
-  * writes the files anew.
+/** Programs written against Ox (`clients`), read as Ox itself is, and run in Rocq: each must give what the same
+  * method gives on the JVM, here. What Rocq runs is the code read into statements (`frflow.core.staged.Stage`),
+  * Ox's and the programs', step after step (`FrFlow/Code/Ir.v`): it is how the reading of the code, the step
+  * function and what is said of the JDK are tested. `FRFLOW_ROCQ_WRITE=1` writes the kept files anew.
   */
 class OxRunSuite extends munit.FunSuite:
   override val munitTimeout = scala.concurrent.duration.Duration(60, "min")
@@ -35,7 +33,7 @@ class OxRunSuite extends munit.FunSuite:
   private lazy val known: ClassFacts =
     code.map(ReadClasses.of(_, getClass.getClassLoader)).foldLeft(ClassFacts.none)(_ ++ _)
 
-  /** Ox's code and the programs', staged: computed from the trees, and not kept. */
+  /** Ox's code and the programs' as statements: computed from the trees, and not kept. */
   private lazy val staged: (String, String) = "Programs.v" -> IrModule(Stage(code))
 
   /** The programs' trees, and the files that say what each program gave on the JVM, now. */
@@ -63,7 +61,7 @@ class OxRunSuite extends munit.FunSuite:
     "Code/Witness", "Bridge/Names", "Bridge/Checks", "Bridge/Frames", "Bridge/Steps", "Bridge/Kept", "Bridge/Stages",
     "Bridge/Heap", "Bridge/Bridge", "Bridge/Executed")
 
-  test("Rocq runs the meaning of each program over Ox's trees, and it gives what the JVM gave".tag(Rocq)) {
+  test("Rocq runs each program, and it gives what the JVM gave".tag(Rocq)) {
     val (lemmas, before) = files.partition((name, _) => OxClients.together(name))
     def placed(of: List[(String, String)]) = of.map((name, text) => s"Ox/Client/$name" -> text)
     assertEquals(ThreadsRocq.failingTogether(ox ++ placed(staged :: before), library, placed(lemmas)), None)

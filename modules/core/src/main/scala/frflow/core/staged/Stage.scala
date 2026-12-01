@@ -1,14 +1,13 @@
 package frflow.core.staged
 
 import frflow.core.code.Datum
-import frflow.core.effect.Idents
 import scala.collection.mutable
 
-/** Stage 1 for code given a meaning by its tree (`docs/EFFECT-TREES.md`): the files read, staged into one
-  * program per method, per initialiser of a class, per function made in the code and per argument taken
-  * unevaluated. A program is the operations `FrFlow/Scala/Meaning.v` gives the tree, in order, with what that
-  * meaning reads of the tree and of the scope read here. A unit the staging does not take is left out, with
-  * the reason: the meaning of its tree then answers for it.
+/** Code read into statements (`docs/CODE.md`, `FrFlow/Code/Ir.v`): one per method, per initialiser of
+  * a class, per value of a class computed once, per function made in the code and per argument taken
+  * unevaluated. What the code's trees say of names, of the order of evaluation and of patterns is read here; what
+  * depends on values is left to the operations of a statement. A unit that is not read is left out, with the
+  * reason: a call of it may do anything.
   */
 object Stage:
   def apply(files: List[Datum]): StagedCode =
@@ -25,8 +24,9 @@ object Stage:
       within = c.name
       unit(s"init ${c.name}")(initialiser(c))
       c.body.foreach {
-        case d @ DefDef(s: Sym.Member, _, _, Some(body), _) => unit(s.key)(method(c, d, body))
-        case _                                              => ()
+        case d @ DefDef(s: Sym.Member, _, _, Some(body), _)          => unit(s.key)(method(c, d, body))
+        case ValDef(s, flags, _, Some(rhs)) if flags.contains("Lazy") => unit(s.key)(once(c, s, rhs))
+        case _                                                       => ()
       }
     }
 
@@ -44,7 +44,7 @@ object Stage:
       Env(table.own(c.name).map(a => s"this:$a" -> Bound.Plain(V.Var("this"))).toMap, Some("sc"), names)
 
     private def named(owner: String, name: String): String =
-      s"${Idents.plain(owner.split('.').last)}_${Idents.plain(name)}_${numbered()}"
+      s"${Plain(owner.split('.').last)}_${Plain(name)}_${numbered()}"
 
     private def method(c: ClassDef, d: DefDef, body: Tree): StagedUnit =
       val names = Names()
@@ -53,7 +53,13 @@ object Stage:
       StagedUnit(UnitKind.Method(d.s), "m_" + named(c.name, d.s.key.split('.').last),
         P.Bind("sc", op("captured", variable("this")), P.Given(params.map(_._2), program)))
 
-    /** What making an object of a class runs on it (`Meaning.init`). */
+    /** A value of a class computed once, when it is first read (`Ir.member`). */
+    private def once(c: ClassDef, s: Sym, rhs: Tree): StagedUnit =
+      val program = expr(rhs)(using ofThis(c, Names()))
+      StagedUnit(UnitKind.Lazy(s), "lazy_" + named(c.name, name(s)),
+        P.Bind("sc", op("captured", variable("this")), P.Given(Nil, program)))
+
+    /** What making an object of a class runs on it. */
     private def initialiser(c: ClassDef): StagedUnit =
       val names = Names()
       val ps = c.ctor match

@@ -1,4 +1,4 @@
-package frflow.project.effects.samples
+package frflow.project.rocq.samples
 
 /** A number others read and write, and methods named as `eq` and `ne` are that compare what is held. */
 final class Cell(start: Int):

@@ -179,16 +179,16 @@ Definition by_name_apply : string := "scala.Function0 apply :java.lang.Object".
 
 Section Conforms.
 
-  (** The code: its files, and the table of what they define (`Table.build`, computed where the files are). *)
-  Variable files : list tree.
+  (** The code: the table of what its files define (`Table.build`, computed where the files are), and what is
+      known of its classes, with the statement of each of its units (`bodies`). *)
   Variable T : table.
   Variable known : classes.
-  (** What a call runs: the program given for it, where the code is given as programs (`bodies`: one per
-      method, evaluated where the code is read); otherwise the meaning of its tree. *)
+  (** What a call runs: the program the code has for it (`bodies`: its unit's statement, run step after step).
+      Of what the code has none for, anything may happen. *)
   Definition run (c : code) (arg : val) : program :=
     match bodies known c with
     | Some p => p arg
-    | None => Meaning.interp T Outside.outside Library.supers c arg
+    | None => chaos_res "a call of what the code has no statement for"
     end.
 
   Variable N : naming.
@@ -366,11 +366,10 @@ Section Conforms.
         | _ => True
         end) (params d) args.
 
-  (** A function the code wrote: its tree is among the code's, or the programs given have one for it. *)
+  (** A function the code wrote: the code has a statement for it. *)
   Definition written (c : code) : Prop :=
     match c with
-    | Fn d _ _ => In d (over_list nodes files) \/ bodies known c <> None
-    | Thunk b _ => In b (over_list nodes files) \/ bodies known c <> None
+    | Fn _ _ _ | Thunk _ _ => bodies known c <> None
     | _ => False
     end.
 
@@ -471,5 +470,5 @@ Section Conforms.
 End Conforms.
 
 (** The execution is one of the code read: under some naming of its values. *)
-Definition runs (files : list tree) (T : table) (known : classes) (history : Z -> Event) : Prop :=
-  exists N : naming, conforms files T known N history.
+Definition runs (T : table) (known : classes) (history : Z -> Event) : Prop :=
+  exists N : naming, conforms T known N history.

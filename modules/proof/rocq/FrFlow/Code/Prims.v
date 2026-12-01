@@ -21,7 +21,7 @@ Definition context (T : table) : Meaning.context :=
 
 (** ** Calls outside the code *)
 
-(** A definition from outside called on evaluated arguments (`Meaning.call_outside`). One that takes an
+(** A definition from outside called on evaluated arguments. One that takes an
     argument unevaluated is not called so: it is stuck. *)
 Definition out (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
   match s with
@@ -56,7 +56,7 @@ Definition takes (s : sym) (lazy : list bool) : bool :=
   end.
 
 (** A method declared outside, called on a value: the object's own, where it is an object of the code that has
-    it (`Meaning.select_with`). *)
+    it. *)
 Definition own (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
   match implemented T on s with
   | Some d =>
@@ -65,7 +65,7 @@ Definition own (T : table) (s : sym) (on : val) (targs : list ty) (args : list v
   | None => out T s on targs args
   end.
 
-(** ** What is said of every value (`Meaning.universal`) *)
+(** ** What is said of every value *)
 
 Definition truth (m : X bool) : D := b <~ m ;; oret (VBool b).
 Definition eq_ (T : table) (a b : val) : D := truth (equal T a b).
@@ -104,14 +104,14 @@ Definition set_var (T : table) (x v : val) : D :=
   | _ => stuck "an assignment to what is no variable"
   end.
 
-(** A function made in the code, called (`Meaning.call_local`). *)
+(** A function made in the code, called. *)
 Definition apply_ (T : table) (f : val) (args : list val) : D :=
   match f with
   | VCode c => ocall c (VList args)
   | _ => stuck "a call of what is no function"
   end.
 
-(** An object of a class of the code made (`Meaning.construct`): one of a class written inside a method keeps
+(** An object of a class of the code made: one of a class written inside a method keeps
     the variables in scope where it is made. *)
 Definition construct_ (T : table) (cls : string) (kept : scope) (vs : list val) : D :=
   r <~ oop (ObjNew cls (fields_of T cls ++ if is_local cls then [(scope_field, scope_val kept)] else [])) ;;
@@ -165,7 +165,7 @@ Definition isa (T : table) (v : val) (t : ty) : D :=
   | None => stuck "a pattern on a type that is not a class"
   end.
 
-(** What an extractor gave, taken apart into the `n` parts its pattern has (`Meaning.pmatch_step`, `Unapply`):
+(** What an extractor gave, taken apart into the `n` parts its pattern has (`Ir.Unapply`):
     nothing, where it gave that the value is not taken. *)
 Definition unapplied (T : table) (n : nat) (r : val) : X (option (list val)) :=
   let sized (xs : list val) : X (option (list val)) :=

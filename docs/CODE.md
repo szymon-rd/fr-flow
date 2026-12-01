@@ -1,0 +1,333 @@
+# Code in the prover: statements and their step function
+
+## 1. Scope
+
+This document specifies the form in which compiled Scala is given to Rocq for a model whose statements are
+about an execution of code ([EXECUTIONS.md](EXECUTIONS.md)), and what that form means. The Ox model
+(`examples/ox`) is the model that uses it.
+
+- Sections 2 to 6 specify the data and the step function.
+- Section 7 specifies what the operations do, and where that differs from the JVM.
+- Section 8 specifies the machine that runs threads, and how a data race is detected.
+- Sections 9 and 10 describe the connection to executions and the proof rules.
+- Sections 11 to 13 list the generated files, the tests and the limits.
+- Section 14 lists work that is designed and not implemented.
+
+Code whose statements are about values and not about an execution (`lifted[Class]`, [LIFTED.md](LIFTED.md))
+uses a different representation, which this document does not cover.
+
+## 2. Terms
+
+| Term | Definition |
+|---|---|
+| tree | A TASTy file as the tree the compiler typed (`FrFlow/Scala/Tree.v`). Nothing is chosen or dropped where it is read. |
+| table | The classes, members and inheritance that the trees define (`FrFlow/Scala/Table.v`, `build`). |
+| unit | A method, the initialiser of a class, a member that is a `lazy val`, a function written in the code (a lambda or a local `def`), or an argument passed by name. |
+| atom | A local by its name, a value, a list of atoms, a function value, a by-name argument, or a variable of the kept scope (`Ir.atom`). An atom is evaluated without running an operation. |
+| operation | One thing the machine is asked to do, on atoms: a field read or written, an object made, a call, a comparison, a type test (`Ir.prim`). |
+| statement | The code of a unit, as data (`Ir.stmt`). |
+| kept scope | The variables a function value, a by-name argument or an object of a local class holds, as a list of pairs of a key and a value. |
+| environment | The kept scope, the arguments, the locals, the exceptions caught and the statements shared, at one point of a unit (`Ir.env`). |
+| frame | What remains to do once the statement being run gives its result, with the environment of the place it was begun in (`Ir.frame`). |
+| configuration | An environment, what is being done, and a list of frames (`Ir.config`). |
+| program | A tree of machine operations (`FrFlow/Jvm/Prog.v`): it returns, runs one operation and continues, loops, or calls a closure. |
+
+## 3. Pipeline
+
+```
+TASTy of the code, unchanged
+  -> trees                     frflow.dsl.compiled.source          Code/<file>.v
+  -> statements                frflow.core.staged.Stage            Code/Programs.v
+  -> table and class facts     computed in Rocq from the trees     Code.v
+```
+
+The translation to statements reads the trees as data. It does not use the Scala compiler interface.
+
+The following is decided when the code is read:
+
+| Decided when the code is read | Left to the step function |
+|---|---|
+| what a name refers to: a local value, a variable of a kept scope, a field, a method, an object, a definition from outside | the value read |
+| which arguments a method of the code takes by name | evaluation of the argument |
+| the order of evaluation of receiver and arguments | the operations |
+| the cases of a `match` and what each binds | which case takes the value |
+| the fields a constructor assigns, and the order of parents and member initialisers | the writes |
+| the class of an object made by `new` | the object |
+
+The following is not decided when the code is read, and is what an operation does (section 7): equality of
+values, type tests, the method an object's class has for a call, whether a definition from outside takes an
+argument by name, and every operation on objects, variables and threads.
+
+A unit the translation cannot read is listed with the reason (`StagedCode.unstaged`) and has no statement. A
+call of it may do anything (section 6).
+
+## 4. Statements
+
+| Form | Meaning |
+|---|---|
+| `Give a` | the value of `a` |
+| `Bind x p next` | run `p`; with its result as `x`, run `next` |
+| `Let x a next` | with the value of `a` as `x`, run `next` |
+| `Do p` | the operation `p` |
+| `Truth a yes no` | `yes` if `a` is true, `no` if it is false |
+| `Unapply n a names found missed` | take the result `a` of an extractor apart into `n` parts; `found` with the parts as `names`, or `missed` |
+| `Share x shared next`, `Use x` | a statement used at several places of `next` (the cases of a `match` that share a body) |
+| `Given names body` | the arguments of the unit as `names`, then `body` |
+| `Handle body handler last` | `try`, with what handles an exception and what runs last |
+| `While c body` | `while` |
+| `OutLazy s on targs args` | a call of a definition from outside that takes some arguments unevaluated; each argument is an atom or a statement |
+| `Stuck why` | code with no meaning here |
+
+Example, from `ox.internal.ThreadHerd`:
+
+```scala
+private def assertOnOwnerThread(): Unit =
+  val current = Thread.currentThread()
+  if current ne herdOwner then throw new IllegalStateException("...")
+```
+
+```coq
+Definition m_ThreadHerd_assertOnOwnerThread_86 : stmt :=
+  Given []
+    (Bind "current_2"
+       (Bind "on_1"
+          (Do (POut (Member "java.lang" "Thread" "") (AVal VUnit) [] []))
+        (Do (POut (Member "java.lang.Thread$" "currentThread" ":java.lang.Thread") (AVar "on_1") [] [])))
+     (Bind "test_4"
+        (Bind "arg_3"
+           (Do (PGetField (AVar "this") "herdOwner"))
+         (Do (PNe (AVar "current_2") (AVar "arg_3"))))
+      (Truth (AVar "test_4")
+         (Bind "arg_5"
+            (Do (POut (Member "java.lang.IllegalStateException" "<init>" "...") (AVal VUnit) [] [(AVal (vstr "..."))]))
+          (Do (POut (Member "<special-ops>" "throw" "java.lang.Throwable:scala.Nothing") (AVal VUnit) []
+                 [(AVar "arg_5")])))
+         (Give (AVal VUnit))))).
+```
+
+## 5. Step function
+
+`Ir.step : config -> move` (`FrFlow/Code/Ir.v`). A configuration is at one of: a statement to run, an
+operation whose operands are evaluated, a result to hand back, or the arguments of an `OutLazy` call being
+evaluated in turn. A move is one of:
+
+| Move | Meaning |
+|---|---|
+| `Tau c` | the next configuration is `c`; no operation is run |
+| `Runs p k` | the program `p` of machine operations is run; the next configuration is `k` of its result |
+| `Ends o` | the unit ends with the result `o` |
+
+Rules:
+
+1. There is one rule per form of statement and one per form of frame. A rule does not inspect a statement
+   inside the one it is for.
+2. A result is a value, an exception, or a `return` with the method it leaves (`outcome`). A frame that does
+   not handle an exception or a `return` hands it to the frame below.
+3. A frame holds the environment of the place it was pushed at. A result handed back to a frame continues in
+   that environment. A local is therefore in scope where the code binds it and nowhere else, and the
+   configuration at the head of a `while` loop is the same at every turn.
+4. A step that needs a value of a form it does not have (a condition that is no truth value, a name of nothing
+   shared) runs `stuck`, which is the operation `Chaos`.
+
+`Ir.exec c` is the configuration `c` run step after step, as one program (`Iter`). The machine (section 8)
+runs it among the programs of other threads.
+
+## 6. Calls
+
+A call is the program operation `Call c arg`, where `c` is a closure:
+
+| Closure | What it runs (`Ir.bodies`) |
+|---|---|
+| `Method s`, on an object and arguments | `Ir.member`: the statement of the definition that the object's class has for `s` (`Table.impl`: the nearest definition that is `s` or overrides it). A member that is a value is read; one that is a `lazy val` is computed by its statement the first time. A function value used as an object with one method is called. |
+| `Bound s on` | the same, with no arguments: what a thread made from an object runs |
+| `Init cls`, on an object and arguments | the statement of the initialiser of `cls` |
+| `Fn d sc []` | the statement of the function's unit, with the kept scope `sc` |
+| `Thunk (Ident u) sc` | the statement of the by-name argument's unit, with the kept scope `sc` |
+
+Function values. `d` is the function's definition with the name of its unit in the place of its body. The name
+of a function's unit is the class the function is written in together with the function's local name; a local
+name is unique within a file, and a class is in one file.
+
+A unit begins in the configuration `Ir.begun`: the object as the local `this`, the kept scope, the arguments,
+and no frame. A method and an initialiser read the kept scope of their object first (`Prims.captured`); only
+an object of a class written inside a method has one.
+
+A call of a closure the code has no statement for runs `Chaos`: any event may follow. A proof passes such a
+call only where it shows the call is not reached, and a run of the machine stops at it and says why.
+
+## 7. Operations
+
+What an operation does is a program of machine operations (`FrFlow/Code/Prims.v`, over the definitions of
+`FrFlow/Scala/Meaning.v`).
+
+- Values are not typed: unit, a truth value, a number, a text, a thread, a list, data of a class of Scala's
+  library (an option, a tuple, an `Either`), a closure, an exception, or an object of a class of the code,
+  which is a place in the heap with its class (`FrFlow/Scala/Value.v`).
+- An object of a class of the code is made by `ObjNew`. A field read is one machine operation (`ObjGet`). A
+  field write is specified in section 8. A `var` of a method is an object with one field.
+- A `lazy val` is evaluated by the first thread that reads it; a thread that reads it meanwhile waits. Of a
+  member, an interrupt ends the wait with `InterruptedException`; of one written in a method, it does not. If
+  the evaluation throws, the next read evaluates again. This is what Scala 3.10 does on JDK 21
+  (`examples/ox/probe/LazyProbe.scala`).
+- A type test asks whether the class of the value inherits from the class named, by the table for a class of
+  the code and by `Library.supers` for a class from outside. A type alias is read with the type it names.
+- A definition from outside the code (the JDK, Scala's library) does what `FrFlow/Scala/Library.v` says of it,
+  by its owner, name and signature (`Outside.outside`). A method of the JDK with state is the operation of its
+  contract (`FrFlow/Scala/Jdk.v`), and nothing more is assumed of it. A definition with no entry is `stuck`.
+- In a model's executions, a call of the JDK is one operation named by the definition called
+  (`FrFlow/Code/Outside.v`); what it gives is said by the model's assumptions.
+
+Differences from the JVM:
+
+| Subject | Here | JVM |
+|---|---|---|
+| initialisation of a Scala `object` with state | by the first thread, before the program starts | when the object is first used |
+| a text built from values (`s"..."`, `toString`) | an unknown text, equal to nothing | the text |
+| an exception of the JDK | its class only | message, stack, suppressed exceptions |
+| numbers | `Int` and `Long` wrap; no floating point | as specified |
+| `sleep` | one step, which an interrupt ends | waits |
+| `nanoTime` | a number that does not decrease | the clock |
+
+The first difference is observable only if an initialiser does more than make objects. Those of the five files
+the Ox model reads do not.
+
+## 8. Machine and data races
+
+The machine (`FrFlow/Jvm/Machine.v`) holds the threads, each with its program, and the heap. A step is one
+operation of one thread. `FrFlow/Scala/Run.v` gives each operation one thing it does and an order of turns, so
+that a program can be run.
+
+The JVM runs a program as an interleaving of its threads' steps only if no such interleaving has a data race
+(JLS 17.4.5). The machine therefore does not make a plain write one step:
+
+1. A write of a field that is not `@volatile`, of a `var` of a method, or of an array element is two
+   operations: the thread marks the field as being written (`ObjMark`), then stores the value (`ObjSet`),
+   which removes the mark.
+2. A read or a write of a marked field goes wrong.
+3. A volatile field is written in one step. So is what a `lazy val` or a class initialiser guards.
+
+Argued and not proven: two accesses that the JLS calls a race can be brought to overlap in some run of the
+machine, so that no overlap in any run means no race in the sense of the JLS.
+
+## 9. Executions
+
+An execution is a history of events ([EXECUTIONS.md](EXECUTIONS.md)). `Conforms.runs T known history` says the
+history is an execution of the code with table `T` and class facts `known`, where `known` holds `Ir.bodies T
+units` (`FrFlow/Code/Conforms.v`). Every statement of a model about the code takes it as a hypothesis.
+
+1. `Conforms.run known c arg` is the program `Ir.bodies` gives for `c`, or `Chaos` where it gives none.
+2. A function value is the code's (`written`) if the code has a statement for it.
+3. `FrFlow/Bridge/Frames.v` defines a machine that keeps calls apart and writes its run as a list of events.
+   `machine_conforms` (`FrFlow/Bridge/Executed.v`) proves that the events of any run of it, for any table,
+   class facts, library, order of turns and length, satisfy `Conforms.runs`. The proof uses the axioms `classic`
+   and `constructive_definite_description`.
+4. That machine takes a step only where an execution of the code has one, and stops otherwise
+   (`FrFlow/Bridge/Checks.v`).
+
+## 10. Proof rules
+
+A proof about a unit goes through its steps with the rules of `FrFlow/Rules/Logic.v` (what holds at each event
+of a call) and `FrFlow/Rules/Live.v` (what a call does in time).
+
+1. The steps that only move data (a local bound, the operands of an operation evaluated, a result handed to a
+   frame) are computed together (`Ir.skip`, `meets_stepped`, `leads_stepped`).
+2. The proof states what holds at each operation the unit runs, with one rule per kind of operation
+   (`meets_read`, `meets_op`, `meets_called`, `meets_method`, `meets_function`, `meets_ret`).
+3. A `while` loop is taken by `meets_while`: the invariant is stated over the moments of the execution.
+4. A model's witness, an execution written out, is shown to be one of the code with the tactics of
+   `FrFlow/Code/Witness.v`.
+
+## 11. Generated files
+
+| File | Content |
+|---|---|
+| `Code/<file>.v` | the tree of one TASTy file |
+| `Code/Programs.v` | one definition of type `stmt` per unit; the table `Code_units`; the list `Code_outside` and the lemma `Code_outside_agrees` (section 12, test 3) |
+| `Code.v` | `Code_table`, `Code_classes` and `Code_runs history` |
+
+## 12. Tests
+
+| Code | Units | Not read into a statement |
+|---|---|---|
+| the five files of Ox the Ox model reads | 107 | 0 |
+| Ox 1.1.0, 116 files | 3100 | 3 methods that make a `lazy val` inside a method |
+
+1. Proofs. The 121 proof files of the Ox model compile against the statements and the step function, each
+   within the memory limit of the check (4000 MB).
+2. Comparison with the JVM (`OxRunSuite`). The whole of Ox and 25 client programs are read into statements.
+   The machine of section 9 runs each client program under four orders of thread turns. Rocq proves by
+   computation that each run ends and gives the number the same method gave on the JVM. Of the 25 programs,
+   18 use Ox's operators and 7 observe a law of containment or cancellation. No run stops at a check of
+   section 9 or at a data race.
+3. Definitions from outside. The translation decides how each argument of a call from outside is given from a
+   table of the library members that take an argument by name. `Code_outside` lists each definition from
+   outside that the code calls with what the translation took. `Code_outside_agrees` proves by computation
+   that the library says the same of each.
+4. Trees (`OxSourceSuite`). Every tree of Ox's TASTy is read once: the count of each form equals the count of
+   the compiler's own traversal (116 files, 38939 trees). Rocq checks that the trees are closed and that Ox
+   takes 513 definitions from outside.
+5. Printer (`IrPrintSuite`), stored output for sample classes and the two counts above (`StagedSuite`).
+
+## 13. Limits
+
+- The translation to statements is tested and not proven. There is no semantics of the trees in Rocq to
+  compare it with.
+- Test 2 covers the units that the 25 client programs reach, under four orders, with the JDK doing one of the
+  things its contracts allow.
+- The comparison runs are over the whole of Ox. The Ox model's statements are over the five files it reads,
+  with the rest of Ox as what is outside. No run has been made with that division.
+- That what a model assumes of the JDK holds of the JDK is read against its documentation and code
+  (`examples/ox/JDK.md`), not derived.
+- The trees remain the source of the table and of the analyses of `FrFlow/Scala/Program.v` (what a definition
+  reaches, what the code takes from outside). No definition gives the body of a method in a tree a meaning.
+
+## 14. Designed, not implemented
+
+### 14.1 Absence of data races, from the code
+
+Present state. The Ox model proves three statements of the form "no thread reads, marks or writes X while
+another thread is writing it" (`noRaceOnAHerdsVals`, `noRaceOnAScopesVals`, `noRaceOnClosingsVariables`). The
+proofs rest on five assumptions that are specific to Ox and are justified by reading Ox's code:
+
+| Assumption | Content |
+|---|---|
+| `aHerdsValsAreAssignedWhereItIsMade`, `aScopesValsAreAssignedWhereItIsMade` | a `val` is written only by the thread that makes the object, inside the call that makes it |
+| `aHerdsValsAreReadByItsCode` | a `val` of a herd is read only by a method of the herd called on it, or by the function `startThread` hands its factory |
+| `aScopesValsAreReadOnceItIsConstructed` | a `val` of a scope is read only after its constructor has returned it |
+| `closingKeepsItsVariableToItself` | a variable that `closing` makes is touched only by the thread that called `closing` |
+
+Target. Each assumption is replaced by a rule of the JVM that holds for every class, and a statement about
+Ox's code that is computed from the statements of its units.
+
+| Rule of the JVM, for every class | Source |
+|---|---|
+| R1. A `val` is written only inside the constructor of its class, by the thread that makes the object. | JVMS 6.5 `putfield`; 4.10.2.4 |
+| R2. A field of a class is read and written only by code written in that class. A local variable is read and written only by the method that declares it and the functions written in that method. | JVMS 5.4.4; Scala compiles every field as private and a captured variable as a private reference |
+| R3. A function value exists only after the code that writes it has evaluated it, and holds the variables that code had. | no reference is forged |
+
+| Statement about the code, per unit | Obtained by |
+|---|---|
+| S1. The fields a unit reads and writes, and on which object: the object it was called on, or one it made. | computation on the unit's statement |
+| S2. The values a unit hands to other code: arguments, results, values written to fields. | computation on the unit's statement |
+
+Open points:
+
+1. Statements of a model are over the history of events, in which a function of the code is an opaque value.
+   R2 and R3 need the naming of values that conformance quantifies existentially.
+2. R2 and R3 are rules of an execution. They belong in `conforms`, with a check in the machine of section 9
+   and a proof in `machine_conforms`.
+3. A call that reaches `stuck` may make any event. S1 and S2 hold of a unit only together with a proof that
+   the unit does not reach `stuck` for inputs of the types conformance gives.
+4. The computation of S1 and S2 needs one proof that it is sound: every step of the statement reads, writes
+   and hands on only what was computed.
+
+### 14.2 A separation logic over the step function
+
+The rules of section 10 are specific to this project. A weakest-precondition logic over `Ir.step` and the
+machine of section 8 (an Iris language instance), with an adequacy theorem to executions, would give per-unit
+specifications, a frame rule, and absence of data races from ownership of fields. It is not implemented.
+
+### 14.3 Declarations without trees
+
+The table is computed from the trees. Class and member declarations emitted as data beside the statements
+would remove the trees from the generated files and from the type of closures.

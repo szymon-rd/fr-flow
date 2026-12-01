@@ -1,4 +1,4 @@
-package frflow.project.effects.samples
+package frflow.project.rocq.samples
 
 /** What is run on the JVM and, as the trees read from these classes, in Rocq: each method gives a number, and
   * the two must agree.

@@ -1,4 +1,4 @@
-package frflow.project.effects.samples
+package frflow.project.rocq.samples
 
 /** An account: a choice that writes fields, `&&` over what only computes. */
 final class Account(opening: Int):

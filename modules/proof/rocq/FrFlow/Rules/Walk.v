@@ -67,7 +67,7 @@ Proof.
       repeat destruct (excluded_middle_informative _); discriminate.
 Defined.
 
-Lemma nothing_runs (files : list tree) (T : table) (known : classes) : runs files T known (fun _ => Event_Stutter).
+Lemma nothing_runs (T : table) (known : classes) : runs T known (fun _ => Event_Stutter).
 Proof.
   exists plain_naming. repeat split.
   - intros i a inside s cls r d y ys H. discriminate H.
@@ -149,23 +149,17 @@ Proof.
   destruct o; try (rewrite Hne by discriminate; reflexivity). rewrite val_eqb_refl. reflexivity.
 Qed.
 
-(** ** A function the code wrote, decided: the programs given have one for it, or its tree is among the code's *)
-Definition among (files : list tree) (known : classes) (c : code) : bool :=
+(** ** A function the code wrote, decided: the code has a statement for it *)
+Definition among (known : classes) (c : code) : bool :=
   match c with
-  | Fn d _ _ | Thunk d _ =>
-      match bodies known c with
-      | Some _ => true
-      | None => if in_dec tree_eq_dec d (over_list nodes files) then true else false
-      end
+  | Fn _ _ _ | Thunk _ _ => match bodies known c with Some _ => true | None => false end
   | _ => false
   end.
 
-Lemma written_function (files : list tree) (known : classes) (c : code) :
-  among files known c = true -> written files known c.
+Lemma written_function (known : classes) (c : code) : among known c = true -> written known c.
 Proof.
   unfold among, written. destruct c as [d sc g | d sc | | |]; try discriminate.
-  all: destruct (bodies known _); [intros _; right; discriminate |].
-  all: destruct (in_dec tree_eq_dec d (over_list nodes files)); [auto | discriminate].
+  all: destruct (bodies known _); [intros _; discriminate | discriminate].
 Qed.
 
 (** A call of what is outside the code. *)
@@ -174,14 +168,13 @@ Definition outside_call {X : Type} (o : Machine.op code obj X) : Prop :=
 
 Section Walk.
 
-  Variable files : list tree.
   Variable T : table.
   Variable known : classes.
   Variable N : naming.
   Variable history : Z -> Event.
 
   Abbreviation takes := (takes T known N).
-  Abbreviation settles := (settles T known).
+  Abbreviation settles := (settles known).
   Abbreviation follows := (follows T known N history).
 
   (** ** What a program does next *)
@@ -486,7 +479,7 @@ Section Walk.
 
   (** ** The calls of the code in an execution of it *)
 
-  Hypothesis conformed : conforms files T known N history.
+  Hypothesis conformed : conforms T known N history.
 
   (** A call of a method on an object of the code: its arguments; that its own events come after it; its
       stages, each reached from its start; and the step of each event of its own. *)
@@ -496,7 +489,7 @@ Section Walk.
     exists args (at_ : Z -> stage), Forall2 (names N) ys args /\ passed known d args /\
       (forall w, direct a from (history w) -> from < w) /\
       (forall w, from < w ->
-        steps a from (from + 1) (Running (run T known (Method s) (VList (vref cls r :: args)))) w (at_ w)) /\
+        steps a from (from + 1) (Running (run known (Method s) (VList (vref cls r :: args)))) w (at_ w)) /\
       (forall w, from < w -> its (at_ w) a from (history w) -> takes a from w (history w) (at_ w) (at_ (w + 1))).
   Proof.
     intros He Hy Hd. destruct (proj1 conformed _ _ _ _ _ _ _ _ _ He Hy Hd) as (args & Hys & Hp & Hf).
@@ -511,7 +504,7 @@ Section Walk.
     exists args (at_ : Z -> stage), Forall2 (names N) ys args /\ passed known d args /\
       (forall w, direct a from (history w) -> from < w) /\
       (forall w, from < w -> steps a from (from + 1)
-        (Running (run T known (Method (Member owner name signature)) (VList (module_val T owner :: args)))) w (at_ w)) /\
+        (Running (run known (Method (Member owner name signature)) (VList (module_val T owner :: args)))) w (at_ w)) /\
       (forall w, from < w -> its (at_ w) a from (history w) -> takes a from w (history w) (at_ w) (at_ (w + 1))).
   Proof.
     intros He Hc Hm Ha Hd.
@@ -555,10 +548,10 @@ Section Walk.
   (** A call of a function the code wrote. *)
   Lemma function_steps a inside m c y ys from :
     history from = Event_Invoke a inside (Invocation_mk m (y :: ys)) ->
-    applies known m = true -> names N y (VCode c) -> written files known c ->
+    applies known m = true -> names N y (VCode c) -> written known c ->
     exists args (at_ : Z -> stage), Forall2 (names N) ys args /\ given known c args /\
       (forall w, direct a from (history w) -> from < w) /\
-      (forall w, from < w -> steps a from (from + 1) (Running (run T known c (VList args))) w (at_ w)) /\
+      (forall w, from < w -> steps a from (from + 1) (Running (run known c (VList args))) w (at_ w)) /\
       (forall w, from < w -> its (at_ w) a from (history w) -> takes a from w (history w) (at_ w) (at_ (w + 1))).
   Proof.
     intros He Hm Hy Hw.
@@ -569,7 +562,7 @@ Section Walk.
   (** A call of a function the code wrote makes no event of its own once it has responded. *)
   Lemma function_over a inside m c y ys from k w resp spawns :
     history from = Event_Invoke a inside (Invocation_mk m (y :: ys)) ->
-    applies known m = true -> names N y (VCode c) -> written files known c ->
+    applies known m = true -> names N y (VCode c) -> written known c ->
     history k = Event_Respond a from resp spawns -> k < w -> ~ direct a from (history w).
   Proof.
     intros He Hm Hy Hw Hk Hlt.
@@ -624,7 +617,7 @@ Section Walk.
   (** A call of a function the code wrote is no event made and responded to at once. *)
   Lemma function_not_atomic w a inside m c y ys resp spawns :
     history w = Event_Atomic a inside (Invocation_mk m (y :: ys)) resp spawns ->
-    applies known m = true -> names N y (VCode c) -> written files known c -> False.
+    applies known m = true -> names N y (VCode c) -> written known c -> False.
   Proof.
     intros He Hm Hy Hw.
     exact (proj2 (proj2 (proj1 (proj2 (proj2 (proj2 conformed))) _ _ _ _ _ _ _ He)) c y ys Hm eq_refl Hy Hw).
@@ -693,26 +686,26 @@ Section Walk.
 
 End Walk.
 
-Arguments method_steps {files T known N history} conformed {a inside} s {cls r d y ys from} _ _ _.
-Arguments module_steps {files T known N history} conformed {a inside} owner name signature {c d ys from}
+Arguments method_steps {T known N history} conformed {a inside} s {cls r d y ys from} _ _ _.
+Arguments module_steps {T known N history} conformed {a inside} owner name signature {c d ys from}
   _ _ _ _ _.
-Arguments module_over {files T known N history} conformed {a inside} owner name signature
+Arguments module_over {T known N history} conformed {a inside} owner name signature
   {c d ys from k w resp spawns} _ _ _ _ _ _ _.
-Arguments module_not_atomic {files T known N history} conformed {w a inside} owner name signature
+Arguments module_not_atomic {T known N history} conformed {w a inside} owner name signature
   {c d ys resp spawns} _ _ _ _.
-Arguments method_not_atomic {files T known N history} conformed {w a inside} s {cls r d y ys resp spawns} _ _ _.
-Arguments function_steps {files T known N history} conformed {a inside m c y ys from} _ _ _ _.
-Arguments constructor_steps {files T known N history} conformed {a inside} cls {c} signature {ys from} _ _ _.
-Arguments constructor_not_atomic {files T known N history} conformed {w a inside} cls {c} signature
+Arguments method_not_atomic {T known N history} conformed {w a inside} s {cls r d y ys resp spawns} _ _ _.
+Arguments function_steps {T known N history} conformed {a inside m c y ys from} _ _ _ _.
+Arguments constructor_steps {T known N history} conformed {a inside} cls {c} signature {ys from} _ _ _.
+Arguments constructor_not_atomic {T known N history} conformed {w a inside} cls {c} signature
   {ys resp spawns} _ _ _.
-Arguments made_at_one {files T known N history} conformed {w w' b inside y cls hs b' inside' cls' hs'} _ _.
-Arguments reads_agree {files T known N history} conformed {a yo cls r f w1 w2 ins1 ins2 y1 y2} _ _ _ _ _ _ _ _.
-Arguments made_named {files T known N history} conformed {w b inside y cls hs} _.
-Arguments responded_once {files T known N history} conformed {k k' a called r r' spawns spawns'} _ _.
-Arguments responded_after {files T known N history} conformed {k a called r spawns} _.
-Arguments method_over {files T known N history} conformed {a inside} s {cls r d y ys from k w resp spawns} _ _ _ _ _.
-Arguments function_over {files T known N history} conformed {a inside m c y ys from k w resp spawns} _ _ _ _ _ _.
-Arguments function_not_atomic {files T known N history} conformed {w a inside m c y ys resp spawns} _ _ _ _.
+Arguments made_at_one {T known N history} conformed {w w' b inside y cls hs b' inside' cls' hs'} _ _.
+Arguments reads_agree {T known N history} conformed {a yo cls r f w1 w2 ins1 ins2 y1 y2} _ _ _ _ _ _ _ _.
+Arguments made_named {T known N history} conformed {w b inside y cls hs} _.
+Arguments responded_once {T known N history} conformed {k k' a called r r' spawns spawns'} _ _.
+Arguments responded_after {T known N history} conformed {k a called r spawns} _.
+Arguments method_over {T known N history} conformed {a inside} s {cls r d y ys from k w resp spawns} _ _ _ _ _.
+Arguments function_over {T known N history} conformed {a inside m c y ys from k w resp spawns} _ _ _ _ _ _.
+Arguments function_not_atomic {T known N history} conformed {w a inside m c y ys resp spawns} _ _ _ _.
 
 (** ** The steps of code, computed *)
 

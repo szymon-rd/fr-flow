@@ -4,8 +4,7 @@
     trees. Each is given its standing here:
 
     - `Stateful`: a call of it reads or changes what threads share (an atomic, a set, a thread, a future). The
-      machine that runs Ox's trees runs for it what `FrFlow.Scala.Jdk` says (`Meant.kernel_unmeant`: no member
-      of the JDK is among what has no meaning). The model of Ox's threads (`examples/ox`) reads five files of
+      machine that runs Ox's code runs for it what `FrFlow.Scala.Jdk` says. The model of Ox's threads (`examples/ox`) reads five files of
       the kernel, and assumes of a member what the assumptions named here say, each set beside the JDK's
       documentation and code in `examples/ox/JDK.md`; a member with none named is called only by code of the
       kernel that the model does not read. The model's suite checks that each name is an assumption of the model.

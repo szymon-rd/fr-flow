@@ -1,4 +1,4 @@
-package frflow.project.effects.samples
+package frflow.project.rocq.samples
 
 /** Code that only computes: choices that assign variables, loops inside loops, numbers that wrap. */
 final class Numbers:

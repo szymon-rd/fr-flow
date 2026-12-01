@@ -40,9 +40,9 @@ enum Arg:
 /** A handler of what a `try` catches: the names of what was thrown and of its value, and what is done. */
 final case class Handler(thrown: String, value: String, body: P)
 
-/** Staged code: a method as the sequence of the operations its tree means, each named by the function of
-  * `FrFlow/Scala/Staged.v` that does it. What the meaning looks up in the tree and in the scope is looked up
-  * here, once; what it decides of values when the code runs is left to those functions.
+/** A statement (`FrFlow/Code/Ir.v`, `stmt`): the code of a unit, with each operation named by the function of
+  * `FrFlow/Code/Prims.v` that does it. What the tree says of names and of the scope is read here, once; what
+  * depends on values when the code runs is left to the operations.
   */
 enum P:
   case Give(v: V)
@@ -61,22 +61,31 @@ enum P:
   case Given(names: List[String], body: P)
   case Handle(body: P, handler: Option[Handler], last: Option[P])
 
-/** What `bodies` answers a call with: a method by its definition, an initialiser by its class, a function and
-  * an argument by name by the unit's name that the value holds.
+/** What a call runs a unit by: a method by its definition, an initialiser by its class, a value of a class
+  * computed once by its definition, a function and an argument by name by the unit's name that the value holds.
   */
 enum UnitKind:
   case Method(s: Sym)
   case Init(cls: String)
+  case Lazy(s: Sym)
   case Function(s: Sym)
   case ByName(s: Sym)
 
-/** One program of staged code. A method and an initialiser are given the object and the arguments; a function
-  * the variables it keeps and the arguments; an argument by name the variables it keeps.
+/** The statement of one unit. A method and an initialiser are given the object and the arguments; a value
+  * computed once the object; a function the variables it keeps and the arguments; an argument by name the
+  * variables it keeps.
   */
 final case class StagedUnit(kind: UnitKind, name: String, body: P)
 
-/** The staged code of some files: every unit that could be staged; of each that could not, why; and the
-  * definitions from outside the units call, each with the arguments the staging took it to take unevaluated.
+/** The code of some files as statements: every unit that was read into one; of each that was not, why (a call
+  * of it may do anything); and the definitions from outside the units call, each with the arguments it was
+  * taken to take unevaluated.
   */
 final case class StagedCode(
     units: List[StagedUnit], unstaged: List[(String, String)], outside: List[(Sym, List[Boolean])])
+
+/** A name in the letters Rocq allows a name, not starting with a digit. */
+object Plain:
+  def apply(name: String): String =
+    val letters = name.map(c => if c.isLetterOrDigit && c < 128 || c == '_' then c else '_')
+    if letters.isEmpty || letters.head.isDigit then "v" + letters else letters

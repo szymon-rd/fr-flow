@@ -56,14 +56,14 @@ class OxSourceSuite extends munit.FunSuite:
   }
 
   /** The files kept by hand beside the trees, each checked by Rocq against what it computes from them. */
-  private val checked = List("All.v", "Surface.v", "Kernel.v", "Assumed.v", "Memory.v", "Meant.v")
+  private val checked = List("All.v", "Surface.v", "Kernel.v", "Assumed.v", "Memory.v")
 
-  /** The library the files are over: the trees, what is computed from them, and their meaning. */
+  /** The library the files are over: the trees, and what is computed from them. */
   private val library = List("Jvm/Prog", "Jvm/Machine", "Scala/Tree", "Scala/Program", "Scala/Table",
-    "Scala/Equal", "Scala/Value", "Scala/Meaning", "Scala/Jdk", "Scala/Library", "Scala/Gaps")
+    "Scala/Equal", "Scala/Value", "Scala/Meaning", "Scala/Jdk", "Scala/Library")
 
   test(("Rocq reads every file, and checks that Ox's trees are closed, what they take from outside, the kernel, " +
-      "what it assumes of the JDK, its variables, and where the meaning of the trees stops").tag(Rocq)) {
+      "what it assumes of the JDK, and its variables").tag(Rocq)) {
     val all = files ++ checked.map(n => n -> Files.readString(out.resolve(n)))
     assertEquals(ThreadsRocq.failing(all.map((name, text) => s"Ox/Tree/$name" -> text), library), None)
   }

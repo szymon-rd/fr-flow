@@ -354,8 +354,8 @@ FrFlow's own suites test them whole (`sbt rocqTest`).
   yet.
 - [docs/ROCQ.md](docs/ROCQ.md) describes the prover: how a model reads in Rocq, how a check runs it, what is
   proven of the examples, and what is left.
-- [docs/EFFECT-TREES.md](docs/EFFECT-TREES.md) specifies the representation of compiled Scala in the prover
-  (programs as sequences of operations over values, with meaning given by statements), its implementation, and
-  its coverage.
+- [docs/CODE.md](docs/CODE.md) specifies the form compiled Scala has in the prover for a model about an
+  execution of code: one statement per unit of code, as data, and the step function that runs it; the machine,
+  the tests against the JVM, and the limits.
 - [docs/redesign/](docs/redesign/ARCHITECTURE.md) is the design record of the library as it was rebuilt, and the
   owner's decisions the sources cite.
