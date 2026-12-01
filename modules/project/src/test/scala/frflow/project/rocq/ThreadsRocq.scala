@@ -12,6 +12,10 @@ object ThreadsRocq:
   private val library = Path.of("modules/proof/rocq/FrFlow")
   private val command: Seq[String] = sys.env.getOrElse("FRFLOW_ROCQ", "rocq compile").split(' ').toSeq
 
+  /** Whether Rocq finds Iris (`bin/setup-iris.sh` installs it): the logic of `FrFlow/Sep` is written in it. */
+  lazy val hasIris: Boolean =
+    failing(List("Probe/Iris.v" -> "From iris.proofmode Require Import proofmode.\n"), Nil).isEmpty
+
   /** The files of the library named in `over`, then `files` (each by its path, `Ox/Tree/All.v`, its first directory
     * its logical root), compiled in order in a directory of their own: the first that fails, with what Rocq said.
     */

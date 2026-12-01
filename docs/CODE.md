@@ -11,7 +11,7 @@ about an execution of code ([EXECUTIONS.md](EXECUTIONS.md)), and what that form 
 - Section 8 specifies the machine that runs threads, and how a data race is detected.
 - Sections 9 and 10 describe the connection to executions and the proof rules.
 - Sections 11 to 13 list the generated files, the tests and the limits.
-- Section 14 lists work that is designed and not implemented.
+- Section 14 lists work that is designed and not implemented, or implemented in part.
 
 Code whose statements are about values and not about an execution (`lifted[Class]`, [LIFTED.md](LIFTED.md))
 uses a different representation, which this document does not cover.
@@ -281,7 +281,7 @@ of a call) and `FrFlow/Rules/Live.v` (what a call does in time).
 - The trees remain the source of the table and of the analyses of `FrFlow/Scala/Program.v` (what a definition
   reaches, what the code takes from outside). No definition gives the body of a method in a tree a meaning.
 
-## 14. Designed, not implemented
+## 14. Designed; implemented in part
 
 ### 14.1 Absence of data races, from the code
 
@@ -323,9 +323,31 @@ Open points:
 
 ### 14.2 A separation logic over the step function
 
-The rules of section 10 are specific to this project. A weakest-precondition logic over `Ir.step` and the
-machine of section 8 (an Iris language instance), with an adequacy theorem to executions, would give per-unit
-specifications, a frame rule, and absence of data races from ownership of fields. It is not implemented.
+Implemented (`FrFlow/Sep`, checked by `SepLogicSuite`; needs Iris, `bin/setup-iris.sh`):
+
+| File | Content |
+|---|---|
+| `Lang.v` | The machine's threads as a language of Iris. One step is `Machine.step`. |
+| `Wp.v` | What the logic owns of the machine's state: each object of the code, each object from outside, each thread. `wpP t p E Φ`: the thread `t` running the program `p` does not go wrong, and if `p` ends with `a` then `Φ a` holds. |
+| `Rules.v` | One rule per operation of the machine, proven from what the machine says the operation does. |
+| `Code.v` | The rules for a statement: one step (`wpc_step`), the steps that only move data (`wpc_skip`), a call of the code (`wpc_call`). |
+| `Adequacy.v` | `jvm_adequacy`: if the logic proves the first thread of a program, no run of the machine from its start goes wrong. `jvm_race_free`: and no such run has a data race (section 8). Both are proven without axioms. |
+
+The logic is over runs of the machine of section 8. It is not connected to executions:
+
+1. A model's statements are about every history that satisfies `Conforms.runs`. The runs of the machine are
+   some of those histories (`machine_conforms`), not all: conformance leaves open what a call from outside the
+   code gives and what code outside the model's files does. A property the logic proves of every run of the
+   machine is therefore not a property of every execution.
+2. For the logic to prove a statement of a model, it has to be over a semantics whose runs include every
+   execution: the calls of the code as threads, and one more thread that makes any event conformance allows
+   of what is outside. Ownership of a field in that semantics needs the rules R2 and R3 of 14.1 in `conforms`,
+   since without them conformance lets any actor write any field.
+3. No proof about Ox is written in the logic yet.
+
+Order of work: R2 and R3 in `conforms` with the proof in `machine_conforms` (14.1, point 2); the semantics of
+point 2 above and the proof that every execution is one of its runs; the logic instantiated over it; the three
+race statements of 14.1 proven in it.
 
 ### 14.3 Declarations without trees
 

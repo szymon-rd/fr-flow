@@ -269,6 +269,7 @@ FrFlow's Rocq library (`modules/proof/rocq/FrFlow`), by what each directory is a
 | `Code/` | what an execution of code is (`Conforms.v`, `Outside.v`), what its classes have (`Classes.v`), code as statements and the step that runs them (`Ir.v`), what each operation of a statement does (`Prims.v`), and an execution written out and shown to be one (`Witness.v`) |
 | `Rules/` | the rules a proof of a claim uses: a call from one moment to a later one (`Walk.v`), what holds at each event of a call (`Logic.v`), what a call does in time (`Live.v`), the execution in which nothing happens (`Rest.v`) |
 | `Bridge/` | that a run of the machine is an execution of the code (`Executed.v`: `machine_conforms`) |
+| `Sep/` | a separation logic over the machine, in Iris: its rules, and that what it proves has no data race ([CODE.md](CODE.md), 14.2). No model's proof imports it |
 
 A proof file imports from `Scala/`, `Code/` and `Rules/`, and `Jvm/Prog.v` and `Jvm/Machine.v`.
 
