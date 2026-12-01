@@ -373,6 +373,17 @@ Section Conforms.
     | _ => False
     end.
 
+  (** The name a member is called by. *)
+  Definition member_name (s : sym) : string := match s with Member _ name _ => name | _ => "" end.
+
+  (** A member that is a value of the class, with no method of the code for it: a call of it reads the value,
+      which is computed the first time where it is lazy (`Ir.member`). *)
+  Definition value_of (cls : string) (s : sym) : bool :=
+    match impl T cls s with
+    | Some _ => false
+    | None => match named T cls (member_name s) with Some (ValDef _ _ _ _) => true | _ => false end
+    end.
+
   (** A call of a method of the code, on an object of the code whose class has it: its arguments are values of
       the code, of the method's parameters' types, and the call runs the method on them. *)
   Definition method_calls : Prop :=
@@ -391,6 +402,13 @@ Section Conforms.
       impl T owner (Member owner name signature) = Some d ->
       exists args, Forall2 (names N) ys args /\ passed d args /\
         follows a i (run (Method (Member owner name signature)) (VList (module_val T owner :: args))).
+
+  (** A call of a member that is a value of the class, on an object of the code: it runs what reads the value. *)
+  Definition value_calls : Prop :=
+    forall i a inside s cls r y,
+      history i = Event_Invoke a inside (Invocation_mk (label_of s) [y]) ->
+      names N y (vref cls r) -> value_of cls s = true ->
+      follows a i (run (Method s) (VList [vref cls r])).
 
   (** What a function is given, by its parameters: as a method's arguments are. *)
   Definition given (c : code) (args : list val) : Prop :=
@@ -462,10 +480,49 @@ Section Conforms.
       ((forall k b ins y', k < w -> history k <> Event_Write b ins yo f y') /\
        exists k b ins cls', history k = Event_Make b ins yo cls' [Held_mk f y]).
 
+  (** ** What only the code touches *)
+
+  (** A class whose objects only calls of the code touch: a class of the code that is no object alone of its
+      class, or the place of a variable. The JVM keeps a field to the class that declares it, and a variable to
+      the method that declares it and the functions written there (JVMS 5.4.4; Scala compiles a field as
+      private, with methods to read and write it). Reflection is not covered. *)
+  Definition private_b (cls : string) : bool :=
+    is_var cls || match class_of T cls with Some c => negb (is_module c) | None => false end.
+
+  (** The call made at `i` is one of the code: one a law above says the program of, or a call by the label of a
+      method that an object alone of its class, with no state, has. A call does not name such an object, so
+      where the method is declared above it (`ErrorMode.isError`, called on `NoErrorMode`) the label does not
+      say which object is called: the call is the code's if it is on one of the code's. *)
+  Definition of_code (i : Z) : Prop :=
+    exists a inside m ys, history i = Event_Invoke a inside (Invocation_mk m ys) /\
+      ((exists s cls r d y ys', m = label_of s /\ ys = y :: ys' /\ names N y (vref cls r) /\
+          impl T cls s = Some d) \/
+       (exists o name signature owner c d, m = label o name signature /\ class_of T owner = Some c /\
+          is_module c = true /\ module_at T owner = None /\
+          impl T owner (Member o name signature) = Some d) \/
+       (exists c y ys', applies known m = true /\ ys = y :: ys' /\ names N y (VCode c) /\ written c) \/
+       (exists cls c signature, m = label cls "<init>" signature /\ class_of T cls = Some c /\
+          is_module c = false) \/
+       (exists s cls r y, m = label_of s /\ ys = [y] /\ names N y (vref cls r) /\ value_of cls s = true)).
+
+  (** The object an event makes, reads, marks, writes or enters, with the call the event is in. *)
+  Definition touched (e : Event) : option (option Z * Value) :=
+    match e with
+    | Event_Make _ inside y _ _ | Event_Read _ inside y _ _ | Event_Mark _ inside y _
+    | Event_Write _ inside y _ _ | Event_Enter _ inside y _ _ => Some (inside, y)
+    | _ => None
+    end.
+
+  (** An object of such a class is made, read, marked, written and entered only in a call of the code. *)
+  Definition fields_private : Prop :=
+    forall w inside yo cls r,
+      touched (history w) = Some (inside, yo) -> names N yo (vref cls r) -> private_b cls = true ->
+      exists i, inside = Some i /\ of_code i.
+
   (** The execution is one of the code. *)
   Definition conforms : Prop :=
     method_calls /\ module_calls /\ function_calls /\ never_atomic /\ made_once /\ answered_once /\
-    constructor_calls /\ variables_hold.
+    constructor_calls /\ variables_hold /\ value_calls /\ fields_private.
 
 End Conforms.
 

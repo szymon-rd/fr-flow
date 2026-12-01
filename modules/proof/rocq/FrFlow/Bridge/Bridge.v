@@ -116,7 +116,7 @@ Section Bridge.
     shape T known named w nxt σ t top p under act th' σ' new ->
     forall c, In c (frames th') -> In c (frames (Active t top p under)) \/ made c = w.
   Proof.
-    intros H c Hc. destruct H as [x Hs Hans | kd m shown act' lp k Hcalls Hag | X o k x σ1 Hs Hsaid Hop Hok].
+    intros H c Hc. destruct H as [x Hs Hans | kd m shown act' lp k Hcalls Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside].
     - destruct under as [| [c0 k0] rest]; [destruct Hc |]. left. right. exact Hc.
     - destruct Hc as [<- | Hc]; [right; reflexivity | left; exact Hc].
     - left. exact Hc.
@@ -163,7 +163,7 @@ Section Bridge.
         s_obj σ r = Some (cls, fs) /\ field fs' var_field = field fs var_field /\ changed σ σ' r (cls, fs')
     end.
   Proof.
-    intros H. destruct H as [x Hs Hans | kd m shown act' lp k Hcalls Hag | X o k x σ1 Hs Hsaid Hop Hok].
+    intros H. destruct H as [x Hs Hans | kd m shown act' lp k Hcalls Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside].
     - split; [exact I |]. cbn. intros r. destruct under; [rewrite objects_terminate |]; reflexivity.
     - split; [exact I |]. cbn. reflexivity.
     - split; [reflexivity |]. cbn [act_effect]. exact (oprun_effect _ _ _ _ _ _ _ Hop).
@@ -713,6 +713,138 @@ Section Bridge.
     destruct Hlast as [(k & b & ins & Hk & Hev & Hno) | [Hno Hmade]].
     - left. exists k, ins. rewrite <- (Hwrites k b ins _ _ Hev). auto.
     - right. auto.
+  Qed.
+
+  (** ** A call that reads a value of a class *)
+
+  (** Each call of a member that is a value of the class runs what reads it. *)
+  Lemma run_value_calls : value_calls T known N history.
+  Proof.
+    intros i a inside s cls r y He Hy Hv.
+    destruct (call_made _ _ _ _ _ He) as (j & t & shown & kd & act & lp & k & top & under & p & -> & Hj & -> & Ht &
+      Hys & Hcalls & Hag & Hpushed).
+    inversion Hys as [| y0 v0 ys0 rest Hy0 Hrest]; subst. inversion Hrest; subst.
+    pose proof (names_one N _ _ _ Hy0 Hy) as ->.
+    pose proof (agreed_value T known _ _ _ s cls r Hag eq_refl eq_refl Hv) as ->.
+    rewrite (calls_does known named _ _ _ _ _ _ _ Hcalls) in Hpushed.
+    exact (called_follows j _ t top _ k under kd Hj Ht (calls_inside known named _ _ _ _ _ _ _ _ Hcalls) Hpushed).
+  Qed.
+
+  (** ** What only the code touches *)
+
+  (** No thread is in a call of the code where the run begins. *)
+  Hypothesis roots0 : forall th, In th (ths c0) -> forall c, In c (frames th) -> outside_ c = true.
+
+  (** A call the machine keeps as the code's was made at a moment of the run, by a step the laws were asked
+      of. *)
+  Definition pushed (c : call) : Prop :=
+    exists j t i m shown p act lp k,
+      made c = Z.of_nat j /\ (j < len)%nat /\ did j = Calls t i m shown /\
+      calls known named p (kind_ c) m shown act lp k /\ agreed T known m shown act = true.
+
+  Lemma frames_pushed (j : nat) :
+    (j <= len)%nat -> forall th, In th (ths (conf j)) -> forall c, In c (frames th) -> outside_ c = false ->
+    pushed c.
+  Proof.
+    induction j as [| j IH]; intros Hj th Hth c Hc Hout.
+    - unfold conf in Hth. cbn [Nat.min] in Hth. rewrite (trace_first _ _ _ _ c0 run) in Hth.
+      rewrite (roots0 th Hth c Hc) in Hout. discriminate Hout.
+    - destruct (conf_move j ltac:(lia)) as [t top p under th' new Hn Hshape Hrefs Hp Hths Hnext].
+      pose proof (nth_error_In _ _ Hn) as Hold.
+      remember (did j) as act eqn:Eact. remember (heap (conf (S j))) as σ' eqn:Eσ.
+      rewrite Hths in Hth.
+      assert (In th (firstn (who j) (ths (conf j))) \/ th = th' \/
+        In th (skipn (S (who j)) (ths (conf j))) \/ In th new) as Hwhere.
+      { apply in_app_or in Hth as [H | [H | H]]; [auto | auto | apply in_app_or in H as [H | H]; auto]. }
+      destruct Hwhere as [H | [-> | [H | H]]].
+      + exact (IH ltac:(lia) th (in_firstn _ _ _ H) c Hc Hout).
+      + destruct Hshape as [x Hs Hans | kd m shown act' lp k Hcalls Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside].
+        * apply (IH ltac:(lia) _ Hold c); [| exact Hout].
+          destruct under as [| [c1 k1] rest]; [destruct Hc |]. right. exact Hc.
+        * destruct Hc as [<- | Hc]; [| exact (IH ltac:(lia) _ Hold c Hc Hout)].
+          exists j, t, (made top), m, shown, p, act', lp, k. cbn [made kind_].
+          split; [reflexivity |]. split; [lia |]. split; [symmetry; exact Eact |]. split; assumption.
+        * exact (IH ltac:(lia) _ Hold c Hc Hout).
+      + exact (IH ltac:(lia) th (in_skipn _ _ _ H) c Hc Hout).
+      + exfalso.
+        destruct Hshape as [x Hs Hans | kd m shown act' lp k Hcalls Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside];
+          try (destruct H; fail).
+        destruct (started_one (heap (conf j)) X o) as [E | (u & c2 & i & E & _)]; rewrite E in H; [destruct H |].
+        destruct H as [<- | []]. cbn [root frames map] in Hc. destruct Hc as [<- | []]. discriminate Hout.
+  Qed.
+
+  (** The object an operation's event is of, and that the machine let the operation be only in a call of the
+      code where only the code touches the object. *)
+  Lemma touched_said (a : Value) (i : Z) (top : call) (σ : state) (X : Type) (o : op X) (x : X) inside yo :
+    touched (op_said T a i σ R o x) = Some (inside, yo) ->
+    inside = Some i /\ exists cls r, yo = name_of R (vref cls r) /\ In (vref cls r) (op_vals σ o x) /\
+      (op_inside T top σ o = true -> private_b T cls = true -> outside_ top = false).
+  Proof.
+    assert (forall cls, negb (outside_ top) || negb (private_b T cls) = true -> private_b T cls = true ->
+      outside_ top = false) as Hin.
+    { intros cls H Hp. rewrite Hp in H. destruct (outside_ top); [discriminate H | reflexivity]. }
+    destruct o; cbn [op_said touched op_vals op_inside]; try discriminate.
+    - destruct x as [e | r0]; [discriminate |]. intros E. injection E as <- <-. split; [reflexivity |].
+      exists cls, r0. split; [reflexivity | split; [left; reflexivity | apply Hin]].
+    - destruct x as [e | v]; [discriminate |]. intros E. injection E as <- <-. split; [reflexivity |].
+      exists (class_in σ r), r. split; [reflexivity | split; [left; reflexivity | apply Hin]].
+    - intros E. injection E as <- <-. split; [reflexivity |].
+      exists (class_in σ r), r. split; [reflexivity | split; [left; reflexivity | apply Hin]].
+    - intros E. injection E as <- <-. split; [reflexivity |].
+      exists (class_in σ r), r. split; [reflexivity | split; [left; reflexivity | apply Hin]].
+    - intros E. injection E as <- <-. split; [reflexivity |].
+      exists (class_in σ r), r. split; [reflexivity | split; [left; reflexivity | apply Hin]].
+  Qed.
+
+  (** An object that only the code touches is made, read, marked, written and entered in a call of the code. *)
+  Lemma run_fields_private : fields_private T known N history.
+  Proof.
+    intros w inside yo cls r Htouch Hyo Hpriv.
+    destruct (happened w) as (j & -> & Hj). { intros E. rewrite E in Htouch. discriminate Htouch. }
+    rewrite (history_at j Hj) in Htouch.
+    destruct (conf_move j Hj) as [t top p under th' new Hn Hshape Hrefs Hp Hths Hnext].
+    pose proof (did_named j Hj) as Hnames.
+    remember (did j) as act eqn:Eact. remember (heap (conf (S j))) as σ' eqn:Eσ.
+    destruct Hshape as [x Hs Hans | kd m shown act' lp k Hcalls Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside];
+      cbn [render] in Htouch; try discriminate Htouch.
+    destruct (touched_said _ _ top _ _ _ _ _ _ Htouch) as (-> & cls1 & r1 & -> & Hmentioned & Hcoded).
+    pose proof (names_one N _ _ _ (named_all _ (Hnames _ (or_intror Hmentioned))) Hyo) as E.
+    injection E as -> ->.
+    pose proof (Hcoded Hinside Hpriv) as Hout.
+    destruct (frames_pushed j ltac:(lia) _ (nth_error_In _ _ Hn) top (or_introl eq_refl) Hout)
+      as (ji & t1 & i1 & m & shown & p1 & act1 & lp & k1 & Hmade & Hji & Hdid & Hcalls & Hag).
+    exists (made top). split; [reflexivity |].
+    exists (name_of R (VTid t1)), (Some i1), m, (map (name_of R) shown).
+    split; [rewrite Hmade, (history_at ji Hji), Hdid; reflexivity |].
+    pose proof (did_named ji Hji) as Hshown. rewrite Hdid in Hshown. cbn [mentions] in Hshown.
+    assert (forall v, In v shown -> names N (name_of R v) v) as Hnamed.
+    { intros v Hv. apply named_all, Hshown. right. exact Hv. }
+    assert (exists y, act1 = Some y) as [y ->].
+    { inversion Hcalls as [m0 args k0 lp0 _ _ Ek | s on args k0 _ Ek | c arg k0 m0 _ _ _ Ek]; subst; eauto.
+      unfold outside_ in Hout. rewrite <- Ek in Hout. discriminate Hout. }
+    destruct (agreed_coded T known m shown y Hag) as
+      [(o1 & n1 & g1 & cls2 & r2 & rest & d & -> & -> & Himpl) |
+       [(o1 & n1 & g1 & c & d & -> & Hc & Hmod & Hat & Himpl) |
+        [(o1 & n1 & g1 & cls2 & r2 & -> & -> & Hval) |
+         [(c & rest & Happ & -> & Hw) | (s & owner & args & c & d & -> & Hc & Hmod & Hat & Himpl)]]]].
+    - left. exists (Member o1 n1 g1), cls2, r2, d, (name_of R (vref cls2 r2)), (map (name_of R) rest).
+      repeat split; try reflexivity; [apply Hnamed; left; reflexivity | exact Himpl].
+    - right. left. exists o1, n1, g1, o1, c, d. auto.
+    - right. right. right. right. exists (Member o1 n1 g1), cls2, r2, (name_of R (vref cls2 r2)).
+      repeat split; try reflexivity; [apply Hnamed; left; reflexivity | exact Hval].
+    - right. right. left. exists c, (name_of R (VCode c)), (map (name_of R) rest).
+      repeat split; try reflexivity; [exact Happ | apply Hnamed; left; reflexivity | exact Hw].
+    - (* a method of an object alone of its class, called by the label of where it is declared *)
+      right. left. destruct (agreed_parts T known _ _ _ Hag) as (Hm & _).
+      inversion Hcalls; subst.
+      match goal with
+      | E : method_act _ _ _ _ = _ |- _ =>
+          unfold method_act in E;
+          repeat match type of E with context [match ?v with _ => _ end] => destruct v end;
+          try discriminate E; injection E as -> -> ->
+      end.
+      destruct (label_parses s _ eq_refl Hm) as (o1 & n1 & g1 & -> & _).
+      exists o1, n1, g1, owner, c, d. repeat split; assumption.
   Qed.
 
 End Bridge.

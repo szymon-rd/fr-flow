@@ -98,7 +98,7 @@ Proof.
       assert ((exists kw insw, kw < wr /\ history kw = Event_Write ce insw yvar
           (field_label Code_table "<var>:scala.collection.immutable.Set" "value") yheld) \/
         names N yheld (vdata c_set [VList []])) as Hfound.
-      { destruct (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C)))))) _ _ _ _ _ _ _ _ Hread Hyvar eq_refl)
+      { destruct (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C))))))) _ _ _ _ _ _ _ _ Hread Hyvar eq_refl)
           as [(kw & insw & Hkw & Hw & _) | [_ (km & bm & insm & clsm & Hm)]].
         - intros km bm insm clsm hsm Hm. pose proof (made_at_one C Hm Hevar) as ->.
           rewrite Hevar in Hm. injection Hm as <- _ _ _. symmetry. exact Hce.
@@ -138,7 +138,7 @@ Proof.
       assert ((exists kw insw, kw < wr2 /\ history kw = Event_Write ce insw yvar
           (field_label Code_table "<var>:scala.collection.immutable.Set" "value") yheld2) \/
         names N yheld2 (vdata c_set [VList []])) as Hfound2.
-      { destruct (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C)))))) _ _ _ _ _ _ _ _ Hread2 Hyvar eq_refl)
+      { destruct (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C))))))) _ _ _ _ _ _ _ _ Hread2 Hyvar eq_refl)
           as [(kw & insw & Hkw & Hw & _) | [_ (km & bm & insm & clsm & Hm)]].
         - intros km bm insm clsm hsm Hm. pose proof (made_at_one C Hm Hevar) as ->.
           rewrite Hevar in Hm. injection Hm as <- _ _ _. symmetry. exact Hce.
@@ -225,7 +225,7 @@ Proof.
       assert ((exists kw insw, kw < wr /\ history kw = Event_Write ce insw yvar
           (field_label Code_table "<var>:scala.collection.immutable.Set" "value") yheld) \/
         names N yheld (vdata c_set [VList []])) as Hfound.
-      { destruct (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C)))))) _ _ _ _ _ _ _ _ Hread Hyvar eq_refl)
+      { destruct (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C))))))) _ _ _ _ _ _ _ _ Hread Hyvar eq_refl)
           as [(kw & insw & Hkw & Hw & _) | [_ (km & bm & insm & clsm & Hm)]].
         - intros km bm insm clsm hsm Hm. pose proof (made_at_one C Hm Hevar) as ->.
           rewrite Hevar in Hm. injection Hm as <- _ _ _. symmetry. exact Hce.
@@ -265,7 +265,7 @@ Proof.
       assert ((exists kw insw, kw < wr2 /\ history kw = Event_Write ce insw yvar
           (field_label Code_table "<var>:scala.collection.immutable.Set" "value") yheld2) \/
         names N yheld2 (vdata c_set [VList []])) as Hfound2.
-      { destruct (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C)))))) _ _ _ _ _ _ _ _ Hread2 Hyvar eq_refl)
+      { destruct (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 C))))))) _ _ _ _ _ _ _ _ Hread2 Hyvar eq_refl)
           as [(kw & insw & Hkw & Hw & _) | [_ (km & bm & insm & clsm & Hm)]].
         - intros km bm insm clsm hsm Hm. pose proof (made_at_one C Hm Hevar) as ->.
           rewrite Hevar in Hm. injection Hm as <- _ _ _. symmetry. exact Hce.

@@ -203,7 +203,7 @@ Section Kept.
     shape T known named w nxt σ t top p under act th' σ' new -> stacked w (Active t top p under) ->
     tid_of th' = t /\ stacked (w + 1) th' /\ actor act = t /\ within act = made top.
   Proof.
-    intros H [Htop Hunder]. destruct H as [x Hs Hans | kd m shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok].
+    intros H [Htop Hunder]. destruct H as [x Hs Hans | kd m shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside].
     - destruct under as [| [c k] rest]; cbn; [auto |]. destruct Hunder as [Hc Hrest].
       repeat split; try reflexivity; [lia | exact Hrest].
     - cbn. repeat split; try reflexivity; try lia; assumption.
@@ -218,7 +218,7 @@ Section Kept.
     (forall th, In th new ->
        ~ was_started σ (tid_of th) /\ was_started σ' (tid_of th) /\ exists c, th = root (tid_of th) c).
   Proof.
-    intros H. destruct H as [x Hs Hans | kd m shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok].
+    intros H. destruct H as [x Hs Hans | kd m shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside].
     - split; [| split; [| intros th []]].
       + destruct under; [intros u; apply started_terminate | auto].
       + intros r cls fs Hr. exists fs. destruct under; [rewrite objects_terminate |]; exact Hr.

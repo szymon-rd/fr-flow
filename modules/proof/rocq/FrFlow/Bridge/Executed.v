@@ -64,15 +64,16 @@ Section Executed.
   Theorem trace_conforms (c0 : cfg) (log : list (nat * action)) (cs : list cfg) :
     trace T known named 0 c0 log cs -> inv 0 c0 ->
     (forall r cls fs, s_obj (heap c0) r = Some (cls, fs) -> is_var cls = false) ->
+    (forall th, In th (ths c0) -> forall c, In c (frames th) -> outside_ c = true) ->
     runs T known (history T c0 log cs).
   Proof.
-    intros Hrun Hinv Hvars.
+    intros Hrun Hinv Hvars Hroots.
     pose proof (conf_inv T known named c0 log cs Hrun Hinv (List.length log) (le_n _)) as Hlast.
     pose (N := naming_of (R c0 log cs) (place (R c0 log cs)) (good_named _ (inv_good _ _ Hlast))
       (placed_by _ _ (inv_placed _ _ Hlast))).
     assert (forall v, has_name (R c0 log cs) v -> names N (name_of (R c0 log cs) v) v) as Hall.
     { intros v. apply name_of_names. }
-    exists N. refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _))))))).
+    exists N. refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _))))))))).
     - exact (run_method_calls T known named c0 log cs Hrun Hinv N Hall).
     - exact (run_module_calls T known named c0 log cs Hrun Hinv N Hall).
     - exact (run_function_calls T known named c0 log cs Hrun Hinv N Hall).
@@ -81,6 +82,8 @@ Section Executed.
     - exact (run_answered_once T known named c0 log cs Hrun Hinv N Hall).
     - exact (run_constructor_calls T known named c0 log cs Hrun Hinv N Hall).
     - exact (run_variables_hold T known named c0 log cs Hrun Hinv N Hall Hvars).
+    - exact (run_value_calls T known named c0 log cs Hrun Hinv N Hall).
+    - exact (run_fields_private T known named c0 log cs Hrun N Hall Hroots).
   Qed.
 
   (** ** What `run_frames` gives is such steps *)
@@ -166,6 +169,7 @@ Section Executed.
       destruct (nth_error (stateful_modules T) r) as [c |] eqn:E; [| discriminate Hr]. injection Hr as <- _.
       unfold no_variable_modules in Hmods. rewrite forallb_forall in Hmods.
       apply negb_true_iff. apply Hmods. eapply nth_error_In. exact E.
+    - intros th [<- | []] c [<- | []]. reflexivity.
   Qed.
 
 End Executed.

@@ -22,41 +22,6 @@ Require Import FrFlow.Code.Outside FrFlow.Code.Conforms.
 Import ListNotations.
 Local Open Scope string_scope.
 
-(** ** A label read back *)
-
-(** Each way to cut a text at one of its spaces. *)
-Fixpoint splits (s : string) : list (string * string) :=
-  match s with
-  | EmptyString => []
-  | String c rest =>
-      ((if Ascii.eqb c " "%char then [(EmptyString, rest)] else []) ++
-       map (fun ab => (String c (fst ab), snd ab)) (splits rest))%list
-  end.
-
-Lemma splits_in (a b : string) : In (a, b) (splits (a ++ " " ++ b)).
-Proof.
-  induction a as [| c a IH]; cbn.
-  - left. reflexivity.
-  - apply in_or_app. right. apply in_map_iff. exists (a, b). split; [reflexivity | exact IH].
-Qed.
-
-(** Each definition a label can be of: an owner, a name and a signature. *)
-Definition parses (m : string) : list (string * string * string) :=
-  flat_map (fun ab => map (fun ng => (fst ab, fst ng, snd ng)) (splits (snd ab))) (splits m).
-
-Lemma parses_in (o n g : string) : In (o, n, g) (parses (label o n g)).
-Proof.
-  unfold parses, label. apply in_flat_map. exists (o, n ++ " " ++ g). split; [apply splits_in |].
-  cbn [fst snd]. apply in_map_iff. exists (n, g). split; [reflexivity | apply splits_in].
-Qed.
-
-Lemma label_parses (s : sym) (m : string) :
-  label_of s = m -> m <> "" -> exists o n g, s = Member o n g /\ In (o, n, g) (parses m).
-Proof.
-  destruct s as [| o n g |]; cbn; intros <- H; try (destruct H; reflexivity).
-  exists o, n, g. split; [reflexivity | apply parses_in].
-Qed.
-
 (** ** Values of a class *)
 
 (** A value that is itself where a name holds it. *)
@@ -293,8 +258,28 @@ Section Checks.
       String.eqb (snd (fst ong)) "<init>" &&
       match class_of T (fst (fst ong)) with Some c => negb (is_module c) | None => false end) (parses m).
 
-  (** The call runs `act` (the library's program, where there is none), and that is what every law says. *)
-  Definition agreed (m : string) (vs : list val) (act : option intent) : bool :=
+  (** What `value_calls` says it runs: the value of the class, read on the object shown. *)
+  Definition meant_values (m : string) (vs : list val) : list intent :=
+    flat_map (fun ong =>
+      let s := Member (fst (fst ong)) (snd (fst ong)) (snd ong) in
+      match vs with
+      | [VObj (Ref cls r)] => if value_of T cls s then [AsMethod s (vref cls r) []] else []
+      | _ => []
+      end) (parses m).
+
+  (** Whether the code has a statement for a function. *)
+  Definition written_b (c : code) : bool :=
+    match c with
+    | Fn _ _ _ | Thunk _ _ => match bodies known c with Some _ => true | None => false end
+    | _ => false
+    end.
+
+  Lemma written_b_sound (c : code) : written_b c = true -> written known c.
+  Proof. unfold written_b, written. destruct c; try discriminate; destruct (bodies known _); discriminate. Qed.
+
+  (** The call runs `act` (the library's program, where there is none), and that is what every law of a
+      method, of an object alone of its class and of a function says. *)
+  Definition agreed_calls (m : string) (vs : list val) (act : option intent) : bool :=
     negb (String.eqb m "") && negb (meant_made m) &&
     forallb (fun xd =>
       match act with
@@ -308,6 +293,37 @@ Section Checks.
       | Some y => intent_eqb x y && match x with AsFunction c args => given_b c args | AsMethod _ _ _ => true end
       | None => false
       end) (meant_function m vs).
+
+  (** A method run on an object of the code that is alone of its class and has no state. *)
+  Definition alone_b (y : intent) : bool :=
+    match y with
+    | AsMethod s (VObj (Module owner)) _ =>
+        match class_of T owner, module_at T owner, impl T owner s with
+        | Some c, None, Some _ => is_module c
+        | _, _, _ => false
+        end
+    | _ => false
+    end.
+
+  (** A call that runs something of the code is one a law speaks of, or of a method of an object alone of its
+      class: what it runs is what a law says, or that method. So
+      a call the machine keeps as the code's is a call of the code as an execution has them (`of_code`). *)
+  Definition coded (m : string) (vs : list val) (act : option intent) : bool :=
+    match act with
+    | None => true
+    | Some y =>
+        existsb (fun xd => intent_eqb (fst xd) y) (meant_methods m vs) ||
+        existsb (fun x => intent_eqb x y) (meant_values m vs) ||
+        existsb (fun x => intent_eqb x y && match x with AsFunction c _ => written_b c | AsMethod _ _ _ => false end)
+          (meant_function m vs) ||
+        alone_b y
+    end.
+
+  (** The call runs `act`, that is what every law says, and where `act` is of the code a law says it. *)
+  Definition agreed (m : string) (vs : list val) (act : option intent) : bool :=
+    agreed_calls m vs act &&
+    forallb (fun x => match act with Some y => intent_eqb x y | None => false end) (meant_values m vs) &&
+    coded m vs act.
 
   (** A value, as a run that stops says it: the class the meaning takes it for, or what kind of value it is. *)
   Definition said_of (v : val) : string :=
@@ -333,7 +349,7 @@ Section Checks.
     end.
 
   (** Why a call is not agreed, for the run to say. *)
-  Definition disagreement (m : string) (vs : list val) (act : option intent) : string :=
+  Definition disagreed_calls (m : string) (vs : list val) (act : option intent) : string :=
     let same (x : intent) := match act with Some y => intent_eqb x y | None => false end in
     if String.eqb m "" then "a call with no label"
     else if meant_made m then cat "the constructor of a class of the code, called by its label: " m
@@ -353,6 +369,11 @@ Section Checks.
           end
       end.
 
+  Definition disagreement (m : string) (vs : list val) (act : option intent) : string :=
+    if negb (agreed_calls m vs act) then disagreed_calls m vs act
+    else if coded m vs act then cat "a call of a value of a class of the code that runs something else: " m
+    else cat "a call run as the code's that no law of calls speaks of: " m.
+
   Lemma agreed_parts (m : string) (vs : list val) (act : option intent) :
     agreed m vs act = true ->
     m <> "" /\ meant_made m = false /\
@@ -361,7 +382,8 @@ Section Checks.
     (forall x, In x (meant_function m vs) ->
        act = Some x /\ match x with AsFunction c args => given known c args | AsMethod _ _ _ => True end).
   Proof.
-    unfold agreed. intros H. apply andb_true_iff in H as [H Hf]. apply andb_true_iff in H as [H Hm].
+    unfold agreed, agreed_calls. intros H. apply andb_true_iff in H as [H _]. apply andb_true_iff in H as [H _].
+    apply andb_true_iff in H as [H Hf]. apply andb_true_iff in H as [H Hm].
     apply andb_true_iff in H as [H0 H1]. apply negb_true_iff in H0, H1. apply String.eqb_neq in H0.
     rewrite forallb_forall in Hm, Hf. repeat split; try assumption.
     - specialize (Hm _ H). cbn [fst snd] in Hm. destruct act as [y |]; [| discriminate].
@@ -417,6 +439,65 @@ Section Checks.
     assert (meant_made (label cls "<init>" signature) = true) as X; [| rewrite X in Hmade; discriminate Hmade].
     unfold meant_made. apply existsb_exists. exists (cls, "<init>", signature). split; [apply parses_in |].
     cbn [fst snd]. rewrite Hc, Hmod. reflexivity.
+  Qed.
+
+  (** One of a member that is a value of the class ran what reads it. *)
+  Lemma agreed_value (m : string) (vs : list val) (act : option intent) s cls r :
+    agreed m vs act = true -> label_of s = m -> vs = [vref cls r] -> value_of T cls s = true ->
+    act = Some (AsMethod s (vref cls r) []).
+  Proof.
+    intros H Hs -> Hv. destruct (agreed_parts _ _ _ H) as (Hm & _).
+    unfold agreed in H. apply andb_true_iff in H as [H _]. apply andb_true_iff in H as [_ H].
+    rewrite forallb_forall in H. destruct (label_parses s m Hs Hm) as (o & n & g & -> & Hin).
+    specialize (H (AsMethod (Member o n g) (vref cls r) [])). destruct act as [y |].
+    - f_equal. symmetry. apply intent_eqb_eq. apply H. unfold meant_values. apply in_flat_map.
+      exists (o, n, g). split; [exact Hin |]. cbn [fst snd vref]. rewrite Hv. left. reflexivity.
+    - assert (false = true) as X; [| discriminate X]. apply H. unfold meant_values. apply in_flat_map.
+      exists (o, n, g). split; [exact Hin |]. cbn [fst snd vref]. rewrite Hv. left. reflexivity.
+  Qed.
+
+  (** What a call the machine keeps as the code's runs is what a law says of it: a method on an object whose
+      class has it, or on an object alone of its class; a value of the class; or a function the code wrote. *)
+  Lemma agreed_coded (m : string) (vs : list val) (y : intent) :
+    agreed m vs (Some y) = true ->
+    (exists o n g cls r rest d, m = label o n g /\ vs = vref cls r :: rest /\
+       impl T cls (Member o n g) = Some d) \/
+    (exists o n g c d, m = label o n g /\ class_of T o = Some c /\ is_module c = true /\
+       module_at T o = None /\ impl T o (Member o n g) = Some d) \/
+    (exists o n g cls r, m = label o n g /\ vs = [vref cls r] /\ value_of T cls (Member o n g) = true) \/
+    (exists c rest, applies known m = true /\ vs = VCode c :: rest /\ written known c) \/
+    (exists s owner args c d, y = AsMethod s (VObj (Module owner)) args /\ class_of T owner = Some c /\
+       is_module c = true /\ module_at T owner = None /\ impl T owner s = Some d).
+  Proof.
+    unfold agreed. intros H. apply andb_true_iff in H as [_ H]. cbn [coded] in H.
+    apply orb_true_iff in H as [H | H]; [apply orb_true_iff in H as [H | H]; [apply orb_true_iff in H as [H | H] |] |].
+    - apply existsb_exists in H as ([x d] & Hin & _). unfold meant_methods in Hin.
+      apply in_flat_map in Hin as ([[o n] g] & Hp & Hin). cbn [fst snd] in Hin.
+      apply parses_back in Hp. apply in_app_or in Hin as [Hin | Hin].
+      + destruct vs as [| [| | | | [cls r | | | | | | | | |] | |] rest]; try (destruct Hin; fail).
+        destruct (impl T cls (Member o n g)) as [d' |] eqn:E; [| destruct Hin].
+        left. exists o, n, g, cls, r, rest, d'. auto.
+      + destruct (class_of T o) as [c |] eqn:Ec; [| destruct Hin].
+        destruct (is_module c) eqn:Em; [| destruct Hin].
+        destruct (module_at T o) eqn:Ea; [destruct Hin |].
+        destruct (impl T o (Member o n g)) as [d' |] eqn:E; [| destruct Hin].
+        right. left. exists o, n, g, c, d'. auto.
+    - apply existsb_exists in H as (x & Hin & _). unfold meant_values in Hin.
+      apply in_flat_map in Hin as ([[o n] g] & Hp & Hin). cbn [fst snd] in Hin. apply parses_back in Hp.
+      destruct vs as [| [| | | | [cls r | | | | | | | | |] | |] [|]]; try (destruct Hin; fail).
+      destruct (value_of T cls (Member o n g)) eqn:E; [| destruct Hin].
+      right. right. left. exists o, n, g, cls, r. auto.
+    - apply existsb_exists in H as (x & Hin & Hx). apply andb_true_iff in Hx as [_ Hw].
+      unfold meant_function in Hin. destruct (applies known m) eqn:Ea; [| destruct Hin].
+      destruct vs as [| [| | | | | c |] rest]; try (destruct Hin; fail). destruct Hin as [<- | []].
+      right. right. right. left. exists c, rest. split; [reflexivity | split; [reflexivity |]].
+      apply written_b_sound. exact Hw.
+    - unfold alone_b in H. destruct y as [s on args | c args]; [| discriminate H].
+      destruct on as [| | | | o | |]; try discriminate H. destruct o as [| | | | | | | | owner |]; try discriminate H.
+      destruct (class_of T owner) as [c |] eqn:Ec; [| discriminate H].
+      destruct (module_at T owner) eqn:Ea; [discriminate H |].
+      destruct (impl T owner s) as [d |] eqn:Ei; [| discriminate H].
+      right. right. right. right. exists s, owner, args, c, d. auto.
   Qed.
 
 End Checks.

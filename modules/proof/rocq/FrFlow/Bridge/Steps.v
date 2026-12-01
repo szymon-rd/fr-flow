@@ -118,7 +118,7 @@ Section Steps.
           (Active t (CallOf w kd) lp ((top, k) :: under)) σ []
     | shape_op X (o : op X) k x σ' :
         settles known p (Vis o k) -> (outside_ top || is_said o) = true ->
-        oprun t nxt o σ = Did x σ' -> op_ok T known top σ o x = true ->
+        oprun t nxt o σ = Did x σ' -> op_ok T known top σ o x = true -> op_inside T top σ' o = true ->
         shape w nxt σ t top p under (Does t (made top) o x σ') (Active t top (k x) under) σ' (started σ o).
 
   Lemma guard_stepped (ok : bool) (why : string) (s : stepped) th σ refs new e :
@@ -177,9 +177,10 @@ Section Steps.
         split; [exact (shape_call w nxt σ t top p under _ _ _ _ _ _ (calls_outside p _ _ _ _ Hs Hn) Hag) | exact H].
       + destruct (outside_ top || is_said o) eqn:Hsaid; [| discriminate H].
         destruct (oprun t nxt o σ) as [x σ1 | |] eqn:Hop; try discriminate H.
-        apply guard_stepped in H as [Hok H]. apply guard_stepped in H as [Hp H]. injection H as <- <- <- <- <-.
+        apply guard_stepped in H as [Hok H]. apply guard_stepped in H as [Hin H].
+        apply guard_stepped in H as [Hp H]. injection H as <- <- <- <- <-.
         subst refs. exists (Does t (made top) o x σ1).
-        split; [exact (shape_op w nxt σ t top p under X o k x σ1 Hs Hsaid Hop Hok) | built Hp].
+        split; [exact (shape_op w nxt σ t top p under X o k x σ1 Hs Hsaid Hop Hok Hin) | built Hp].
     - discriminate H.
     - subst refs. destruct c as [d sc group | b sc | s | s on | cls].
       + apply guard_stepped in H as [Hag H]. apply push_stepped in H as (-> & -> & -> & H).

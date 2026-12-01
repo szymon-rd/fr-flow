@@ -202,6 +202,12 @@ What it is for an execution to be one of some code is said once, in FrFlow's Roc
   function can be taken as. No class is listed by hand; a class outside the JDK that extends one of the first
   and says what `equals` is is not considered.
 - Code whose meaning is not given (`Chaos`) may make any event: a proof passes it only where it is not reached.
+- A call of a member that is a value of its class, on an object of the code, runs what reads the value
+  (`value_calls`).
+- An object of a class of the code that is no object alone of its class, and the place of a variable, are made,
+  read, marked, written and entered only inside a call of the code (`fields_private`). The JVM keeps a field to
+  the class that declares it and a variable to the code written where it is declared; reflection is not
+  covered, nor a `var` of such a class assigned by code that is not read.
 
 A claim of the code is then a claim with parts like any other: its parts are the assumptions it needs, and its
 step is proven in its proof file. The proof says what holds at every event the call makes itself, and goes
@@ -213,7 +219,7 @@ through the method's program once, by one rule for each thing a program does nex
 | calls what is outside the code | `meets_called` | the call's event, its response, the result's type |
 | calls a method of the code, a function | `meets_method`, `meets_function` | the call's event and its response |
 | makes an object, writes a field | `meets_op` | the event |
-| loops | `meets_iter` | what holds from each turn on, taken of every later turn |
+| loops | `meets_while` | what holds from each turn on, taken of every later turn |
 | has its result | `meets_ret` | the call's response |
 | (anything) | `meets_from` | nothing: the claim holds at every moment from here on |
 

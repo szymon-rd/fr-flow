@@ -212,6 +212,16 @@ Section Frames.
     | _ => fun _ => true
     end.
 
+  (** An operation on an object that only the code touches (`Conforms.private_b`) is in a call of the code:
+      what the library runs for a call from outside makes, reads and writes no such object. *)
+  Definition op_inside {X : Type} (top : call) (σ : state) (o : op X) : bool :=
+    negb (outside_ top) ||
+    match o with
+    | ObjNew cls _ => negb (private_b T cls)
+    | ObjGet r _ | ObjMark r _ | ObjSet r _ _ | Enter r _ _ => negb (private_b T (class_in σ r))
+    | _ => true
+    end.
+
   (** A call that responds gives what its label says, where a call of the code waits for it. *)
   Definition answer_ok (top : call) (under : list (call * (res -> program))) (x : res) : bool :=
     match under with
@@ -282,9 +292,10 @@ Section Frames.
                   | Did x σ' =>
                       let refs1 := extend refs (op_vals σ' o x) in
                       guard (op_ok top σ o x) "an operation on an object that an execution has not"
+                        (guard (op_inside top σ' o) "an operation on an object of the code, outside its calls"
                         (guard (placed_in σ' (op_vals σ' o x)) unplaced
                            (Stepped (Active t top (k x) under) σ' refs1 (started σ o)
-                              (op_said a i σ' refs1 o x)))
+                              (op_said a i σ' refs1 o x))))
                   | Run.Waits => Idle
                   | Cannot why => Stuck why
                   end

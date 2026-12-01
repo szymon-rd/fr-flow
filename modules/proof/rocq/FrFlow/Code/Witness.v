@@ -536,6 +536,62 @@ Proof.
   - unfold label. apply prefix_app. cbn. apply String.prefix_correct. destruct signature; reflexivity.
 Qed.
 
+(** A member that is a value of a class is called by a label that reads as it. *)
+Lemma value_labelled (T : table) (cls : string) (s : sym) (m : string) :
+  value_of T cls s = true -> label_of s = m -> m <> "" ->
+  existsb (fun ong => value_of T cls (Member (fst (fst ong)) (snd (fst ong)) (snd ong))) (parses m) = true.
+Proof.
+  intros Hv Hs Hm. destruct (label_parses s m Hs Hm) as (o & n & g & -> & Hin).
+  apply existsb_exists. exists (o, n, g). split; [exact Hin | exact Hv].
+Qed.
+
+(** ** A call of the code, by its label *)
+
+Section OfCode.
+
+  Variable T : table.
+  Variable known : classes.
+  Variable N : naming.
+  Variable history : Z -> Event.
+
+  (** A call by a label of a method the class of the object shown first has. *)
+  Lemma of_code_method i a inside m y ys cls r :
+    history i = Event_Invoke a inside (Invocation_mk m (y :: ys)) -> names N y (vref cls r) ->
+    existsb (fun ong => match impl T cls (Member (fst (fst ong)) (snd (fst ong)) (snd ong)) with
+                        | Some _ => true | None => false end) (parses m) = true ->
+    of_code T known N history i.
+  Proof.
+    intros He Hy H. apply existsb_exists in H as ([[o n] g] & Hin & H). cbn [fst snd] in H.
+    destruct (impl T cls (Member o n g)) as [d |] eqn:E; [| discriminate H].
+    exists a, inside, m, (y :: ys). split; [exact He |]. left.
+    exists (Member o n g), cls, r, d, y, ys. repeat split; try assumption. exact (parses_back _ _ _ _ Hin).
+  Qed.
+
+  (** A call by the label of the constructor of a class of the code. *)
+  Lemma of_code_made i a inside m ys :
+    history i = Event_Invoke a inside (Invocation_mk m ys) ->
+    existsb (fun ong => String.eqb (snd (fst ong)) "<init>" &&
+      match class_of T (fst (fst ong)) with Some c => negb (is_module c) | None => false end) (parses m) = true ->
+    of_code T known N history i.
+  Proof.
+    intros He H. apply existsb_exists in H as ([[o n] g] & Hin & H). cbn [fst snd] in H.
+    apply andb_true_iff in H as [Hn H]. apply String.eqb_eq in Hn. subst n.
+    destruct (class_of T o) as [c |] eqn:E; [| discriminate H]. apply negb_true_iff in H.
+    exists a, inside, m, ys. split; [exact He |]. right. right. right. left.
+    exists o, c, g. repeat split; try assumption. exact (parses_back _ _ _ _ Hin).
+  Qed.
+
+  (** A call that applies a function the code wrote. *)
+  Lemma of_code_function i a inside m y ys c :
+    history i = Event_Invoke a inside (Invocation_mk m (y :: ys)) -> applies known m = true ->
+    names N y (VCode c) -> written known c -> of_code T known N history i.
+  Proof.
+    intros He Happ Hy Hw. exists a, inside, m, (y :: ys). split; [exact He |]. right. right. left.
+    exists c, y, ys. auto.
+  Qed.
+
+End OfCode.
+
 (** ** Each event of an execution written out *)
 
 (** The event at a moment: one case for each event written that can be the one said. *)
@@ -740,10 +796,57 @@ Ltac law_variables :=
         | right; split; [no_write | seek 0 400%nat ltac:(do 3 eexists; reflexivity)]
         | left; seek 0 400%nat ltac:(eexists; split; [lia | split; [reflexivity | no_write]]) ] ].
 
+(** No call is of a member that is a value of its class. *)
+Ltac law_values :=
+  let H := fresh "H" in let Hy := fresh "Hy" in let Hv := fresh "Hv" in let Hin := fresh "Hin" in
+  let Hr := fresh "Hr" in
+  intros ? ? ? ? ? ? ? H Hy Hv; scan H; injection H; clear H; intros; subst;
+  first
+    [ discriminate
+    | solve [lazy in Hy; discriminate Hy]
+    | solve [pose proof (plain_not_referred _ _ Hy) as Hr; discriminate Hr]
+    | lazy in Hy; injection Hy as <- <-;
+      lazymatch goal with
+      | Hm : _ = label_of _ |- _ =>
+          pose proof (value_labelled _ _ _ _ Hv (eq_sym Hm) ltac:(vm_compute; discriminate)) as Hin
+      end;
+      vm_compute in Hin; discriminate Hin ].
+
+(** Each event on an object that only the code touches is in a call of the code: of a method of the object
+    shown first, of a constructor, or of a function the code wrote. *)
+Ltac law_private :=
+  let Ht := fresh "Ht" in let Hyo := fresh "Hyo" in let Hp := fresh "Hp" in let E := fresh "E" in
+  let e := fresh "e" in let m := fresh "m" in let Em := fresh "Em" in let Hr := fresh "Hr" in
+  intros ? ? ? ? ? Ht Hyo Hp;
+  lazymatch type of Ht with
+  | touched (history_of ?evs ?w) = _ =>
+      destruct (history_among evs w) as [E | E]; revert Ht E; generalize (history_of evs w); intros e Ht E;
+      [ rewrite E in Ht; discriminate Ht
+      | remember w as m eqn:Em in E; lazy in E;
+        repeat (let Ew := fresh "Ew" in
+          destruct E as [[Ew ->] | E];
+          [first [solve [cbn [touched] in Ht; discriminate Ht] | subst m; first [subst w | idtac]] |]);
+        try destruct E ]
+  end;
+  cbn [touched] in Ht; injection Ht as <- <-;
+  first
+    [ solve [lazy in Hyo; discriminate Hyo]
+    | solve [pose proof (plain_not_referred _ _ Hyo) as Hr; discriminate Hr]
+    | lazy in Hyo; injection Hyo as <- <-; first
+        [ solve [vm_compute in Hp; discriminate Hp]
+        | eexists; split; [reflexivity |]; first
+            [ solve [eapply of_code_method;
+                [lazy; reflexivity | unfold names; reflexivity | vm_compute; reflexivity]]
+            | solve [eapply of_code_made; [lazy; reflexivity | vm_compute; reflexivity]]
+            | solve [eapply of_code_function;
+                [lazy; reflexivity | vm_compute; reflexivity | unfold names; reflexivity
+                | intro Hr; vm_compute in Hr; discriminate Hr]] ] ] ].
+
 (** The execution written out is one of the code, under the naming given. *)
 Ltac conforms_written :=
   split; [law_methods | split; [law_modules | split; [law_functions | split; [law_atomic | split; [law_made |
-    split; [law_answered | split; [law_constructors | law_variables]]]]]]].
+    split; [law_answered | split; [law_constructors | split; [law_variables | split; [law_values |
+      law_private]]]]]]]]].
 
 (** ** What a model says of an execution written out
 

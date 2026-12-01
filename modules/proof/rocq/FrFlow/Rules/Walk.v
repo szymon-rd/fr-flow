@@ -69,20 +69,7 @@ Defined.
 
 Lemma nothing_runs (T : table) (known : classes) : runs T known (fun _ => Event_Stutter).
 Proof.
-  exists plain_naming. repeat split.
-  - intros i a inside s cls r d y ys H. discriminate H.
-  - intros i a inside owner name signature c d ys H. discriminate H.
-  - intros i a inside m c y ys H. discriminate H.
-  - intros s cls r d y ys' _ _ _ _. discriminate H.
-  - intros owner name signature c d _ _ _ _. discriminate H.
-  - intros c y ys' _ _ _ _. discriminate H.
-  - intros w b inside y cls hs H. discriminate H.
-  - intros w w' b inside y cls hs b' inside' cls' hs' H. discriminate H.
-  - intros k k' a called r r' spawns spawns' H. discriminate H.
-  - intros k a called r spawns H. discriminate H.
-  - intros i a inside cls c signature ys H. discriminate H.
-  - intros w a inside cls c signature ys resp spawns H. discriminate H.
-  - intros w a inside yo f y cls r H. discriminate H.
+  exists plain_naming. repeat split; intros; cbn in *; discriminate.
 Qed.
 
 Set Implicit Arguments.
@@ -663,7 +650,7 @@ Section Walk.
     y1 = y2.
   Proof.
     intros H1 H2 Hle Hyo Hvar Hmakes Hwrites Hnone.
-    pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 conformed))))))) as Hold.
+    pose proof (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 conformed)))))))) as Hold.
     destruct (Hold _ _ _ _ _ _ _ _ H1 Hyo Hvar Hmakes Hwrites)
       as [(k1 & i1 & Hk1 & Hw1 & Hlast1) | [Hno1 (k1 & b1 & i1 & c1 & Hm1)]];
       destruct (Hold _ _ _ _ _ _ _ _ H2 Hyo Hvar Hmakes Hwrites)

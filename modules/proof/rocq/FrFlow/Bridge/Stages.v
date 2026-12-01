@@ -233,7 +233,7 @@ Section Stages.
     cbn [stage_in]. destruct (Z.eqb_spec (made top) i) as [Etop | Ntop].
     - (* the call is the thread's top call: the step is its own *)
       assert (outside_ top = false) as Hout by (apply Hcoded; [left; reflexivity | exact Etop]).
-      destruct Hshape as [x Hs Hans | kd lbl shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok].
+      destruct Hshape as [x Hs Hans | kd lbl shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside].
       + assert (takes T known N a i w e (Running p)
             (stage_in (match under with [] => Done t x | (c0, k) :: rest => Active t c0 (k x) rest end) i)) as Ht.
         { replace (stage_in _ i) with Ended.
@@ -263,7 +263,7 @@ Section Stages.
     - (* the call waits under the top call, or is gone *)
       assert (forall st, its st a i e -> answers st a e) as Hans.
       { intros st [Hd | Ha]; [destruct (Ntop (Hdir Hd)) | exact Ha]. }
-      destruct Hshape as [x Hs Hok | kd lbl shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok].
+      destruct Hshape as [x Hs Hok | kd lbl shown act' lp k Hc Hag | X o k x σ1 Hs Hsaid Hop Hok Hinside].
       + destruct under as [| [c0 k0] rest].
         { cbn. split; [intros H; destruct (Hans _ H) | reflexivity]. }
         destruct Hdesc as [Hc0 Hrest]. cbn [waiting_in stage_in].

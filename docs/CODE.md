@@ -217,12 +217,40 @@ units` (`FrFlow/Code/Conforms.v`). Every statement of a model about the code tak
 
 1. `Conforms.run known c arg` is the program `Ir.bodies` gives for `c`, or `Chaos` where it gives none.
 2. A function value is the code's (`written`) if the code has a statement for it.
-3. `FrFlow/Bridge/Frames.v` defines a machine that keeps calls apart and writes its run as a list of events.
+3. The laws of `conforms` say what each call of the code runs (a method, a method of an object alone of its
+   class, a function, a constructor, a member that is a value), that an object is made once and a call
+   answered once, what a variable touched by one thread holds, and that only calls of the code touch the
+   objects of the code (`fields_private`, 9.1).
+4. `FrFlow/Bridge/Frames.v` defines a machine that keeps calls apart and writes its run as a list of events.
    `machine_conforms` (`FrFlow/Bridge/Executed.v`) proves that the events of any run of it, for any table,
    class facts, library, order of turns and length, satisfy `Conforms.runs`. The proof uses the axioms `classic`
    and `constructive_definite_description`.
-4. That machine takes a step only where an execution of the code has one, and stops otherwise
+5. That machine takes a step only where an execution of the code has one, and stops otherwise
    (`FrFlow/Bridge/Checks.v`).
+
+### 9.1 What only the code touches
+
+`fields_private`: an event that makes, reads, marks, writes or enters an object is direct in a call of the code
+(`of_code`) where the object's class is private: a class of the code that is no object alone of its class, or
+the place of a variable (`private_b`).
+
+| Term | Definition |
+|---|---|
+| call of the code (`of_code i`) | The event at `i` is a call that a law gives the program of: a method on an object whose class has it, a function the code wrote, the constructor of a class of the code, a member that is a value of its class. Or it is a call by the label of a method that an object alone of its class, with no state, has. |
+
+Basis: the JVM gives access to a private field only to the class that declares it (JVMS 5.4.4), and Scala
+compiles each field as private, with methods to read and write it. A variable captured by a function is a
+private reference of the code written where it is declared.
+
+1. The machine checks the rule at each operation and at each call it keeps as the code's
+   (`Frames.op_inside`, `Checks.coded`). `machine_conforms` proves the rule of every run.
+2. A call of a method declared in a trait, on a Scala `object`, does not name the object. The label then does
+   not say whether the call is on an object of the code. Such a call counts as a call of the code if some
+   object alone of its class in the code has the method. The rule therefore does not exclude that code outside
+   the model, called by such a label, touches a private object.
+3. Not covered: reflection; a `var` of a class of the code assigned by code that is not read (the call that
+   writes it is not one a law gives the program of); the fields of an object alone of its class.
+
 
 ## 10. Proof rules
 
@@ -314,8 +342,8 @@ Open points:
 
 1. Statements of a model are over the history of events, in which a function of the code is an opaque value.
    R2 and R3 need the naming of values that conformance quantifies existentially.
-2. R2 and R3 are rules of an execution. They belong in `conforms`, with a check in the machine of section 9
-   and a proof in `machine_conforms`.
+2. R2 is in `conforms` in a coarser form (9.1): only calls of the code touch the objects of the code. Which
+   unit of the code touches which field follows from the statements (S1). R3 is not in `conforms`.
 3. A call that reaches `stuck` may make any event. S1 and S2 hold of a unit only together with a proof that
    the unit does not reach `stuck` for inputs of the types conformance gives.
 4. The computation of S1 and S2 needs one proof that it is sound: every step of the statement reads, writes
@@ -347,7 +375,7 @@ The logic is over runs of the machine of section 8. It is not connected to execu
    of the sample classes (`modules/project/src/test/resources/rocq/Deposit.v`). No proof about Ox is written
    in it.
 
-Order of work: R2 and R3 in `conforms` with the proof in `machine_conforms` (14.1, point 2); the semantics of
+Order of work: R3 in `conforms` with the proof in `machine_conforms` (R2 is done, 9.1); the semantics of
 point 2 above and the proof that every execution is one of its runs; the logic instantiated over it; the three
 race statements of 14.1 proven in it.
 
