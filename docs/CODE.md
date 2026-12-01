@@ -330,7 +330,7 @@ Implemented (`FrFlow/Sep`, checked by `SepLogicSuite`; needs Iris, `bin/setup-ir
 | `Lang.v` | The machine's threads as a language of Iris. One step is `Machine.step`. |
 | `Wp.v` | What the logic owns of the machine's state: each object of the code, each object from outside, each thread. `wpP t p E Φ`: the thread `t` running the program `p` does not go wrong, and if `p` ends with `a` then `Φ a` holds. |
 | `Rules.v` | One rule per operation of the machine, proven from what the machine says the operation does. |
-| `Code.v` | The rules for a statement: one step (`wpc_step`), the steps that only move data (`wpc_skip`), a call of the code (`wpc_call`). |
+| `Code.v` | The rules for a statement: one step (`wpc_step`), the steps that only move data (`wpc_skip`), a call of the code (`wpc_call`). The tactics that go through a statement: `wpc_steps`, `wpc_op`, `wpc_vis`. |
 | `Adequacy.v` | `jvm_adequacy`: if the logic proves the first thread of a program, no run of the machine from its start goes wrong. `jvm_race_free`: and no such run has a data race (section 8). Both are proven without axioms. |
 
 The logic is over runs of the machine of section 8. It is not connected to executions:
@@ -343,7 +343,9 @@ The logic is over runs of the machine of section 8. It is not connected to execu
    execution: the calls of the code as threads, and one more thread that makes any event conformance allows
    of what is outside. Ownership of a field in that semantics needs the rules R2 and R3 of 14.1 in `conforms`,
    since without them conformance lets any actor write any field.
-3. No proof about Ox is written in the logic yet.
+3. One proof of a statement read from code is written in the logic, as a test of the rules: `Account.deposit`
+   of the sample classes (`modules/project/src/test/resources/rocq/Deposit.v`). No proof about Ox is written
+   in it.
 
 Order of work: R2 and R3 in `conforms` with the proof in `machine_conforms` (14.1, point 2); the semantics of
 point 2 above and the proof that every execution is one of its runs; the logic instantiated over it; the three

@@ -710,9 +710,10 @@ Arguments function_not_atomic {T known N history} conformed {w a inside m c y ys
 (** ** The steps of code, computed *)
 
 (** A configuration of code written out: every definition it is made of unfolded, but those a walk is asked
-    about (`meets_answer`), so that a value that is not known stays the term it is. *)
+    about (`meets_answer`) and arithmetic, so that a value that is not known stays the term it is. *)
 Ltac ir_whole c :=
-  eval lazy beta iota zeta delta -[implemented held equal val_eqb Jdk.as_exn any some_of receiver] in c.
+  eval lazy beta iota zeta delta -[implemented held equal val_eqb Jdk.as_exn any some_of receiver wrap
+    Z.add Z.sub Z.mul Z.opp Z.div Z.modulo Z.pow Z.gtb Z.ltb Z.leb Z.geb Z.eqb] in c.
 
 (** The steps of code that only move data, computed from a configuration written out: nothing but what such a
     step is made of is unfolded. *)
@@ -732,30 +733,48 @@ Ltac ir_decided o :=
   | _ => constr:(false)
   end.
 
+(** Whether a configuration is written out as far as the steps that only move data read it: what it is at is
+    known, and a result it hands back is known to be a value, an exception or a jump. *)
+Ltac ir_known c :=
+  let moves := eval lazy beta iota zeta delta [Ir.silent] in (Ir.silent c) in
+  lazymatch moves with
+  | true => lazymatch c with Ir.Config _ (Ir.Back ?o) _ => ir_decided o | _ => constr:(true) end
+  | false => constr:(true)
+  | _ => constr:(false)
+  end.
+
 (** A configuration after its steps that only move data, with `true`; or, where it is not known what it is at,
-    the configuration written out, with `false`. A result handed back to code that is written out already is
-    the one thing written out: the walk does not go through the rest again. *)
+    the configuration written out, with `false`. A configuration that is written out already, and a result
+    handed back to code that is, are taken as they are: the walk does not go through them again. *)
 Ltac ir_skipped T c :=
   let c0 := eval lazy head beta iota zeta in c in
-  lazymatch c0 with
-  | Ir.back ?r ?o ?K =>
-      let o' := ir_whole o in
-      let known := ir_decided o' in
-      lazymatch known with
-      | true => let c' := ir_skip T (Ir.back r o' K) in constr:((true, c'))
-      | false => constr:((false, Ir.back r o' K))
-      end
-  | Ir.run _ _ _ => let c' := ir_skip T c0 in constr:((true, c'))
-  | _ =>
-      let c1 := ir_whole c in
-      lazymatch c1 with
-      | Ir.Config _ (Ir.Back ?o) _ =>
-          let known := ir_decided o in
+  let written :=
+    lazymatch c0 with
+    | Ir.Config _ _ _ => ir_known c0
+    | _ => constr:(false)
+    end in
+  lazymatch written with
+  | true => let c' := ir_skip T c0 in constr:((true, c'))
+  | false =>
+      lazymatch c0 with
+      | Ir.back ?r ?o ?K =>
+          let o' := ir_whole o in
+          let known := ir_decided o' in
           lazymatch known with
-          | true => let c' := ir_skip T c1 in constr:((true, c'))
-          | false => constr:((false, c1))
+          | true => let c' := ir_skip T (Ir.back r o' K) in constr:((true, c'))
+          | false => constr:((false, Ir.back r o' K))
           end
-      | Ir.Config _ _ _ => let c' := ir_skip T c1 in constr:((true, c'))
-      | _ => constr:((false, c1))
+      | Ir.run _ _ _ => let c' := ir_skip T c0 in constr:((true, c'))
+      | _ =>
+          let c1 := ir_whole c in
+          lazymatch c1 with
+          | Ir.Config _ _ _ =>
+              let known := ir_known c1 in
+              lazymatch known with
+              | true => let c' := ir_skip T c1 in constr:((true, c'))
+              | false => constr:((false, c1))
+              end
+          | _ => constr:((false, c1))
+          end
       end
   end.

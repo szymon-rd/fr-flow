@@ -6,11 +6,13 @@
     it (`Conforms.run`). *)
 
 From iris.proofmode Require Import proofmode.
+From Stdlib Require Import ZArith.
 From FrFlow.Jvm Require Import Prog.
 From FrFlow.Sep Require Export Rules.
 From FrFlow.Scala Require Import Tree Program Table Value Meaning.
-From FrFlow.Code Require Import Conforms.
-From FrFlow.Code Require Ir.
+From FrFlow.Code Require Import Conforms Outside.
+From FrFlow.Code Require Ir Prims.
+From FrFlow.Rules Require Import Walk.
 
 Section code.
   Context `{!jvmGS code obj Σ}.
@@ -61,3 +63,44 @@ Section code.
   Proof. apply wpP_call_then. Qed.
 
 End code.
+
+(** ** Going through a statement
+
+    A proof goes through a unit as it runs: `wpc_steps` to the operation it runs next, `wpc_op` to what that
+    operation is for the machine, `wpc_vis` and the operation's rule (`Rules.v`) for each operation of the
+    machine in it, and again. *)
+
+(** The steps that only move data, computed (`Walk.ir_skipped`), then the step after them: the goal is left at
+    the operation the statement runs next, at the statement a branch takes, or at the unit's result. *)
+Ltac wpc_steps T known named :=
+  lazymatch goal with
+  | |- environments.envs_entails _ (wpP _ _ _ (Iter (Ir.turn T) ?c ?k) _ _) =>
+      let skipped := ir_skipped T c in
+      lazymatch skipped with
+      | (true, ?c') =>
+          iApply (wpc_stepped T known named 400);
+          lazymatch goal with |- context [Ir.skip T 400 ?c0] => change (Ir.skip T 400 c0) with c' end; iNext;
+          lazy beta iota zeta delta [stepped Ir.step Ir.step_code Ir.step_back Ir.step_lazy Ir.run Ir.back
+            Ir.lost Ir.aval Ir.avals Ir.akept Ir.kept_scope Ir.ready Ir.with_val Ir.with_vals Ir.with_exn
+            Ir.with_share Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont Ir.e_sc Ir.e_args Ir.e_vals Ir.e_exns
+            Ir.e_shares Value.lookup Prims.found p_lazy String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app
+            negb andb orb fst snd Ir.does]
+      end
+  end.
+
+(** The program an operation of a statement is, computed to what it does first. Arithmetic, and what a proof
+    is asked of a value, stay as they are. *)
+Ltac wpc_op :=
+  lazymatch goal with
+  | |- environments.envs_entails _ (wpP _ _ _ (pbind ?p ?f) _ _) =>
+      let p' := eval lazy beta iota zeta delta -[Z.gtb Z.ltb Z.leb Z.geb Z.eqb Z.add Z.sub Z.mul Z.opp Z.div
+        Z.modulo Z.pow wrap Meaning.implemented Meaning.held Meaning.equal val_eqb Meaning.volatile] in p in
+      change (pbind p f) with (pbind p' f); cbn [pbind]
+  end.
+
+(** An operation of the machine with what follows it: the operation alone, for its rule, then the rest. *)
+Ltac wpc_vis :=
+  lazymatch goal with
+  | |- environments.envs_entails _ (wpP _ _ _ (Vis ?o ?K) _ _) =>
+      change (Vis o K) with (pbind (Vis o Ret) K); iApply wpP_bind
+  end.
