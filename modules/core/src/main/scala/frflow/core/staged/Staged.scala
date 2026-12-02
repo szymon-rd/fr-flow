@@ -13,15 +13,15 @@ enum V:
   case Const(c: Datum)
   case Unit
   case Module(name: String)
-  case Many(vs: List[V])
+  case ListOf(vs: List[V])
   /** A function made in the code: its definition, its unit's name in the place of its body, and the variables
     * it keeps.
     */
-  case Function(stub: Datum, kept: Kept)
+  case Closure(stub: Datum, kept: Kept)
   /** An argument passed by name: the unit that evaluates it, and the variables it keeps. */
-  case ByName(unit: Sym, kept: Kept)
-  /** What a kept variable holds. */
-  case Found(scope: String, key: String)
+  case Thunk(unit: Sym, kept: Kept)
+  /** What a captured variable holds. */
+  case Captured(scope: String, key: String)
 
 /** What an operation of staged code is given. */
 enum Arg:
@@ -45,21 +45,22 @@ final case class Handler(thrown: String, value: String, body: P)
   * depends on values when the code runs is left to the operations.
   */
 enum P:
-  case Give(v: V)
+  /** The result: the unit of the monad. */
+  case Return(v: V)
   case Bind(name: String, of: P, next: P)
   case Let(name: String, v: V, next: P)
   case Op(name: String, args: List[Arg])
-  /** By a truth value: one program or the other. */
-  case Truth(test: V, yes: P, no: P)
+  case If(test: V, yes: P, no: P)
   /** By what a pattern's parts are, if the value has them: named, then `found`; else `missed`. */
-  case Parts(of: P, names: List[String], found: P, missed: P)
-  /** `p` under a name, used where the name is. */
-  case Share(name: String, p: P, next: P)
-  case Use(name: String)
-  case Stuck(why: String)
-  /** What a method is given, named. */
-  case Given(names: List[String], body: P)
-  case Handle(body: P, handler: Option[Handler], last: Option[P])
+  case Unapply(of: P, names: List[String], found: P, missed: P)
+  /** A join point: `p` under a name, run where `next` jumps to it. */
+  case Join(name: String, p: P, next: P)
+  case Jump(name: String)
+  /** Code with no meaning here: anything may happen. */
+  case Abort(why: String)
+  /** The unit's parameters, named. */
+  case Fun(names: List[String], body: P)
+  case Try(body: P, handler: Option[Handler], finalizer: Option[P])
 
 /** What a call runs a unit by: a method by its definition, an initialiser by its class, a value of a class
   * computed once by its definition, a function and an argument by name by the unit's name that the value holds.

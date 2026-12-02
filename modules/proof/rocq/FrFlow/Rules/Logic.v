@@ -691,7 +691,7 @@ Ltac meets_head :=
                 pose (B := body); pose (K := rest); change (meets T C N h a i G tr w0 (Running (Iter B s K)) w) ];
             aside_clear
       | _ =>
-          change (meets T C N h a i G tr w0 (Running p') w); aside_clear; cbn [Ir.aval Ir.avals map];
+          change (meets T C N h a i G tr w0 (Running p') w); aside_clear; cbn [Ir.eval_atom Ir.eval_atoms map];
           first [meets_answer; meets_head | meets_each p'; meets_head | idtac]
       end
   end.

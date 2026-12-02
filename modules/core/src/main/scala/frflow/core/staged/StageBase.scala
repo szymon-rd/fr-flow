@@ -42,12 +42,13 @@ final case class Env(bound: Map[String, Bound], rest: Option[String], names: Nam
     * the scope this unit was given holds under the same key, which that scope keeps.
     */
   def kept: Kept =
-    val own = bound.toList.sortBy(_._1).map((k, b) => k -> b.value).filterNot((k, v) => rest.exists(v == V.Found(_, k)))
+    val all = bound.toList.sortBy(_._1).map((k, b) => k -> b.value)
+    val own = all.filterNot((k, v) => rest.exists(v == V.Captured(_, k)))
     Kept(own, rest)
 
   /** The scope of a unit that was given what is kept here, as the variable `scope`. */
   def inside(scope: String, names: Names): Env =
-    Env(bound.map((k, b) => k -> b.at(V.Found(scope, k))), Some(scope), names)
+    Env(bound.map((k, b) => k -> b.at(V.Captured(scope, k))), Some(scope), names)
 
 /** What every part of the staging shares: the table of what the files define, the units staged so far, and the
   * small steps programs are built of.
@@ -75,14 +76,14 @@ private[staged] trait StageBase:
 
   /** `of`, then `next` of what it gave. What gives a value without doing anything is that value. */
   def bind(of: P, hint: String)(next: V => P)(using e: Env): P = of match
-    case P.Give(v) => next(v)
+    case P.Return(v) => next(v)
     case _         =>
       val x = e.names.fresh(hint)
       P.Bind(x, of, next(V.Var(x)))
 
   /** `of`, then `next`: what `of` gave is dropped. */
   def after(of: P)(next: P): P = of match
-    case P.Give(_) => next
+    case P.Return(_) => next
     case _         => P.Bind("_", of, next)
 
   /** Each program in turn, then `next` of what they gave. */
@@ -92,9 +93,9 @@ private[staged] trait StageBase:
 
   /** A variable read. */
   def read(key: String)(using e: Env): P = e.bound.get(key) match
-    case Some(Bound.Plain(v))                         => P.Give(v)
-    case Some(Bound.Made(v, d)) if d.paramss.nonEmpty => P.Give(v)
-    case Some(b)                                      => op("held", value(b.value))
+    case Some(Bound.Plain(v))                         => P.Return(v)
+    case Some(Bound.Made(v, d)) if d.paramss.nonEmpty => P.Return(v)
+    case Some(b)                                      => op("get_var", value(b.value))
     case None                                         =>
-      e.rest.fold(P.Stuck(s"a variable that is not in scope: $key"))(sc =>
-        op("sought", variable(sc), Arg.Text(key)))
+      e.rest.fold(P.Abort(s"a variable that is not in scope: $key"))(sc =>
+        op("get_captured", variable(sc), Arg.Text(key)))

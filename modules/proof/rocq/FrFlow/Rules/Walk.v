@@ -705,10 +705,10 @@ Ltac ir_whole c :=
 (** The steps of code that only move data, computed from a configuration written out: nothing but what such a
     step is made of is unfolded. *)
 Ltac ir_skip T c :=
-  eval lazy beta iota zeta delta [Ir.skip Ir.silent Ir.step Ir.step_code Ir.step_back Ir.step_lazy Ir.run
-    Ir.back Ir.lost Ir.aval Ir.avals Ir.akept Ir.kept_scope Ir.ready Ir.with_val Ir.with_vals Ir.with_exn
-    Ir.with_share Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont Ir.e_sc Ir.e_args Ir.e_vals Ir.e_exns Ir.e_shares
-    lookup Prims.found p_lazy String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app negb andb orb fst snd]
+  eval lazy beta iota zeta delta [Ir.skip Ir.silent Ir.step Ir.step_eval Ir.step_cont Ir.step_args Ir.run
+    Ir.cont Ir.abort Ir.eval_atom Ir.eval_atoms Ir.akept Ir.kept_scope Ir.eval_prim Ir.with_val Ir.with_vals Ir.with_exn
+    Ir.with_join Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont Ir.e_captured Ir.e_args Ir.e_locals Ir.e_exns Ir.e_joins
+    lookup Prims.captured_value p_lazy String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app negb andb orb fst snd]
     in (Ir.skip T 400%nat c).
 
 (** Whether a result is known to be a value, an exception or a jump. *)
@@ -725,7 +725,7 @@ Ltac ir_decided o :=
 Ltac ir_known c :=
   let moves := eval lazy beta iota zeta delta [Ir.silent] in (Ir.silent c) in
   lazymatch moves with
-  | true => lazymatch c with Ir.Config _ (Ir.Back ?o) _ => ir_decided o | _ => constr:(true) end
+  | true => lazymatch c with Ir.Config _ (Ir.Cont ?o) _ => ir_decided o | _ => constr:(true) end
   | false => constr:(true)
   | _ => constr:(false)
   end.
@@ -744,12 +744,12 @@ Ltac ir_skipped T c :=
   | true => let c' := ir_skip T c0 in constr:((true, c'))
   | false =>
       lazymatch c0 with
-      | Ir.back ?r ?o ?K =>
+      | Ir.cont ?r ?o ?K =>
           let o' := ir_whole o in
           let known := ir_decided o' in
           lazymatch known with
-          | true => let c' := ir_skip T (Ir.back r o' K) in constr:((true, c'))
-          | false => constr:((false, Ir.back r o' K))
+          | true => let c' := ir_skip T (Ir.cont r o' K) in constr:((true, c'))
+          | false => constr:((false, Ir.cont r o' K))
           end
       | Ir.run _ _ _ => let c' := ir_skip T c0 in constr:((true, c'))
       | _ =>

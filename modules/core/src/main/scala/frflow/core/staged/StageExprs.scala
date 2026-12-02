@@ -28,15 +28,15 @@ private[staged] trait StageExprs extends StageBase:
     case Typed(x, _)               => expr(x)
     case Block(stats, result)      => block(stats)(inner => expr(result)(using inner))
     case Inlined(bindings, body)   => block(bindings)(inner => expr(body)(using inner))
-    case If(c, a, b)               => bind(expr(c), "test")(v => P.Truth(v, expr(a), expr(b)))
+    case If(c, a, b)               => bind(expr(c), "test")(v => P.If(v, expr(a), expr(b)))
     case While(c, body)            => op("while_", Arg.Prog(expr(c)), Arg.Prog(expr(body)))
     case Assign(to, rhs)           => assigned(to, rhs)
     case Match(on, cases)          => bind(expr(on), "matched")(v => matched(v, cases))
     case t: Try                    => tried(t)
-    case Return(x, from)           => bind(expr(x), "returned")(v => op("return_", value(v), Arg.Text(from.key)))
+    case Return(x, from)           => bind(expr(x), "returned")(v => op("return_from", value(v), Arg.Text(from.key)))
     case Closure(Ident(s))         => closure(s.key)
-    case Repeated(elems)           => each(elems.map(expr), "elem")(vs => P.Give(V.Many(vs)))
-    case other                     => P.Stuck(unmeant(other))
+    case Repeated(elems)           => each(elems.map(expr), "elem")(vs => P.Return(V.ListOf(vs)))
+    case other                     => P.Abort(unmeant(other))
 
   private def unmeant(t: Tree): String = t match
     case New(_)                 => "a class made with no constructor called"
@@ -47,23 +47,23 @@ private[staged] trait StageExprs extends StageBase:
     case _                      => "a tree that is no expression"
 
   private def constant(c: Datum): P = c match
-    case Datum.Of("CFloat" | "CDouble", _) => P.Stuck("a floating-point constant")
-    case Datum.Of("CUnit", _)              => P.Give(V.Unit)
-    case _                                 => P.Give(V.Const(c))
+    case Datum.Of("CFloat" | "CDouble", _) => P.Abort("a floating-point constant")
+    case Datum.Of("CUnit", _)              => P.Return(V.Unit)
+    case _                                 => P.Return(V.Const(c))
 
   /** `this` of the class `cls`. */
   def thisOf(cls: String)(using e: Env): P = table.classOf(cls) match
     case Some(c) if table.isModule(c) => op("module_obj", Arg.Text(cls))
     case Some(_)                      => read(s"this:$cls") match
-      case P.Stuck(_) => P.Stuck(s"this, of a class the code is not in: $cls")
+      case P.Abort(_) => P.Abort(s"this, of a class the code is not in: $cls")
       case found      => found
-    case None                         => P.Stuck(s"this, of a class that is not the program's: $cls")
+    case None                         => P.Abort(s"this, of a class that is not the program's: $cls")
 
   private def closure(key: String)(using e: Env): P = e.bound.get(key) match
-    case Some(Bound.Made(v, _)) => P.Give(v)
-    case Some(_)                => P.Stuck(s"a function value that is not in scope: $key")
-    case None                   => e.rest.fold(P.Stuck(s"a function value that is not in scope: $key"))(sc =>
-      op("function_sought", variable(sc), Arg.Text(key)))
+    case Some(Bound.Made(v, _)) => P.Return(v)
+    case Some(_)                => P.Abort(s"a function value that is not in scope: $key")
+    case None                   => e.rest.fold(P.Abort(s"a function value that is not in scope: $key"))(sc =>
+      op("captured_function", variable(sc), Arg.Text(key)))
 
   /** The statements of a block in order, then what follows them in the scope they leave. */
   def block(stats: List[Tree])(next: Env => P)(using e: Env): P = stats match
@@ -76,7 +76,7 @@ private[staged] trait StageExprs extends StageBase:
           else
             val cell = op("new_var", Arg.Text(Defined.tyClass(t).fold("<var>")("<var>:" + _)), value(v))
             bind(cell, s.key.takeWhile(_ != '#'))(r => block(rest)(next)(using e.having(s.key, Bound.Held(r)))))
-      case ValDef(s, _, _, None)          => P.Stuck(s"a value with no right side: ${s.key}")
+      case ValDef(s, _, _, None)          => P.Abort(s"a value with no right side: ${s.key}")
       case d: DefDef                      =>
         val x = e.names.fresh(d.s.key.takeWhile(_ != '#'))
         val made = function(d, (st :: rest).collect { case g: DefDef => g })
@@ -87,13 +87,13 @@ private[staged] trait StageExprs extends StageBase:
   private def assigned(to: Tree, rhs: Tree)(using e: Env): P = to match
     case Ident(s: Sym.Local)              => e.bound.get(s.key) match
       case Some(Bound.Held(cell)) => bind(expr(rhs), "value")(v => op("set_var", value(cell), value(v)))
-      case Some(_)                => P.Stuck(s"an assignment to what is no variable: ${s.key}")
-      case None                   => e.rest.fold(P.Stuck(s"an assignment to what is no variable: ${s.key}"))(sc =>
-        bind(expr(rhs), "value")(v => op("assign_sought", variable(sc), Arg.Text(s.key), value(v))))
+      case Some(_)                => P.Abort(s"an assignment to what is no variable: ${s.key}")
+      case None                   => e.rest.fold(P.Abort(s"an assignment to what is no variable: ${s.key}"))(sc =>
+        bind(expr(rhs), "value")(v => op("set_captured", variable(sc), Arg.Text(s.key), value(v))))
     case Ident(Sym.Member(owner, name, _)) =>
       bind(thisOf(owner), "this")(on => bind(expr(rhs), "value")(v =>
         op("set_field", value(on), Arg.Text(name), value(v))))
-    case Ident(Sym.NoSym)                 => P.Stuck("an assignment to nothing")
+    case Ident(Sym.NoSym)                 => P.Abort("an assignment to nothing")
     case Select(on, Sym.Member(_, name, _)) =>
       bind(expr(on), "on")(o => bind(expr(rhs), "value")(v => op("set_field", value(o), Arg.Text(name), value(v))))
-    case _                                => P.Stuck("an assignment to what is neither a variable nor a field")
+    case _                                => P.Abort("an assignment to what is neither a variable nor a field")

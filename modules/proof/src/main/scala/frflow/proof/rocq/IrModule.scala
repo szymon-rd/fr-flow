@@ -67,25 +67,25 @@ object IrModule:
 
   /** The definitions the function values of a statement hold. */
   private def held(p: P): List[Datum] = p match
-    case P.Give(v)                 => inValue(v)
+    case P.Return(v)                 => inValue(v)
     case P.Bind(_, of, next)       => held(of) ++ held(next)
     case P.Let(_, v, next)         => inValue(v) ++ held(next)
     case P.Op(_, args)             => args.flatMap(inArg)
-    case P.Truth(v, yes, no)       => inValue(v) ++ held(yes) ++ held(no)
-    case P.Parts(of, _, found, no) => held(of) ++ held(found) ++ held(no)
-    case P.Share(_, shared, next)  => held(shared) ++ held(next)
-    case P.Given(_, body)          => held(body)
-    case P.Handle(body, h, last)   => held(body) ++ h.toList.flatMap(inHandler) ++ last.toList.flatMap(held)
-    case P.Use(_) | P.Stuck(_)     => Nil
+    case P.If(v, yes, no)       => inValue(v) ++ held(yes) ++ held(no)
+    case P.Unapply(of, _, found, no) => held(of) ++ held(found) ++ held(no)
+    case P.Join(_, shared, next)  => held(shared) ++ held(next)
+    case P.Fun(_, body)          => held(body)
+    case P.Try(body, h, last)   => held(body) ++ h.toList.flatMap(inHandler) ++ last.toList.flatMap(held)
+    case P.Jump(_) | P.Abort(_)     => Nil
 
   private def inHandler(h: Handler): List[Datum] = held(h.body)
 
   private def inKept(k: Kept): List[Datum] = k.entries.flatMap((_, v) => inValue(v))
 
   private def inValue(v: V): List[Datum] = v match
-    case V.Function(stub, kept) => stub :: inKept(kept)
-    case V.ByName(_, kept)      => inKept(kept)
-    case V.Many(vs)             => vs.flatMap(inValue)
+    case V.Closure(stub, kept) => stub :: inKept(kept)
+    case V.Thunk(_, kept)      => inKept(kept)
+    case V.ListOf(vs)             => vs.flatMap(inValue)
     case _                      => Nil
 
   private def inArg(a: Arg): List[Datum] = a match

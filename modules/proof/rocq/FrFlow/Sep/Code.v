@@ -26,8 +26,8 @@ Section code.
   Definition stepped {A} (c : Ir.config) (k : outcome val → prog A) : prog A :=
     match Ir.step T c with
     | Ir.Tau c' => Iter (Ir.turn T) c' k
-    | Ir.Runs p g => pbind p (λ o, Iter (Ir.turn T) (g o) k)
-    | Ir.Ends o => k o
+    | Ir.Eff p g => pbind p (λ o, Iter (Ir.turn T) (g o) k)
+    | Ir.Halt o => k o
     end.
 
   Lemma unfold_turn {A} (c : Ir.config) (k : outcome val → prog A) :
@@ -80,11 +80,11 @@ Ltac wpc_steps T known named :=
       | (true, ?c') =>
           iApply (wpc_stepped T known named 400);
           lazymatch goal with |- context [Ir.skip T 400 ?c0] => change (Ir.skip T 400 c0) with c' end; iNext;
-          lazy beta iota zeta delta [stepped Ir.step Ir.step_code Ir.step_back Ir.step_lazy Ir.run Ir.back
-            Ir.lost Ir.aval Ir.avals Ir.akept Ir.kept_scope Ir.ready Ir.with_val Ir.with_vals Ir.with_exn
-            Ir.with_share Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont Ir.e_sc Ir.e_args Ir.e_vals Ir.e_exns
-            Ir.e_shares Value.lookup Prims.found p_lazy String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app
-            negb andb orb fst snd Ir.does]
+          lazy beta iota zeta delta [stepped Ir.step Ir.step_eval Ir.step_cont Ir.step_args Ir.run Ir.cont
+            Ir.abort Ir.eval_atom Ir.eval_atoms Ir.akept Ir.kept_scope Ir.eval_prim Ir.with_val Ir.with_vals Ir.with_exn
+            Ir.with_join Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont Ir.e_captured Ir.e_args Ir.e_locals Ir.e_exns
+            Ir.e_joins Value.lookup Prims.captured_value p_lazy String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app
+            negb andb orb fst snd Ir.exec_prim]
       end
   end.
 

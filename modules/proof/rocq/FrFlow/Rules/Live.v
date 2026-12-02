@@ -576,7 +576,7 @@ Ltac leads_head :=
                 pose (B := body); pose (K := rest); change (leads T C N h a i G w0 (Running (Iter B s K))) ];
             aside_clear
       | _ =>
-          change (leads T C N h a i G w0 (Running p')); aside_clear; cbn [Ir.aval Ir.avals map];
+          change (leads T C N h a i G w0 (Running p')); aside_clear; cbn [Ir.eval_atom Ir.eval_atoms map];
           first [meets_answer; leads_head | meets_each p'; leads_head | idtac]
       end
   end.

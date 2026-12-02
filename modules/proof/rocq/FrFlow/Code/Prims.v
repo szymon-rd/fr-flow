@@ -1,4 +1,4 @@
-(** What the operations of the code's statements do (`Ir.prim`, `Ir.does`).
+(** What the operations of the code's statements do (`Ir.prim`, `Ir.exec_prim`).
 
     Code is read into statements (`frflow.core.staged.Stage`, `Ir.stmt`), which `Ir.step` runs. A statement that
     is an operation, on values, does what is written here: a program of the machine's operations, which is what
@@ -23,7 +23,7 @@ Definition context (T : table) : Meaning.context :=
 
 (** A definition from outside called on evaluated arguments. One that takes an
     argument unevaluated is not called so: it is stuck. *)
-Definition out (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
+Definition call_extern (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
   match s with
   | Member owner name signature =>
       match Outside.outside owner name signature with
@@ -44,7 +44,7 @@ Definition out (T : table) (s : sym) (on : val) (targs : list ty) (args : list v
   end.
 
 (** Where the code is read, a definition from outside is taken to take the arguments `lazy` unevaluated, which
-    decides how each argument is written (`Ir.OutLazy`): it is so where the library says the same. *)
+    decides how each argument is written (`Ir.CallByName`): it is so where the library says the same. *)
 Definition takes (s : sym) (lazy : list bool) : bool :=
   match s with
   | Member owner name signature =>
@@ -57,12 +57,12 @@ Definition takes (s : sym) (lazy : list bool) : bool :=
 
 (** A method declared outside, called on a value: the object's own, where it is an object of the code that has
     it. *)
-Definition own (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
+Definition call_override (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
   match implemented T on s with
   | Some d =>
       if existsb by_name (params d) then stuck "an argument taken unevaluated, given evaluated"
       else call_method s on args
-  | None => out T s on targs args
+  | None => call_extern T s on targs args
   end.
 
 (** ** What is said of every value *)
@@ -70,17 +70,17 @@ Definition own (T : table) (s : sym) (on : val) (targs : list ty) (args : list v
 Definition truth (m : X bool) : D := b <~ m ;; oret (VBool b).
 Definition eq_ (T : table) (a b : val) : D := truth (equal T a b).
 Definition ne_ (T : table) (a b : val) : D := truth (r <~ equal T a b ;; oret (negb r)).
-Definition same_ (T : table) (a b : val) : D :=
+Definition ref_eq (T : table) (a b : val) : D :=
   match same_val T 1 a b with
   | Some r => oret (VBool r)
   | None => stuck "two objects compared for identity that this meaning cannot tell apart"
   end.
-Definition is_instance (T : table) (v : val) (t : ty) : D :=
+Definition instance_of (T : table) (v : val) (t : ty) : D :=
   match instance T Library.supers v t with
   | Some b => oret (VBool b)
   | None => stuck "a test of a type that is not a class"
   end.
-Definition as_instance (T : table) (v : val) (t : ty) : D :=
+Definition cast (T : table) (v : val) (t : ty) : D :=
   match instance T Library.supers v t with
   | Some false => match v with VObj Null => oret v | _ => othrow (Machine.Other "java.lang.ClassCastException") end
   | _ => oret v
@@ -88,7 +88,7 @@ Definition as_instance (T : table) (v : val) (t : ty) : D :=
 
 (** ** Variables, fields, objects *)
 
-Definition held (T : table) (v : val) : D := Meaning.held v.
+Definition get_var (T : table) (v : val) : D := Meaning.held v.
 Definition get_field (T : table) (v : val) (name : string) : D := Meaning.get_field v name.
 Definition set_field (T : table) (v : val) (name : string) (x : val) : D := Meaning.set_field T v name x.
 Definition call_method (T : table) (s : sym) (on : val) (args : list val) : D := Meaning.call_method s on args.
@@ -113,7 +113,7 @@ Definition apply_ (T : table) (f : val) (args : list val) : D :=
 
 (** An object of a class of the code made: one of a class written inside a method keeps
     the variables in scope where it is made. *)
-Definition construct_ (T : table) (cls : string) (kept : scope) (vs : list val) : D :=
+Definition new_ (T : table) (cls : string) (kept : scope) (vs : list val) : D :=
   r <~ oop (ObjNew cls (fields_of T cls ++ if is_local cls then [(scope_field, scope_val kept)] else [])) ;;
   _ <~ ocall (Init cls) (VList (vref cls r :: vs)) ;;
   oret (vref cls r).
@@ -122,21 +122,21 @@ Definition init_ (T : table) (cls : string) (this : val) (vs : list val) : D := 
 
 (** ** What a unit was given to keep *)
 
-Definition found (sc : scope) (k : string) : val := match lookup sc k with Some v => v | None => VUnit end.
+Definition captured_value (sc : scope) (k : string) : val := match lookup sc k with Some v => v | None => VUnit end.
 
-Definition sought (T : table) (sc : scope) (k : string) : D :=
+Definition get_captured (T : table) (sc : scope) (k : string) : D :=
   match lookup sc k with
   | Some v => Meaning.held v
   | None => stuck ("a variable that is not in scope: " ++ k)
   end.
 
-Definition assign_sought (T : table) (sc : scope) (k : string) (v : val) : D :=
+Definition set_captured (T : table) (sc : scope) (k : string) (v : val) : D :=
   match lookup sc k with
   | Some x => set_var T x v
   | None => stuck ("an assignment to what is no variable: " ++ k)
   end.
 
-Definition call_sought (T : table) (sc : scope) (k : string) (vs : list val) : D :=
+Definition call_captured (T : table) (sc : scope) (k : string) (vs : list val) : D :=
   match lookup sc k with
   | Some (VCode (Fn d sc' group)) =>
       if existsb by_name (params d) then stuck "an argument taken unevaluated, given evaluated"
@@ -145,7 +145,7 @@ Definition call_sought (T : table) (sc : scope) (k : string) (vs : list val) : D
   | None => stuck ("a function that is not in scope: " ++ k)
   end.
 
-Definition function_sought (T : table) (sc : scope) (k : string) : D :=
+Definition captured_function (T : table) (sc : scope) (k : string) : D :=
   match lookup sc k with
   | Some (VCode c) => oret (VCode c)
   | _ => stuck ("a function value that is not in scope: " ++ k)
@@ -153,13 +153,13 @@ Definition function_sought (T : table) (sc : scope) (k : string) : D :=
 
 (** ** Control *)
 
-Definition return_ (T : table) (v : val) (from : string) : D := Ret (Brk v from).
+Definition return_from (T : table) (v : val) (from : string) : D := Ret (Brk v from).
 Definition rethrow (T : table) (x : exn) : D := othrow x.
-Definition no_case (T : table) : D := othrow (Machine.Other "scala.MatchError").
+Definition match_error (T : table) : D := othrow (Machine.Other "scala.MatchError").
 
 (** ** Patterns *)
 
-Definition isa (T : table) (v : val) (t : ty) : D :=
+Definition type_test (T : table) (v : val) (t : ty) : D :=
   match instance T Library.supers v t with
   | Some b => oret (VBool b)
   | None => stuck "a pattern on a type that is not a class"

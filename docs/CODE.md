@@ -63,20 +63,35 @@ call of it may do anything (section 6).
 
 ## 4. Statements
 
-| Form | Meaning |
+Statements are in let-normal form (A-normal form; monadic normal form): the operands of an operation are atoms,
+and the order of evaluation is the order of `Bind`. The names are those of the literature.
+
+| Form | Meaning | Name from |
+|---|---|---|
+| `Return a` | the value of `a` | the unit of a monad |
+| `Bind x p next` | run `p`; with its result as `x`, run `next` | the bind of a monad |
+| `Let x a next` | with the value of `a` as `x`, run `next` | `let` of a value |
+| `Op p` | the operation `p` | an operation of an effect |
+| `If a yes no` | `yes` if `a` is true, `no` if it is false | |
+| `Unapply n a names found missed` | take the result `a` of an extractor apart into `n` parts; `found` with the parts as `names`, or `missed` | Scala's `unapply` |
+| `Join x shared next`, `Jump x` | `shared` under the name `x`; `Jump x` in `next` runs it (the cases of a `match` that share a body) | join points |
+| `Fun names body` | the parameters of the unit as `names`, then `body` | |
+| `Try body handler finalizer` | `try`, with what handles an exception and what runs last | |
+| `While c body` | `while` | |
+| `CallByName s on targs args` | a call of a definition from outside that takes some arguments by name; each argument is an atom or a statement | Scala's by-name parameters |
+| `Abort why` | code with no meaning here: anything may happen | Dijkstra's `abort` |
+
+Atoms: `AVar` (a local), `AVal` (a value), `AList`, `AClosure` (a function value with the variables it
+captures), `AThunk` (a by-name argument), `ACaptured` (a captured variable).
+
+Operations (`Ir.prim`), by group:
+
+| Group | Operations |
 |---|---|
-| `Give a` | the value of `a` |
-| `Bind x p next` | run `p`; with its result as `x`, run `next` |
-| `Let x a next` | with the value of `a` as `x`, run `next` |
-| `Do p` | the operation `p` |
-| `Truth a yes no` | `yes` if `a` is true, `no` if it is false |
-| `Unapply n a names found missed` | take the result `a` of an extractor apart into `n` parts; `found` with the parts as `names`, or `missed` |
-| `Share x shared next`, `Use x` | a statement used at several places of `next` (the cases of a `match` that share a body) |
-| `Given names body` | the arguments of the unit as `names`, then `body` |
-| `Handle body handler last` | `try`, with what handles an exception and what runs last |
-| `While c body` | `while` |
-| `OutLazy s on targs args` | a call of a definition from outside that takes some arguments unevaluated; each argument is an atom or a statement |
-| `Stuck why` | code with no meaning here |
+| calls | `PCallMethod` (a method of the code), `PCallExtern` (a definition from outside), `PCallOverride` (a method declared outside that an object of the code may override), `PApply` (a function value), `PNew`, `PInit`, `PCallCaptured` |
+| comparisons, types | `PEq`, `PNe`, `PRefEq` (`eq`), `PInstanceOf`, `PCast`, `PTypeTest` (a type pattern) |
+| fields, variables | `PGetField`, `PSetField`, `PNewVar`, `PGetVar`, `PSetVar`, `PGetCaptured`, `PSetCaptured`, `PCapturedFunction`, `PModule` (an `object`) |
+| control | `PReturnFrom` (Scala's `return`, with the method it leaves), `PRethrow`, `PMatchError` |
 
 Example, from `ox.internal.ThreadHerd`:
 
@@ -88,34 +103,36 @@ private def assertOnOwnerThread(): Unit =
 
 ```coq
 Definition m_ThreadHerd_assertOnOwnerThread_86 : stmt :=
-  Given []
+  Fun []
     (Bind "current_2"
        (Bind "on_1"
-          (Do (POut (Member "java.lang" "Thread" "") (AVal VUnit) [] []))
-        (Do (POut (Member "java.lang.Thread$" "currentThread" ":java.lang.Thread") (AVar "on_1") [] [])))
+          (Op (PCallExtern (Member "java.lang" "Thread" "") (AVal VUnit) [] []))
+        (Op (PCallExtern (Member "java.lang.Thread$" "currentThread" ":java.lang.Thread") (AVar "on_1") [] [])))
      (Bind "test_4"
         (Bind "arg_3"
-           (Do (PGetField (AVar "this") "herdOwner"))
-         (Do (PNe (AVar "current_2") (AVar "arg_3"))))
-      (Truth (AVar "test_4")
+           (Op (PGetField (AVar "this") "herdOwner"))
+         (Op (PNe (AVar "current_2") (AVar "arg_3"))))
+      (If (AVar "test_4")
          (Bind "arg_5"
-            (Do (POut (Member "java.lang.IllegalStateException" "<init>" "...") (AVal VUnit) [] [(AVal (vstr "..."))]))
-          (Do (POut (Member "<special-ops>" "throw" "java.lang.Throwable:scala.Nothing") (AVal VUnit) []
+            (Op (PCallExtern (Member "java.lang.IllegalStateException" "<init>" "...") (AVal VUnit) []
+                   [(AVal (vstr "..."))]))
+          (Op (PCallExtern (Member "<special-ops>" "throw" "java.lang.Throwable:scala.Nothing") (AVal VUnit) []
                  [(AVar "arg_5")])))
-         (Give (AVal VUnit))))).
+         (Return (AVal VUnit))))).
 ```
 
 ## 5. Step function
 
-`Ir.step : config -> move` (`FrFlow/Code/Ir.v`). A configuration is at one of: a statement to run, an
-operation whose operands are evaluated, a result to hand back, or the arguments of an `OutLazy` call being
-evaluated in turn. A move is one of:
+`Ir.step : config -> move` (`FrFlow/Code/Ir.v`) is an abstract machine in the CEK style. A configuration is
+an environment, a focus and a continuation (a list of frames). The focus is one of: a statement to evaluate
+(`Eval`), an operation whose operands are evaluated (`Exec`), a result to continue with (`Cont`), or the
+arguments of a `CallByName` call being evaluated in turn (`Args`). A move is one of:
 
 | Move | Meaning |
 |---|---|
 | `Tau c` | the next configuration is `c`; no operation is run |
-| `Runs p k` | the program `p` of machine operations is run; the next configuration is `k` of its result |
-| `Ends o` | the unit ends with the result `o` |
+| `Eff p k` | the program `p` of machine operations is run; the next configuration is `k` of its result |
+| `Halt o` | the unit ends with the result `o` |
 
 Rules:
 
@@ -127,7 +144,7 @@ Rules:
    that environment. A local is therefore in scope where the code binds it and nowhere else, and the
    configuration at the head of a `while` loop is the same at every turn.
 4. A step that needs a value of a form it does not have (a condition that is no truth value, a name of nothing
-   shared) runs `stuck`, which is the operation `Chaos`.
+   joined) aborts: it runs `stuck`, which is the operation `Chaos`.
 
 `Ir.exec c` is the configuration `c` run step after step, as one program (`Iter`). The machine (section 8)
 runs it among the programs of other threads.
@@ -148,7 +165,7 @@ Function values. `d` is the function's definition with the name of its unit in t
 of a function's unit is the class the function is written in together with the function's local name; a local
 name is unique within a file, and a class is in one file.
 
-A unit begins in the configuration `Ir.begun`: the object as the local `this`, the kept scope, the arguments,
+A unit begins in the configuration `Ir.initial`: the object as the local `this`, the kept scope, the arguments,
 and no frame. A method and an initialiser read the kept scope of their object first (`Prims.captured`); only
 an object of a class written inside a method has one.
 

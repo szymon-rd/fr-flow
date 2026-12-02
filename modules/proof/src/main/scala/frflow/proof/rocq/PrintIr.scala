@@ -33,14 +33,14 @@ final class PrintIr(stubs: Map[Datum, String]):
     s"${listed(k.entries.map((key, v) => s"(${text(key)}, ${atom(v)})"))} ${k.rest.isDefined}"
 
   def atom(v: V): String = v match
-    case V.Var(x)            => s"(AVar ${text(x)})"
-    case V.Const(c)          => s"(AVal ${constant(c)})"
-    case V.Unit              => "(AVal VUnit)"
-    case V.Module(n)         => s"(AVal (VObj (Module ${text(n)})))"
-    case V.Many(vs)          => s"(AMany ${listed(vs.map(atom))})"
-    case V.Function(stub, k) => s"(AFn ${stubs(stub)} ${kept(k)})"
-    case V.ByName(unit, k)   => s"(AByName ${sym(unit)} ${kept(k)})"
-    case V.Found(_, key)     => s"(AFound ${text(key)})"
+    case V.Var(x)           => s"(AVar ${text(x)})"
+    case V.Const(c)         => s"(AVal ${constant(c)})"
+    case V.Unit             => "(AVal VUnit)"
+    case V.Module(n)        => s"(AVal (VObj (Module ${text(n)})))"
+    case V.ListOf(vs)       => s"(AList ${listed(vs.map(atom))})"
+    case V.Closure(stub, k) => s"(AClosure ${stubs(stub)} ${kept(k)})"
+    case V.Thunk(unit, k)   => s"(AThunk ${sym(unit)} ${kept(k)})"
+    case V.Captured(_, key) => s"(ACaptured ${text(key)})"
 
   private def ty(t: Datum): String = PrintData(t, 0).linesIterator.map(_.trim).mkString(" ")
 
@@ -56,20 +56,21 @@ final class PrintIr(stubs: Map[Datum, String]):
     case Arg.Scope(k)  => kept(k)
     case other         => throw IllegalArgumentException(s"FrFlow bug: no argument on a line in $other")
 
-  private val named: Map[String, String] = Map("out" -> "POut", "own" -> "POwn", "eq_" -> "PEq", "ne_" -> "PNe",
-    "same_" -> "PSame", "is_instance" -> "PIsInstance", "as_instance" -> "PAsInstance", "isa" -> "PIsa",
-    "held" -> "PHeld", "get_field" -> "PGetField", "set_field" -> "PSetField", "call_method" -> "PCallMethod",
-    "module_obj" -> "PModuleObj", "new_var" -> "PNewVar", "set_var" -> "PSetVar", "apply_" -> "PApply",
-    "construct_" -> "PConstruct", "init_" -> "PInit", "return_" -> "PReturn", "no_case" -> "PNoCase")
+  private val named: Map[String, String] = Map("call_extern" -> "PCallExtern", "call_override" -> "PCallOverride",
+    "eq_" -> "PEq", "ne_" -> "PNe", "ref_eq" -> "PRefEq", "instance_of" -> "PInstanceOf", "cast" -> "PCast",
+    "type_test" -> "PTypeTest",
+    "get_var" -> "PGetVar", "get_field" -> "PGetField", "set_field" -> "PSetField", "call_method" -> "PCallMethod",
+    "module_obj" -> "PModule", "new_var" -> "PNewVar", "set_var" -> "PSetVar", "apply_" -> "PApply",
+    "new_" -> "PNew", "init_" -> "PInit", "return_from" -> "PReturnFrom", "match_error" -> "PMatchError")
 
   /** An operation: the ones on a variable the unit was given name the variable alone, and `rethrow` the name
     * of what was thrown.
     */
   private def prim(name: String, args: List[Arg]): String = (name, args) match
-    case ("sought", List(_, key))               => s"PSought ${given_(key)}"
-    case ("assign_sought", List(_, key, v))     => s"PAssignSought ${given_(key)} ${given_(v)}"
-    case ("call_sought", List(_, key, vs))      => s"PCallSought ${given_(key)} ${given_(vs)}"
-    case ("function_sought", List(_, key))      => s"PFunctionSought ${given_(key)}"
+    case ("get_captured", List(_, key))               => s"PGetCaptured ${given_(key)}"
+    case ("set_captured", List(_, key, v))     => s"PSetCaptured ${given_(key)} ${given_(v)}"
+    case ("call_captured", List(_, key, vs))      => s"PCallCaptured ${given_(key)} ${given_(vs)}"
+    case ("captured_function", List(_, key))      => s"PCapturedFunction ${given_(key)}"
     case ("rethrow", List(Arg.Val(V.Var(x))))   => s"PRethrow ${text(x)}"
     case _                                      =>
       val constructor = named.getOrElse(name, throw IllegalArgumentException(s"FrFlow bug: no operation $name"))
@@ -90,23 +91,23 @@ final class PrintIr(stubs: Map[Datum, String]):
   private def then_(head: List[String], next: P): List[String] = head ::: enclosed(apply(next))
 
   def apply(p: P): List[String] = p match
-    case P.Give(v)                    => List(s"Give ${atom(v)}")
-    case P.Bind(x, of, next)          => then_(applied(s"Bind ${text(x)}", List(apply(of))), next)
-    case P.Let(x, v, next)            => then_(List(s"Let ${text(x)} ${atom(v)}"), next)
+    case P.Return(v)           => List(s"Return ${atom(v)}")
+    case P.Bind(x, of, next)   => then_(applied(s"Bind ${text(x)}", List(apply(of))), next)
+    case P.Let(x, v, next)     => then_(List(s"Let ${text(x)} ${atom(v)}"), next)
     case P.Op("while_", List(Arg.Prog(c), Arg.Prog(body))) => applied("While", List(apply(c), apply(body)))
-    case P.Op("out_lazy", List(s, on, targs, Arg.Lazily(each))) =>
-      s"OutLazy ${given_(s)} ${given_(on)} ${given_(targs)}" :: in(lazily(each))
-    case P.Op(name, args)             => List(s"Do (${prim(name, args)})")
-    case P.Truth(v, yes, no)          => applied(s"Truth ${atom(v)}", List(apply(yes), apply(no)))
-    case P.Parts(P.Op("unapplied", List(n, v)), names, found, missed) =>
+    case P.Op("call_by_name", List(s, on, targs, Arg.Lazily(each))) =>
+      s"CallByName ${given_(s)} ${given_(on)} ${given_(targs)}" :: in(lazily(each))
+    case P.Op(name, args)      => List(s"Op (${prim(name, args)})")
+    case P.If(v, yes, no)      => applied(s"If ${atom(v)}", List(apply(yes), apply(no)))
+    case P.Unapply(P.Op("unapplied", List(n, v)), names, found, missed) =>
       applied(s"Unapply ${given_(n)} ${given_(v)} ${listed(names.map(text))}", List(apply(found), apply(missed)))
-    case P.Parts(other, _, _, _)      => throw IllegalArgumentException(s"FrFlow bug: parts of $other")
-    case P.Share(x, shared, next)     => then_(applied(s"Share ${text(x)}", List(apply(shared))), next)
-    case P.Use(x)                     => List(s"Use ${text(x)}")
-    case P.Stuck(why)                 => List(s"Stuck ${text(why)}")
-    case P.Given(names, body)         => applied(s"Given ${listed(names.map(text))}", List(apply(body)))
-    case P.Handle(body, handler, last) => "Handle" :: in(enclosed(apply(body))) ::: in(handled(handler)) :::
-      in(last.fold(List("None"))(l => enclosed("Some" :: in(enclosed(apply(l))))))
+    case P.Unapply(other, _, _, _) => throw IllegalArgumentException(s"FrFlow bug: parts of $other")
+    case P.Join(x, shared, next)   => then_(applied(s"Join ${text(x)}", List(apply(shared))), next)
+    case P.Jump(x)             => List(s"Jump ${text(x)}")
+    case P.Abort(why)          => List(s"Abort ${text(why)}")
+    case P.Fun(names, body)    => applied(s"Fun ${listed(names.map(text))}", List(apply(body)))
+    case P.Try(body, handler, finalizer) => "Try" :: in(enclosed(apply(body))) ::: in(handled(handler)) :::
+      in(finalizer.fold(List("None"))(l => enclosed("Some" :: in(enclosed(apply(l))))))
 
   private def handled(handler: Option[Handler]): List[String] = handler.fold(List("None"))(h =>
     enclosed(s"Some (${text(h.thrown)}, ${text(h.value)}," :: in(apply(h.body)) ::: List(")")))

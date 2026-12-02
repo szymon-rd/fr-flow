@@ -11,19 +11,19 @@ private[staged] trait StagePatterns extends StageCalls:
 
   /** The cases in order: the first whose pattern takes the value and whose guard holds. */
   def matched(v: V, cases: List[Tree])(using Env): P =
-    tryEach(v, cases, op("no_case"))
+    tryEach(v, cases, op("match_error"))
 
   private def tryEach(v: V, cases: List[Tree], none: P)(using e: Env): P = cases match
     case Nil                            => none
     case CaseDef(p, guard, body) :: rest =>
       val next = e.names.fresh("next")
-      val here = (inner: Env) => guarded(guard, body, P.Use(next))(using inner)
-      P.Share(next, tryEach(v, rest, none), taken(p, v, P.Use(next))(here))
-    case _                              => P.Stuck("a case that is no case")
+      val here = (inner: Env) => guarded(guard, body, P.Jump(next))(using inner)
+      P.Join(next, tryEach(v, rest, none), taken(p, v, P.Jump(next))(here))
+    case _                              => P.Abort("a case that is no case")
 
   private def guarded(guard: Option[Tree], body: Tree, otherwise: P)(using Env): P = guard match
     case None    => expr(body)
-    case Some(g) => bind(expr(g), "guard")(b => P.Truth(b, expr(body), otherwise))
+    case Some(g) => bind(expr(g), "guard")(b => P.If(b, expr(body), otherwise))
 
   /** A pattern on a value: `hit` in the scope it leaves where it takes the value,
     * `miss` where it does not.
@@ -31,25 +31,28 @@ private[staged] trait StagePatterns extends StageCalls:
   private def taken(p: Tree, v: V, miss: P)(hit: Env => P)(using e: Env): P = p match
     case Wildcard                        => hit(e)
     case Bind(s, inner)                  => taken(inner, v, miss)(after => hit(after.having(s.key, Bound.Plain(v))))
-    case Literal(Of("CFloat" | "CDouble", _)) => P.Stuck("a floating-point constant in a pattern")
+    case Literal(Of("CFloat" | "CDouble", _)) => P.Abort("a floating-point constant in a pattern")
     case Literal(c)                      => tested(op("eq_", value(v), value(constantOf(c))), miss)(hit(e))
-    case TypeTest(inner, ty)             => tested(op("isa", value(v), Arg.Type(ty)), miss)(taken(inner, v, miss)(hit))
-    case Typed(inner, ty)                => tested(op("isa", value(v), Arg.Type(ty)), miss)(taken(inner, v, miss)(hit))
+    case TypeTest(inner, ty)             => typeTested(v, ty, miss)(taken(inner, v, miss)(hit))
+    case Typed(inner, ty)                => typeTested(v, ty, miss)(taken(inner, v, miss)(hit))
     case Alternatives(ps)                =>
       val found = e.names.fresh("found")
-      P.Share(found, hit(e), ps.foldRight(miss)((q, otherwise) => taken(q, v, otherwise)(_ => P.Use(found))))
+      P.Join(found, hit(e), ps.foldRight(miss)((q, otherwise) => taken(q, v, otherwise)(_ => P.Jump(found))))
     case u: Unapply                      => unapplied(u, v, miss)(hit)
     case Ident(s)                        =>
       bind(ident(s, Nil, Nil), "same")(x => tested(op("eq_", value(v), value(x)), miss)(hit(e)))
     case Select(on, s)                   =>
       bind(select(expr(on), s, Nil, Nil), "same")(x => tested(op("eq_", value(v), value(x)), miss)(hit(e)))
-    case _                               => P.Stuck("a pattern of a form with no meaning here")
+    case _                               => P.Abort("a pattern of a form with no meaning here")
 
   private def constantOf(c: Datum): V = c match
     case Of("CUnit", _) => V.Unit
     case _              => V.Const(c)
 
-  private def tested(test: P, miss: P)(hit: => P)(using Env): P = bind(test, "is")(b => P.Truth(b, hit, miss))
+  private def tested(test: P, miss: P)(hit: => P)(using Env): P = bind(test, "is")(b => P.If(b, hit, miss))
+
+  private def typeTested(v: V, ty: Datum, miss: P)(hit: => P)(using Env): P =
+    tested(op("type_test", value(v), Arg.Type(ty)), miss)(hit)
 
   /** An extractor's pattern: the extractor is called on the value, and what it gives is taken apart. */
   private def unapplied(u: Unapply, v: V, miss: P)(hit: Env => P)(using e: Env): P =
@@ -58,7 +61,7 @@ private[staged] trait StagePatterns extends StageCalls:
       val names = ps.map(_ => e.names.fresh("part"))
       val each = ps.zip(names).foldRight(hit)((part, rest) => after =>
         taken(part._1, V.Var(part._2), miss)(rest)(using after))
-      P.Parts(op("unapplied", Arg.Count(ps.size), value(r)), names, each(e), miss)
+      P.Unapply(op("unapplied", Arg.Count(ps.size), value(r)), names, each(e), miss)
     }
 
   /** A handler's pattern that takes whatever is thrown: `_: Throwable`, named or not. */
@@ -83,13 +86,13 @@ private[staged] trait StagePatterns extends StageCalls:
       val (thrown, held) = (e.names.fresh("thrown"), e.names.fresh("caught"))
       Handler(thrown, held, handled(V.Var(held), t.cases, op("rethrow", variable(thrown))))
     }
-    P.Handle(expr(t.body), handler, t.last.map(expr))
+    P.Try(expr(t.body), handler, t.last.map(expr))
 
   private def handled(v: V, cases: List[Tree], none: P)(using e: Env): P = cases match
     case Nil                                => none
     case CaseDef(p, guard, body) :: rest    =>
       val next = e.names.fresh("next")
-      val here = (inner: Env) => guarded(guard, body, P.Use(next))(using inner)
-      P.Share(next, handled(v, rest, none),
-        if takesAll(p) then here(namedAll(p, v, e)) else taken(p, v, P.Use(next))(here))
-    case _                                  => P.Stuck("a handler that is no case")
+      val here = (inner: Env) => guarded(guard, body, P.Jump(next))(using inner)
+      P.Join(next, handled(v, rest, none),
+        if takesAll(p) then here(namedAll(p, v, e)) else taken(p, v, P.Jump(next))(here))
+    case _                                  => P.Abort("a handler that is no case")
