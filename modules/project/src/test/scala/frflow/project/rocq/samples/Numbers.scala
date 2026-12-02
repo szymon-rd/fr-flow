@@ -34,6 +34,13 @@ final class Numbers:
       row = row + 1
     total
 
+  def larger(a: Int, b: Int): Int = if a > b then a else b
+
+  def countUp(n: Int): Int =
+    var i = 0
+    while i < n do i = i + 1
+    i
+
   def signOf(n: Int): Int = if n < 0 then -1 else if n == 0 then 0 else 1
 
   def either(a: Boolean, b: Boolean): Boolean = (a || b) && !(a && b)

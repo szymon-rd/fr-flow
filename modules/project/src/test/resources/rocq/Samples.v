@@ -1,4 +1,4 @@
-(** Statements: 48 units. Not read into a statement: 0. *)
+(** Statements: 50 units. Not read into a statement: 0. *)
 
 From Stdlib Require Import String List ZArith.
 Require Import FrFlow.Jvm.Machine.
@@ -564,7 +564,31 @@ Definition m_Numbers_triangle_33 : func :=
                (Op (PSetVar (AVar "row_3") (AVar "value_13")))))))
        (Op (PGetVar (AVar "total_2")))))).
 
-Definition m_Numbers_signOf_34 : func :=
+Definition m_Numbers_larger_34 : func :=
+  Func ["a_1"; "b_2"]
+    (Bind "test_3"
+       (Op (PCallExtern (Member "scala.Int" ">" "scala.Int:scala.Boolean") (AVar "a_1") [] [(AVar "b_2")]))
+     (If (AVar "test_3")
+        (Return (AVar "a_1"))
+        (Return (AVar "b_2")))).
+
+Definition m_Numbers_countUp_35 : func :=
+  Func ["n_1"]
+    (Bind "i_2"
+       (Op (PNewVar "<var>:scala.Int" (AVal (vint (0)%Z))))
+     (Bind "_"
+        (While
+           (Bind "on_3"
+              (Op (PGetVar (AVar "i_2")))
+            (Op (PCallExtern (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "on_3") [] [(AVar "n_1")])))
+           (Bind "value_5"
+              (Bind "on_4"
+                 (Op (PGetVar (AVar "i_2")))
+               (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_4") [] [(AVal (vint (1)%Z))])))
+            (Op (PSetVar (AVar "i_2") (AVar "value_5")))))
+      (Op (PGetVar (AVar "i_2"))))).
+
+Definition m_Numbers_signOf_36 : func :=
   Func ["n_1"]
     (Bind "test_2"
        (Op (PCallExtern (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "n_1") [] [(AVal (vint (0)%Z))]))
@@ -576,7 +600,7 @@ Definition m_Numbers_signOf_34 : func :=
             (Return (AVal (vint (0)%Z)))
             (Return (AVal (vint (1)%Z))))))).
 
-Definition m_Numbers_either_35 : func :=
+Definition m_Numbers_either_37 : func :=
   Func ["a_1"; "b_2"]
     (Bind "on_3"
        (If (AVar "a_1")
@@ -590,7 +614,7 @@ Definition m_Numbers_either_35 : func :=
          (Op (PCallExtern (Member "scala.Boolean" "unary_!" ":scala.Boolean") (AVar "on_4") [] [])))
         (Return (AVal (VBool false))))).
 
-Definition init_Pair_new_36 : func :=
+Definition init_Pair_new_38 : func :=
   Func ["left_1"; "right_2"]
     (Bind "_"
        (Op (PSetField (AVar "this") "left" (AVar "left_1")))
@@ -598,7 +622,7 @@ Definition init_Pair_new_36 : func :=
         (Op (PSetField (AVar "this") "right" (AVar "right_2")))
       (Return (AVal VUnit)))).
 
-Definition m_Pair_bump_37 : func :=
+Definition m_Pair_bump_39 : func :=
   Func []
     (Bind "on_2"
        (Bind "on_1"
@@ -610,7 +634,7 @@ Definition m_Pair_bump_37 : func :=
          (Op (PCallMethod (Member "frflow.project.rocq.samples.Counter" "increment" "scala.Int:scala.Int") (AVar "on_3") [(AVal (vint (2)%Z))])))
       (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "arg_4")])))).
 
-Definition m_Pair_same_38 : func :=
+Definition m_Pair_same_40 : func :=
   Func []
     (Bind "left_1"
        (Op (PGetField (AVar "this") "left"))
@@ -618,11 +642,11 @@ Definition m_Pair_same_38 : func :=
         (Op (PGetField (AVar "this") "right"))
       (Op (PRefEq (AVar "left_1") (AVar "arg_2"))))).
 
-Definition init_Scenarios_new_39 : func :=
+Definition init_Scenarios_new_41 : func :=
   Func []
     (Return (AVal VUnit)).
 
-Definition m_Scenarios_counters_40 : func :=
+Definition m_Scenarios_counters_42 : func :=
   Func []
     (Bind "pair_3"
        (Bind "arg_1"
@@ -644,7 +668,7 @@ Definition m_Scenarios_counters_40 : func :=
           (Op (PCallMethod (Member "frflow.project.rocq.samples.Counter" "current" ":scala.Int") (AVar "on_8") [])))
        (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_7") [] [(AVar "arg_9")]))))).
 
-Definition m_Scenarios_sharing_41 : func :=
+Definition m_Scenarios_sharing_43 : func :=
   Func []
     (Bind "one_1"
        (Op (PNew "frflow.project.rocq.samples.Counter" [] false [(AVal (vint (1)%Z))]))
@@ -660,7 +684,7 @@ Definition m_Scenarios_sharing_41 : func :=
             (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "bumped_3") [] [(AVar "arg_5")])))
            (Return (AVal (vint (0)%Z)))))))).
 
-Definition m_Scenarios_banking_42 : func :=
+Definition m_Scenarios_banking_44 : func :=
   Func []
     (Bind "a_1"
        (Op (PNew "frflow.project.rocq.samples.Account" [] false [(AVal (vint (100)%Z))]))
@@ -702,7 +726,7 @@ Definition m_Scenarios_banking_42 : func :=
               (Op (PCallExtern (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_16") [] [(AVal (vint (1000000)%Z))])))
            (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_15") [] [(AVar "arg_17")]))))))))).
 
-Definition m_Scenarios_draining_43 : func :=
+Definition m_Scenarios_draining_45 : func :=
   Func []
     (Bind "a_1"
        (Op (PNew "frflow.project.rocq.samples.Account" [] false [(AVal (vint (50)%Z))]))
@@ -736,7 +760,7 @@ Definition m_Scenarios_draining_43 : func :=
               (Op (PCallExtern (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_14") [] [(AVal (vint (10000000)%Z))])))
            (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_13") [] [(AVar "arg_15")]))))))))).
 
-Definition m_Scenarios_computing_44 : func :=
+Definition m_Scenarios_computing_46 : func :=
   Func []
     (Bind "n_1"
        (Op (PNew "frflow.project.rocq.samples.Numbers" [] false []))
@@ -774,7 +798,7 @@ Definition m_Scenarios_computing_44 : func :=
           (Op (PCallExtern (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "truths_5") [] [(AVal (vint (100000)%Z))]))
         (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_14") [] [(AVar "arg_15")])))))).
 
-Definition m_Scenarios_wrapping_45 : func :=
+Definition m_Scenarios_wrapping_47 : func :=
   Func []
     (Bind "n_1"
        (Op (PNew "frflow.project.rocq.samples.Numbers" [] false []))
@@ -784,7 +808,7 @@ Definition m_Scenarios_wrapping_45 : func :=
          (Op (PCallMethod (Member "frflow.project.rocq.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") (AVar "n_1") [(AVal (vint (-3)%Z)); (AVal (vint (31)%Z))]))
        (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_2") [] [(AVar "arg_3")]))))).
 
-Definition m_Scenarios_edges_46 : func :=
+Definition m_Scenarios_edges_48 : func :=
   Func []
     (Bind "e_1"
        (Op (PNew "frflow.project.rocq.samples.Edges" [] false []))
@@ -808,13 +832,13 @@ Definition m_Scenarios_edges_46 : func :=
           (Op (PCallExtern (Member "scala.Int" "*" "scala.Int:scala.Int") (AVar "on_9") [] [(AVal (vint (100000)%Z))])))
        (Op (PCallExtern (Member "scala.Int" "+" "scala.Int:scala.Int") (AVar "on_8") [] [(AVar "arg_10")]))))).
 
-Definition m_Scenarios_naming_47 : func :=
+Definition m_Scenarios_naming_49 : func :=
   Func []
     (Bind "on_1"
        (Op (PNew "frflow.project.rocq.samples.Edges" [] false []))
      (Op (PCallMethod (Member "frflow.project.rocq.samples.Edges" "overloads" ":scala.Int") (AVar "on_1") []))).
 
-Definition m_Scenarios_ordering_48 : func :=
+Definition m_Scenarios_ordering_50 : func :=
   Func []
     (Bind "on_1"
        (Op (PNew "frflow.project.rocq.samples.Edges" [] false []))
@@ -849,19 +873,21 @@ Definition Code_units : units := Units
     if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_power_31 else
     if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "gcd" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_gcd_32 else
     if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "triangle" "scala.Int:scala.Int") then Some m_Numbers_triangle_33 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "signOf" "scala.Int:scala.Int") then Some m_Numbers_signOf_34 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") then Some m_Numbers_either_35 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Pair" "bump" ":scala.Int") then Some m_Pair_bump_37 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Pair" "same" ":scala.Boolean") then Some m_Pair_same_38 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "counters" ":scala.Int") then Some m_Scenarios_counters_40 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "sharing" ":scala.Int") then Some m_Scenarios_sharing_41 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "banking" ":scala.Int") then Some m_Scenarios_banking_42 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "draining" ":scala.Int") then Some m_Scenarios_draining_43 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "computing" ":scala.Int") then Some m_Scenarios_computing_44 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "wrapping" ":scala.Int") then Some m_Scenarios_wrapping_45 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "edges" ":scala.Int") then Some m_Scenarios_edges_46 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "naming" ":scala.Int") then Some m_Scenarios_naming_47 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "ordering" ":scala.Int") then Some m_Scenarios_ordering_48 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "larger" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_larger_34 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "countUp" "scala.Int:scala.Int") then Some m_Numbers_countUp_35 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "signOf" "scala.Int:scala.Int") then Some m_Numbers_signOf_36 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") then Some m_Numbers_either_37 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Pair" "bump" ":scala.Int") then Some m_Pair_bump_39 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Pair" "same" ":scala.Boolean") then Some m_Pair_same_40 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "counters" ":scala.Int") then Some m_Scenarios_counters_42 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "sharing" ":scala.Int") then Some m_Scenarios_sharing_43 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "banking" ":scala.Int") then Some m_Scenarios_banking_44 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "draining" ":scala.Int") then Some m_Scenarios_draining_45 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "computing" ":scala.Int") then Some m_Scenarios_computing_46 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "wrapping" ":scala.Int") then Some m_Scenarios_wrapping_47 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "edges" ":scala.Int") then Some m_Scenarios_edges_48 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "naming" ":scala.Int") then Some m_Scenarios_naming_49 else
+    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "ordering" ":scala.Int") then Some m_Scenarios_ordering_50 else
     None)
   (fun cls =>
     if String.eqb cls "frflow.project.rocq.samples.Account" then Some init_Account_new_1 else
@@ -870,8 +896,8 @@ Definition Code_units : units := Units
     if String.eqb cls "frflow.project.rocq.samples.Counter" then Some init_Counter_new_16 else
     if String.eqb cls "frflow.project.rocq.samples.Edges" then Some init_Edges_new_20 else
     if String.eqb cls "frflow.project.rocq.samples.Numbers" then Some init_Numbers_new_29 else
-    if String.eqb cls "frflow.project.rocq.samples.Pair" then Some init_Pair_new_36 else
-    if String.eqb cls "frflow.project.rocq.samples.Scenarios" then Some init_Scenarios_new_39 else
+    if String.eqb cls "frflow.project.rocq.samples.Pair" then Some init_Pair_new_38 else
+    if String.eqb cls "frflow.project.rocq.samples.Scenarios" then Some init_Scenarios_new_41 else
     None)
   (fun s =>
     None)

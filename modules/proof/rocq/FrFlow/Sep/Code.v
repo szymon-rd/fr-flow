@@ -57,6 +57,11 @@ Section code.
     ▷ wpc t (stepped (Ir.skip T n c) k) E Φ ⊢ wpc t (Iter (Ir.turn T) c k) E Φ.
   Proof. iIntros "H". iApply (wpc_skip n). by iApply wpc_step. Qed.
 
+  (** A variable of a method read: the read of the object that holds it. *)
+  Lemma held_var (c : string) (r : nat) :
+    is_var c = true → Meaning.held (VObj (Ref c r)) = oop (ObjGet r var_field).
+  Proof. intros Hvar. unfold Meaning.held. by rewrite Hvar. Qed.
+
   (** A call: the statement the code has for it. *)
   Lemma wpc_call {A} t (c : code) arg (k : Machine.res code obj → prog A) E Φ :
     ▷ wpc t (pbind (Conforms.run known c arg) k) E Φ ⊢ wpc t (Call c arg k) E Φ.
@@ -88,6 +93,19 @@ Ltac wpc_steps T known named :=
       end
   end.
 
+(** The steps that only move data, and no step after them: the goal is left at the configuration they reach.
+    At a loop that is its head (`Ir.While`), where what holds at each turn is said. *)
+Ltac wpc_skips T known named :=
+  lazymatch goal with
+  | |- environments.envs_entails _ (wpP _ _ _ (Iter (Ir.turn T) ?c ?k) _ _) =>
+      let skipped := ir_skipped T c in
+      lazymatch skipped with
+      | (true, ?c') =>
+          iApply (wpc_skip T known named 400);
+          lazymatch goal with |- context [Ir.skip T 400 ?c0] => change (Ir.skip T 400 c0) with c' end
+      end
+  end.
+
 (** The program an operation of a statement is, computed to what it does first. Arithmetic, and what a proof
     is asked of a value, stay as they are. *)
 Ltac wpc_op :=
@@ -97,6 +115,9 @@ Ltac wpc_op :=
         Z.modulo Z.pow wrap Meaning.implemented Meaning.held Meaning.equal val_eqb Meaning.volatile] in p in
       change (pbind p f) with (pbind p' f); cbn [pbind]
   end.
+
+(** A read of a variable of a method (`PGetVar`), as the read of the field of the object that holds it. *)
+Ltac wpc_var := rewrite held_var; [| reflexivity]; cbn [oop pbind].
 
 (** An operation of the machine with what follows it: the operation alone, for its rule, then the rest. *)
 Ltac wpc_vis :=
