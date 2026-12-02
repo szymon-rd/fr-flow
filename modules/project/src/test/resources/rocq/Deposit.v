@@ -30,13 +30,13 @@ Section deposit.
     (0 < k)%Z → field fields "balance" = Some (vint n) → writer fields "balance" = None →
     volatile T cls "balance" = false →
     r ↦obj (cls, fields) -∗
-    wpc t (Ir.exec T (Ir.initial (Some (vref cls r)) [] [vint k] m_Account_deposit_4)) ⊤
+    wpc t (Ir.exec T (Ir.initial (Some (vref cls r)) [] [vint k] m_Account_deposit_3)) ⊤
       (λ o, ⌜o = Ok VUnit⌝ ∗
          r ↦obj (cls, written (with_field fields (writing "balance") (VTid t)) "balance" (vint (wrap 32 (n + k))))).
   Proof.
     iIntros (Hk Hf Hw Hvol) "Hr". unfold Ir.exec.
     (* the amount is compared with 0 *)
-    wpc_steps T known named. wpc_steps T known named. wpc_op.
+    wpc_steps T known named. wpc_op.
     replace (k >? 0)%Z with true by (symmetry; apply Z.gtb_lt; exact Hk).
     (* the balance is read *)
     wpc_steps T known named. wpc_steps T known named. wpc_op.

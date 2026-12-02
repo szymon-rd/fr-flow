@@ -13,22 +13,22 @@ class IrPrintSuite extends munit.FunSuite:
   private def value(name: String): Arg = Arg.Val(V.Var(name))
 
   /** `if owner ne current then abort else ()`, on what the method is given. */
-  private val checking: P = P.Bind("sc", op("captured", value("this")), P.Fun(List("current_1"),
-    P.Bind("held_2", op("get_field", value("this"), Arg.Text("owner")),
-      P.Bind("test_3", op("ne_", value("current_1"), value("held_2")),
-        P.If(V.Var("test_3"), P.Abort("another thread"), P.Return(V.Unit))))))
+  private val checking: P = P.Bind("held_2", op("get_field", value("this"), Arg.Text("owner")),
+    P.Bind("test_3", op("ne_", value("current_1"), value("held_2")),
+      P.If(V.Var("test_3"), P.Abort("another thread"), P.Return(V.Unit))))
 
   /** A function made, keeping a variable; and a `try` with a handler and what is run last. */
-  private val making: P = P.Let("f_1", V.Closure(stub, Kept(List("x#1" -> V.Var("x_1")), Some("sc"))),
+  private val closure = V.Closure(stub, Kept(List("x#1" -> V.Var("x_1")), Some("sc")))
+  private val making: P = P.Bind("f_1", P.Return(closure),
     P.Try(op("apply_", value("f_1"), Arg.Vals(Nil)),
       Some(Handler("thrown_2", "e_3", op("rethrow", value("thrown_2")))), Some(P.Return(V.Unit))))
 
   private val code = StagedCode(List(
-    StagedUnit(UnitKind.Method(check), "m_Herd_check_1", checking),
-    StagedUnit(UnitKind.Init("a.Herd"), "init_Herd_new_2", P.Return(V.Unit)),
-    StagedUnit(UnitKind.Function(made), "fn_anonfun_3", making),
-    StagedUnit(UnitKind.ByName(Sym.Local("<by-name>", 4)), "by_name_4",
-      op("get_captured", value("sc"), Arg.Text("x#1")))),
+    StagedUnit(UnitKind.Method(check), "m_Herd_check_1", List("current_1"), checking),
+    StagedUnit(UnitKind.Init("a.Herd"), "init_Herd_new_2", Nil, P.Return(V.Unit)),
+    StagedUnit(UnitKind.Function(made), "fn_anonfun_3", Nil, making),
+    StagedUnit(UnitKind.ByName(Sym.Local("<by-name>", 4)), "by_name_4", Nil,
+      op("get_var", Arg.Val(V.Captured("sc", "x#1"))))),
     List("a.Herd.later" -> "a lazy value made in a method"),
     List(Sym.Member("scala.Option", "getOrElse", "1,scala.Function0:java.lang.Object") -> List(true),
       Sym.Member("java.lang.Thread", "interrupt", ":scala.Unit") -> Nil))
@@ -42,14 +42,10 @@ class IrPrintSuite extends munit.FunSuite:
       "    - a.Herd.later: a lazy value made in a method *)")
   }
 
-  test("a unit is a statement: data, with no variable of the prover in it") {
-    has("Definition m_Herd_check_1 : stmt :=\n  Fun [\"current_1\"]")
-    has("Definition init_Herd_new_2 : stmt :=\n  Return (AVal VUnit).")
-    has("Definition by_name_4 : stmt :=\n  Op (PGetCaptured \"x#1\").")
-  }
-
-  test("a method's statement begins at its arguments: the variables its object keeps are no statement of it") {
-    assert(!printed.contains("captured"), printed)
+  test("a unit is its parameters and a statement: data, with no variable of the prover in it") {
+    has("Definition m_Herd_check_1 : func :=\n  Func [\"current_1\"]")
+    has("Definition init_Herd_new_2 : func :=\n  Func []\n    (Return (AVal VUnit)).")
+    has("Definition by_name_4 : func :=\n  Func []\n    (Op (PGetVar (ACaptured \"x#1\"))).")
   }
 
   test("an operation names what it is on by atoms: locals by their names") {
@@ -61,7 +57,7 @@ class IrPrintSuite extends munit.FunSuite:
 
   test("a function value holds its definition, written once, and the variables it keeps") {
     has("Definition stub_1 : tree :=")
-    has("Let \"f_1\" (AClosure stub_1 [(\"x#1\", (AVar \"x_1\"))] true)")
+    has("(Return (AClosure stub_1 [(\"x#1\", (AVar \"x_1\"))] true))")
   }
 
   test("a try is given its body, what handles what is thrown by the names it binds, and what is run last") {

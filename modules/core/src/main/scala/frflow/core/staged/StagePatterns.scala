@@ -52,7 +52,7 @@ private[staged] trait StagePatterns extends StageCalls:
   private def tested(test: P, miss: P)(hit: => P)(using Env): P = bind(test, "is")(b => P.If(b, hit, miss))
 
   private def typeTested(v: V, ty: Datum, miss: P)(hit: => P)(using Env): P =
-    tested(op("type_test", value(v), Arg.Type(ty)), miss)(hit)
+    tested(op("instance_of", value(v), Arg.Type(ty)), miss)(hit)
 
   /** An extractor's pattern: the extractor is called on the value, and what it gives is taken apart. */
   private def unapplied(u: Unapply, v: V, miss: P)(hit: Env => P)(using e: Env): P =

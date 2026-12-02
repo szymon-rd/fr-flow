@@ -32,14 +32,10 @@ object IrModule:
 
   private def stub(d: Datum, name: String): String = s"Definition $name : tree :=\n${PrintData(d, 2)}."
 
-  /** A unit's statement. A method and an initialiser are begun with the variables their object keeps
-    * (`Ir.on_object`), which the staging names first: that is no statement of the unit.
-    */
+  /** A unit: its parameters and the statement of its body. */
   private def unit(u: StagedUnit, printer: PrintIr): String =
-    val body = u.body match
-      case P.Bind("sc", P.Op("captured", _), rest) => rest
-      case other                                   => other
-    (s"Definition ${u.name} : stmt :=" :: printer(body).map("  " + _)).mkString("\n") + "."
+    val body = printer.enclosed(printer(u.body)).map("    " + _)
+    (s"Definition ${u.name} : func :=" :: s"  Func ${printer.names(u.params)}" :: body).mkString("\n") + "."
 
   /** Which unit answers a call: by the definition's name, or the class's. */
   private def table(units: List[StagedUnit], printer: PrintIr): String =
@@ -68,15 +64,13 @@ object IrModule:
   /** The definitions the function values of a statement hold. */
   private def held(p: P): List[Datum] = p match
     case P.Return(v)                 => inValue(v)
-    case P.Bind(_, of, next)       => held(of) ++ held(next)
-    case P.Let(_, v, next)         => inValue(v) ++ held(next)
-    case P.Op(_, args)             => args.flatMap(inArg)
-    case P.If(v, yes, no)       => inValue(v) ++ held(yes) ++ held(no)
+    case P.Bind(_, of, next)         => held(of) ++ held(next)
+    case P.Op(_, args)               => args.flatMap(inArg)
+    case P.If(v, yes, no)            => inValue(v) ++ held(yes) ++ held(no)
     case P.Unapply(of, _, found, no) => held(of) ++ held(found) ++ held(no)
-    case P.Join(_, shared, next)  => held(shared) ++ held(next)
-    case P.Fun(_, body)          => held(body)
-    case P.Try(body, h, last)   => held(body) ++ h.toList.flatMap(inHandler) ++ last.toList.flatMap(held)
-    case P.Jump(_) | P.Abort(_)     => Nil
+    case P.Join(_, shared, next)     => held(shared) ++ held(next)
+    case P.Try(body, h, last)        => held(body) ++ h.toList.flatMap(inHandler) ++ last.toList.flatMap(held)
+    case P.Jump(_) | P.Abort(_)      => Nil
 
   private def inHandler(h: Handler): List[Datum] = held(h.body)
 
@@ -85,13 +79,12 @@ object IrModule:
   private def inValue(v: V): List[Datum] = v match
     case V.Closure(stub, kept) => stub :: inKept(kept)
     case V.Thunk(_, kept)      => inKept(kept)
-    case V.ListOf(vs)             => vs.flatMap(inValue)
-    case _                      => Nil
+    case V.ListOf(vs)          => vs.flatMap(inValue)
+    case _                     => Nil
 
   private def inArg(a: Arg): List[Datum] = a match
     case Arg.Val(v)       => inValue(v)
     case Arg.Vals(vs)     => vs.flatMap(inValue)
     case Arg.Prog(p)      => held(p)
     case Arg.Scope(k)     => inKept(k)
-    case Arg.Lazily(each) => each.flatMap(_.fold(inValue, held))
     case _                => Nil

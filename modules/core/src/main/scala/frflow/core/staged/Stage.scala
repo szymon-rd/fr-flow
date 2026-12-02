@@ -50,14 +50,12 @@ object Stage:
       val names = Names()
       val params = Defined.params(d).map(p => (p, names.fresh(p.s.key.takeWhile(_ != '#'))))
       val program = expr(body)(using ofThis(c, names).havingAll(params.map(given_)))
-      StagedUnit(UnitKind.Method(d.s), "m_" + named(c.name, d.s.key.split('.').last),
-        P.Bind("sc", op("captured", variable("this")), P.Fun(params.map(_._2), program)))
+      StagedUnit(UnitKind.Method(d.s), "m_" + named(c.name, d.s.key.split('.').last), params.map(_._2), program)
 
     /** A value of a class computed once, when it is first read (`Ir.member`). */
     private def once(c: ClassDef, s: Sym, rhs: Tree): StagedUnit =
       val program = expr(rhs)(using ofThis(c, Names()))
-      StagedUnit(UnitKind.Lazy(s), "lazy_" + named(c.name, name(s)),
-        P.Bind("sc", op("captured", variable("this")), P.Fun(Nil, program)))
+      StagedUnit(UnitKind.Lazy(s), "lazy_" + named(c.name, name(s)), Nil, program)
 
     /** What making an object of a class runs on it. */
     private def initialiser(c: ClassDef): StagedUnit =
@@ -67,8 +65,7 @@ object Stage:
         case _         => Nil
       given Env = ofThis(c, names).havingAll(ps.map(given_))
       val program = accessors(c, ps)(parents(c)(members(c.body)(P.Return(V.Unit))))
-      StagedUnit(UnitKind.Init(c.name), "init_" + named(c.name, "new"),
-        P.Bind("sc", op("captured", variable("this")), P.Fun(ps.map(_._2), program)))
+      StagedUnit(UnitKind.Init(c.name), "init_" + named(c.name, "new"), ps.map(_._2), program)
 
     private def written(name: String, v: V): P = op("set_field", variable("this"), Arg.Text(name), value(v))
 

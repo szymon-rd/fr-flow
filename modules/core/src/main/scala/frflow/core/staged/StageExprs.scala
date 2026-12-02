@@ -63,7 +63,7 @@ private[staged] trait StageExprs extends StageBase:
     case Some(Bound.Made(v, _)) => P.Return(v)
     case Some(_)                => P.Abort(s"a function value that is not in scope: $key")
     case None                   => e.rest.fold(P.Abort(s"a function value that is not in scope: $key"))(sc =>
-      op("captured_function", variable(sc), Arg.Text(key)))
+      P.Return(V.Captured(sc, key)))
 
   /** The statements of a block in order, then what follows them in the scope they leave. */
   def block(stats: List[Tree])(next: Env => P)(using e: Env): P = stats match
@@ -80,7 +80,7 @@ private[staged] trait StageExprs extends StageBase:
       case d: DefDef                      =>
         val x = e.names.fresh(d.s.key.takeWhile(_ != '#'))
         val made = function(d, (st :: rest).collect { case g: DefDef => g })
-        P.Let(x, made, block(rest)(next)(using e.having(d.s.key, Bound.Made(V.Var(x), d))))
+        P.Bind(x, P.Return(made), block(rest)(next)(using e.having(d.s.key, Bound.Made(V.Var(x), d))))
       case _: ClassDef | Unmeant("TypeDef" | "Imported" | "Exported") => block(rest)(next)
       case other                          => after(expr(other))(block(rest)(next))
 
@@ -89,7 +89,7 @@ private[staged] trait StageExprs extends StageBase:
       case Some(Bound.Held(cell)) => bind(expr(rhs), "value")(v => op("set_var", value(cell), value(v)))
       case Some(_)                => P.Abort(s"an assignment to what is no variable: ${s.key}")
       case None                   => e.rest.fold(P.Abort(s"an assignment to what is no variable: ${s.key}"))(sc =>
-        bind(expr(rhs), "value")(v => op("set_captured", variable(sc), Arg.Text(s.key), value(v))))
+        bind(expr(rhs), "value")(v => op("set_var", value(V.Captured(sc, s.key)), value(v))))
     case Ident(Sym.Member(owner, name, _)) =>
       bind(thisOf(owner), "this")(on => bind(expr(rhs), "value")(v =>
         op("set_field", value(on), Arg.Text(name), value(v))))

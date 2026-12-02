@@ -13,7 +13,8 @@
     configuration is an environment (`env`), what is being done (`focus`: a statement to evaluate, `Eval`; an
     operation to execute, `Exec`; a result to continue with, `Cont`) and a continuation (a stack of `frame`s).
     A step gives the next configuration (`Tau`), or runs an operation and goes on by what it gave (`Eff`), or
-    ends (`Halt`). There is one rule for each form of statement, and none looks inside another statement.
+    ends (`Halt`). There is one rule for each form of statement, and none looks inside another statement. A
+    variable that is not in scope is no value: a step that needs one goes wrong.
 
     The operations (`prim`) are the machine's: a field read or written, an object made, a call. What each does
     is said once, in `Prims.v`, as a program of the machine's operations; a step that reaches one runs it.
@@ -52,7 +53,6 @@ Inductive prim :=
   | PRefEq (a b : atom)
   | PInstanceOf (a : atom) (t : ty)
   | PCast (a : atom) (t : ty)
-  | PTypeTest (a : atom) (t : ty)
   | PGetVar (a : atom)
   | PGetField (a : atom) (name : string)
   | PSetField (a : atom) (name : string) (b : atom)
@@ -63,10 +63,6 @@ Inductive prim :=
   | PApply (f : atom) (args : list atom)
   | PNew (cls : string) (kept : list (string * atom)) (more : bool) (args : list atom)
   | PInit (cls : string) (this : atom) (args : list atom)
-  | PGetCaptured (key : string)
-  | PSetCaptured (key : string) (a : atom)
-  | PCallCaptured (key : string) (args : list atom)
-  | PCapturedFunction (key : string)
   | PReturnFrom (a : atom) (from : string)
   | PRethrow (thrown : string)
   | PMatchError.
@@ -74,28 +70,28 @@ Inductive prim :=
 Inductive stmt :=
   | Return (a : atom)                                       (* the result: the unit of the monad *)
   | Bind (x : string) (p next : stmt)                       (* val x = p ; next *)
-  | Let (x : string) (a : atom) (next : stmt)               (* val x = a ; next, of a value *)
   | Op (p : prim)                                           (* one operation *)
   | If (a : atom) (yes no : stmt)
   | Unapply (n : nat) (a : atom) (names : list string) (found missed : stmt)
   | Join (x : string) (shared next : stmt)                  (* a join point: `shared`, under a name `next` jumps to *)
   | Jump (x : string)
   | Abort (why : string)                                    (* code with no meaning here: anything may happen *)
-  | Fun (names : list string) (body : stmt)                 (* the unit's parameters, named *)
   | Try (body : stmt) (handler : option (string * string * stmt)) (finalizer : option stmt)
-  | While (c body : stmt)
-  | CallByName (s : sym) (on : atom) (targs : list ty) (args : list (atom + stmt)).
+  | While (c body : stmt).
 
 (** ** A configuration *)
 
-(** The environment: the variables the unit captures, its arguments, what its locals hold, the exceptions its
-    handlers caught and the join points in scope. *)
+(** A join point in scope: the statement, with the locals and the caught exceptions of the place it was declared
+    at. A jump to it runs the statement there: a join point is lexically scoped. *)
+Definition join : Type := (scope * list (string * exn) * stmt)%type.
+
+(** The environment: the variables the unit captures, what its locals hold, the exceptions its handlers caught
+    and the join points in scope. *)
 Record env := Env {
   e_captured : scope;
-  e_args : list val;
   e_locals : scope;
   e_exns : list (string * exn);
-  e_joins : list (string * stmt) }.
+  e_joins : list (string * join) }.
 
 Fixpoint assoc {A : Type} (xs : list (string * A)) (k : string) : option A :=
   match xs with
@@ -104,11 +100,19 @@ Fixpoint assoc {A : Type} (xs : list (string * A)) (k : string) : option A :=
   end.
 
 Definition with_val (r : env) (x : string) (v : val) : env :=
-  Env (e_captured r) (e_args r) ((x, v) :: e_locals r) (e_exns r) (e_joins r).
+  Env (e_captured r) ((x, v) :: e_locals r) (e_exns r) (e_joins r).
 Definition with_exn (r : env) (x : string) (e : exn) : env :=
-  Env (e_captured r) (e_args r) (e_locals r) ((x, e) :: e_exns r) (e_joins r).
+  Env (e_captured r) (e_locals r) ((x, e) :: e_exns r) (e_joins r).
 Definition with_join (r : env) (x : string) (s : stmt) : env :=
-  Env (e_captured r) (e_args r) (e_locals r) (e_exns r) ((x, s) :: e_joins r).
+  Env (e_captured r) (e_locals r) (e_exns r) ((x, (e_locals r, e_exns r, s)) :: e_joins r).
+
+(** The join point of a name, and the join points that were in scope where it was declared. *)
+Fixpoint joined (js : list (string * join)) (x : string) : option (join * list (string * join)) :=
+  match js with
+  | [] => None
+  | (x', j) :: rest => if String.eqb x' x then Some (j, rest) else joined rest x
+  end.
+
 Fixpoint with_vals (r : env) (xs : list string) (vs : list val) : env :=
   match xs, vs with
   | x :: xs', v :: vs' => with_vals (with_val r x v) xs' vs'
@@ -121,7 +125,7 @@ Definition kept_scope (r : env) (entries : scope) (more : bool) : scope :=
 (** What an atom names. *)
 Fixpoint eval_atom (r : env) (a : atom) : val :=
   match a with
-  | AVar x => match lookup (e_locals r) x with Some v => v | None => VUnit end
+  | AVar x => match lookup (e_locals r) x with Some v => v | None => VUnit end   (* in scope: `bound` *)
   | AVal v => v
   | AList vs => VList (map (eval_atom r) vs)
   | AClosure stub kept more =>
@@ -132,6 +136,28 @@ Fixpoint eval_atom (r : env) (a : atom) : val :=
   end.
 
 Definition eval_atoms (r : env) (xs : list atom) : list val := map (eval_atom r) xs.
+
+(** Whether every variable an atom names is in scope. A step that evaluates an atom that names a variable out
+    of scope goes wrong (`step_eval`): `eval_atom` is asked for no such atom. *)
+Fixpoint bound (r : env) (a : atom) : bool :=
+  match a with
+  | AVar x => match lookup (e_locals r) x with Some _ => true | None => false end
+  | AVal _ => true
+  | AList vs => forallb (bound r) vs
+  | AClosure _ kept _ | AThunk _ kept _ => forallb (fun kv => let '(_, a') := kv in bound r a') kept
+  | ACaptured key => match lookup (e_captured r) key with Some _ => true | None => false end
+  end.
+
+(** The atoms an operation is on. *)
+Definition prim_atoms (p : prim) : list atom :=
+  match p with
+  | PCallExtern _ on _ args | PCallOverride _ on _ args | PCallMethod _ on args | PApply on args
+  | PInit _ on args => on :: args
+  | PEq a b | PNe a b | PRefEq a b | PSetField a _ b | PSetVar a b => [a; b]
+  | PInstanceOf a _ | PCast a _ | PGetVar a | PGetField a _ | PNewVar _ a | PReturnFrom a _ => [a]
+  | PNew _ kept _ args => (map snd kept ++ args)%list
+  | PModule _ | PRethrow _ | PMatchError => []
+  end.
 
 (** An operation with its operands evaluated: each atom, the value it names. *)
 Definition eval_prim (r : env) (p : prim) : prim :=
@@ -146,7 +172,6 @@ Definition eval_prim (r : env) (p : prim) : prim :=
   | PRefEq a b => PRefEq (v a) (v b)
   | PInstanceOf a t => PInstanceOf (v a) t
   | PCast a t => PCast (v a) t
-  | PTypeTest a t => PTypeTest (v a) t
   | PGetVar a => PGetVar (v a)
   | PGetField a name => PGetField (v a) name
   | PSetField a name b => PSetField (v a) name (v b)
@@ -157,10 +182,8 @@ Definition eval_prim (r : env) (p : prim) : prim :=
   | PApply f args => PApply (v f) (vs args)
   | PNew cls kept more args => PNew cls (ks kept) more (vs args)
   | PInit cls this args => PInit cls (v this) (vs args)
-  | PSetCaptured key a => PSetCaptured key (v a)
-  | PCallCaptured key args => PCallCaptured key (vs args)
   | PReturnFrom a from => PReturnFrom (v a) from
-  | PGetCaptured _ | PCapturedFunction _ | PRethrow _ | PMatchError => p
+  | PRethrow _ | PMatchError => p
   end.
 Definition akept (r : env) (kept : list (string * atom)) (more : bool) : scope :=
   kept_scope r (map (fun kv => let '(k, a) := kv in (k, eval_atom r a)) kept) more.
@@ -174,17 +197,14 @@ Inductive frame :=
   | FWhileBody (r : env) (c body : stmt)
   | FTry (r : env) (handler : option (string * string * stmt)) (last : option stmt)
   | FFinally (r : env) (last : option stmt)
-  | FRestore (r : env) (o : outcome val)
-  | FArgs (r : env) (s : sym) (on : val) (targs : list ty) (flags : list bool) (acc : list val)
-      (rest : list (atom + stmt)).
+  | FRestore (r : env) (o : outcome val).
 
-(** What is being done: a statement evaluated, an operation executed (its operands are evaluated), the
-    continuation resumed with a result, or the arguments of a call that takes some by name, each in its turn. *)
+(** What is being done: a statement evaluated, an operation executed (its operands are evaluated), or the
+    continuation resumed with a result. *)
 Inductive focus :=
   | Eval (s : stmt)
   | Exec (p : prim)
-  | Cont (o : outcome val)
-  | Args (s : sym) (on : val) (targs : list ty) (flags : list bool) (acc : list val) (rest : list (atom + stmt)).
+  | Cont (o : outcome val).
 
 Record config := Config { c_env : env; c_focus : focus; c_kont : list frame }.
 
@@ -210,7 +230,6 @@ Section Step.
     | PRefEq a b => Prims.ref_eq T (eval_atom r a) (eval_atom r b)
     | PInstanceOf a t => Prims.instance_of T (eval_atom r a) t
     | PCast a t => Prims.cast T (eval_atom r a) t
-    | PTypeTest a t => Prims.type_test T (eval_atom r a) t
     | PGetVar a => Prims.get_var T (eval_atom r a)
     | PGetField a name => Prims.get_field T (eval_atom r a) name
     | PSetField a name b => Prims.set_field T (eval_atom r a) name (eval_atom r b)
@@ -221,10 +240,6 @@ Section Step.
     | PApply f args => Prims.apply_ T (eval_atom r f) (eval_atoms r args)
     | PNew cls kept more args => Prims.new_ T cls (akept r kept more) (eval_atoms r args)
     | PInit cls this args => Prims.init_ T cls (eval_atom r this) (eval_atoms r args)
-    | PGetCaptured key => Prims.get_captured T (e_captured r) key
-    | PSetCaptured key a => Prims.set_captured T (e_captured r) key (eval_atom r a)
-    | PCallCaptured key args => Prims.call_captured T (e_captured r) key (eval_atoms r args)
-    | PCapturedFunction key => Prims.captured_function T (e_captured r) key
     | PReturnFrom a from => Prims.return_from T (eval_atom r a) from
     | PRethrow thrown =>
         match assoc (e_exns r) thrown with
@@ -240,20 +255,23 @@ Section Step.
   (** Code with no meaning, reached: the run has gone wrong (`stuck`, the machine's `Chaos`). *)
   Definition abort (r : env) (why : string) (K : list frame) : move := Eff (stuck why) (fun o => cont r o K).
 
+  Definition unbound (r : env) (K : list frame) : move := abort r "a variable that is not in scope" K.
+
   (** A statement, evaluated. *)
   Definition step_eval (r : env) (s : stmt) (K : list frame) : move :=
     match s with
-    | Return a => Tau (cont r (Ok (eval_atom r a)) K)
+    | Return a => if bound r a then Tau (cont r (Ok (eval_atom r a)) K) else unbound r K
     | Bind x p next => Tau (run r p (FBind r x next :: K))
-    | Let x a next => Tau (run (with_val r x (eval_atom r a)) next K)
-    | Op p => Tau (Config r (Exec (eval_prim r p)) K)
+    | Op p => if forallb (bound r) (prim_atoms p) then Tau (Config r (Exec (eval_prim r p)) K) else unbound r K
     | If a yes no =>
+        if negb (bound r a) then unbound r K else
         match eval_atom r a with
         | VBool true => Tau (run r yes K)
         | VBool false => Tau (run r no K)
         | _ => abort r "a condition that gave no truth value" K
         end
     | Unapply n a names found missed =>
+        if negb (bound r a) then unbound r K else
         Eff (Prims.unapplied T n (eval_atom r a)) (fun o =>
           match o with
           | Ok (Some parts) =>
@@ -266,26 +284,13 @@ Section Step.
           end)
     | Join x shared next => Tau (run (with_join r x shared) next K)
     | Jump x =>
-        match assoc (e_joins r) x with
-        | Some shared => Tau (run r shared K)
-        | None => abort r "a name of nothing shared" K
+        match joined (e_joins r) x with
+        | Some ((locals, exns, shared), joins) => Tau (run (Env (e_captured r) locals exns joins) shared K)
+        | None => abort r "a jump to no join point" K
         end
     | Abort why => abort r why K
-    | Fun names body =>
-        if Nat.eqb (List.length (e_args r)) (List.length names)
-        then Tau (run (with_vals r names (e_args r)) body K)
-        else abort r "a call given other than what the definition takes" K
     | Try body handler last => Tau (run r body (FTry r handler last :: K))
     | While c body => Tau (run r c (FWhileCond r c body :: K))
-    | CallByName s on targs args =>
-        match s with
-        | Member owner name signature =>
-            match Outside.outside owner name signature with
-            | Some p => Tau (Config r (Args s (eval_atom r on) targs (p_lazy p) [] args) K)
-            | None => abort r ("a definition from outside with no meaning here: " ++ owner ++ "." ++ name) K
-            end
-        | _ => abort r "a definition from outside that is no member" K
-        end
     end.
 
   (** The continuation resumed with a result: the top frame takes it, in the environment the frame holds. *)
@@ -329,33 +334,6 @@ Section Step.
         | Ok _ => Tau (cont r kept K')
         | _ => Tau (cont r o K')
         end
-    | FArgs r s on targs flags acc rest :: K' =>
-        match o with
-        | Ok v => Tau (Config r (Args s on targs flags (v :: acc) rest) K')
-        | _ => Tau (cont r o K')
-        end
-    end.
-
-  (** The arguments of a call that takes some unevaluated: the next one, or the call. *)
-  Definition step_args (r : env) (s : sym) (on : val) (targs : list ty) (flags : list bool) (acc : list val)
-      (rest : list (atom + stmt)) (K : list frame) : move :=
-    match rest with
-    | [] =>
-        match s with
-        | Member owner name signature =>
-            match Outside.outside owner name signature with
-            | Some p => Eff (p_run p (Prims.context T) on targs (rev acc)) (fun o => cont r o K)
-            | None => abort r "a definition from outside with no meaning here" K
-            end
-        | _ => abort r "a definition from outside that is no member" K
-        end
-    | a :: rest' =>
-        match flags, a with
-        | true :: flags', inl kept => Tau (Config r (Args s on targs flags' (eval_atom r kept :: acc) rest') K)
-        | false :: flags', inr d => Tau (run r d (FArgs r s on targs flags' acc rest' :: K))
-        | [], inr d => Tau (run r d (FArgs r s on targs [] acc rest' :: K))
-        | _, _ => abort r "an argument given otherwise than the definition takes it" K
-        end
     end.
 
   Definition step (c : config) : move :=
@@ -363,7 +341,6 @@ Section Step.
     | Config r (Eval s) K => step_eval r s K
     | Config r (Exec p) K => Eff (exec_prim r p) (fun o => cont r o K)
     | Config _ (Cont o) K => step_cont o K
-    | Config r (Args s on targs flags acc rest) K => step_args r s on targs flags acc rest K
     end.
 
   (** ** A configuration run *)
@@ -398,16 +375,15 @@ Section Step.
         end
     end.
 
-  (** A step that only moves data, whatever the values are: it binds a local, evaluates the operands of an
-      operation, or hands a result back. The others run an operation, take a branch on a value, begin a loop, or
-      look a definition from outside up. *)
+  (** A step that only moves data, whatever the values are: it pushes a frame, evaluates the operands of an
+      operation, declares a join point or jumps to one, or resumes the continuation with a result. The others
+      run an operation, take a branch on a value or begin a loop. *)
   Definition silent (c : config) : bool :=
     match c with
-    | Config _ (Eval (Return _ | Bind _ _ _ | Let _ _ _ | Op _ | Join _ _ _ | Jump _ | Try _ _ _)) _ => true
+    | Config _ (Eval (Return _ | Bind _ _ _ | Op _ | Join _ _ _ | Jump _ | Try _ _ _)) _ => true
     | Config _ (Eval _ | Exec _) _ => false
     | Config _ (Cont _) (FWhileCond _ _ _ :: _) => false
     | Config _ (Cont _) _ => true
-    | Config _ (Args _ _ _ _ _ rest) _ => match rest with [] => false | _ => true end
     end.
 
   (** The steps that only move data, taken: where the code is once they are. *)
@@ -437,21 +413,28 @@ Qed.
 
 Definition program : Type := Machine.P code obj (Machine.res code obj).
 
-(** The statements of some code: a method by its definition, an initialiser by its class, a value of a class
+(** A unit of code: its parameters, and its body. *)
+Record func := Func { f_params : list string; f_body : stmt }.
+
+(** The units of some code: a method by its definition, an initialiser by its class, a value of a class
     that is computed once by its definition, a function and an argument passed by name by the unit's name,
     which the value holds in the place of a body. *)
 Record units := Units {
-  u_method : sym -> option stmt;
-  u_init : string -> option stmt;
-  u_lazy : sym -> option stmt;
-  u_function : sym -> option stmt;
-  u_by_name : sym -> option stmt }.
+  u_method : sym -> option func;
+  u_init : string -> option func;
+  u_lazy : sym -> option func;
+  u_function : sym -> option func;
+  u_by_name : sym -> option func }.
 
-(** A unit begun: on an object, with what it keeps; or with the variables a function value holds. *)
-Definition initial (this : option val) (sc : scope) (args : list val) (s : stmt) : config :=
-  Config (Env sc args (match this with Some on => [("this", on)] | None => [] end) [] []) (Eval s) [].
+(** The initial configuration of a unit: on an object, with what it captures; or with the variables a function
+    value holds. Its parameters are bound to the arguments. *)
+Definition initial (this : option val) (sc : scope) (args : list val) (f : func) : config :=
+  let r := Env sc (match this with Some on => [("this", on)] | None => [] end) [] [] in
+  if Nat.eqb (List.length args) (List.length (f_params f))
+  then Config (with_vals r (f_params f) args) (Eval (f_body f)) []
+  else Config r (Eval (Abort "a call given other than what the definition takes")) [].
 
-Definition on_object (T : table) (on : val) (args : list val) (s : stmt) : D :=
+Definition on_object (T : table) (on : val) (args : list val) (s : func) : D :=
   sc <~ Prims.captured T on ;; exec T (initial (Some on) sc args s).
 
 (** A member of an object, called. A method is the statement of the definition the object's class has for

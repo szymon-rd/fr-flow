@@ -21,16 +21,23 @@ Definition context (T : table) : Meaning.context :=
 
 (** ** Calls outside the code *)
 
-(** A definition from outside called on evaluated arguments. One that takes an
-    argument unevaluated is not called so: it is stuck. *)
+(** Each argument a definition takes by name is a thunk: `lazy` says which it takes so. *)
+Definition thunks (lazy : list bool) (args : list val) : bool :=
+  forallb (fun given => match given with
+    | (true, VCode (Thunk _ _)) => true
+    | (true, _) => false
+    | (false, _) => true
+    end) (combine lazy args).
+
+(** A definition from outside called. An argument it takes by name is given as a thunk; one given
+    evaluated there is stuck. *)
 Definition call_extern (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
   match s with
   | Member owner name signature =>
       match Outside.outside owner name signature with
       | Some p =>
-          if existsb (fun b => b) (firstn (List.length args) (p_lazy p))
-          then stuck "an argument taken unevaluated, given evaluated"
-          else p_run p (context T) on targs args
+          if thunks (p_lazy p) args then p_run p (context T) on targs args
+          else stuck "an argument taken by name, given evaluated"
       | None =>
           match args with
           | [] =>
@@ -43,8 +50,8 @@ Definition call_extern (T : table) (s : sym) (on : val) (targs : list ty) (args 
   | _ => stuck "a definition from outside that is no member"
   end.
 
-(** Where the code is read, a definition from outside is taken to take the arguments `lazy` unevaluated, which
-    decides how each argument is written (`Ir.CallByName`): it is so where the library says the same. *)
+(** Where the code is read, a definition from outside is taken to take the arguments `lazy` by name, which
+    decides how each argument is written (a thunk, or a value): it is so where the library says the same. *)
 Definition takes (s : sym) (lazy : list bool) : bool :=
   match s with
   | Member owner name signature =>
@@ -120,36 +127,10 @@ Definition new_ (T : table) (cls : string) (kept : scope) (vs : list val) : D :=
 
 Definition init_ (T : table) (cls : string) (this : val) (vs : list val) : D := ocall (Init cls) (VList (this :: vs)).
 
-(** ** What a unit was given to keep *)
+(** ** What a unit captures *)
 
+(** A captured variable. It is asked for where it is in scope (`Ir.bound`). *)
 Definition captured_value (sc : scope) (k : string) : val := match lookup sc k with Some v => v | None => VUnit end.
-
-Definition get_captured (T : table) (sc : scope) (k : string) : D :=
-  match lookup sc k with
-  | Some v => Meaning.held v
-  | None => stuck ("a variable that is not in scope: " ++ k)
-  end.
-
-Definition set_captured (T : table) (sc : scope) (k : string) (v : val) : D :=
-  match lookup sc k with
-  | Some x => set_var T x v
-  | None => stuck ("an assignment to what is no variable: " ++ k)
-  end.
-
-Definition call_captured (T : table) (sc : scope) (k : string) (vs : list val) : D :=
-  match lookup sc k with
-  | Some (VCode (Fn d sc' group)) =>
-      if existsb by_name (params d) then stuck "an argument taken unevaluated, given evaluated"
-      else ocall (Fn d sc' group) (VList vs)
-  | Some _ => stuck ("a call of what is no function: " ++ k)
-  | None => stuck ("a function that is not in scope: " ++ k)
-  end.
-
-Definition captured_function (T : table) (sc : scope) (k : string) : D :=
-  match lookup sc k with
-  | Some (VCode c) => oret (VCode c)
-  | _ => stuck ("a function value that is not in scope: " ++ k)
-  end.
 
 (** ** Control *)
 
@@ -158,12 +139,6 @@ Definition rethrow (T : table) (x : exn) : D := othrow x.
 Definition match_error (T : table) : D := othrow (Machine.Other "scala.MatchError").
 
 (** ** Patterns *)
-
-Definition type_test (T : table) (v : val) (t : ty) : D :=
-  match instance T Library.supers v t with
-  | Some b => oret (VBool b)
-  | None => stuck "a pattern on a type that is not a class"
-  end.
 
 (** What an extractor gave, taken apart into the `n` parts its pattern has (`Ir.Unapply`):
     nothing, where it gave that the value is not taken. *)

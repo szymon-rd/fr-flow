@@ -705,10 +705,11 @@ Ltac ir_whole c :=
 (** The steps of code that only move data, computed from a configuration written out: nothing but what such a
     step is made of is unfolded. *)
 Ltac ir_skip T c :=
-  eval lazy beta iota zeta delta [Ir.skip Ir.silent Ir.step Ir.step_eval Ir.step_cont Ir.step_args Ir.run
+  eval lazy beta iota zeta delta [Ir.skip Ir.silent Ir.step Ir.step_eval Ir.step_cont Ir.run
     Ir.cont Ir.abort Ir.eval_atom Ir.eval_atoms Ir.akept Ir.kept_scope Ir.eval_prim Ir.with_val Ir.with_vals Ir.with_exn
-    Ir.with_join Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont Ir.e_captured Ir.e_args Ir.e_locals Ir.e_exns Ir.e_joins
-    lookup Prims.captured_value p_lazy String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app negb andb orb fst snd]
+    Ir.with_join Ir.joined Ir.bound Ir.prim_atoms Ir.unbound forallb Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont
+    Ir.e_captured Ir.e_locals Ir.e_exns Ir.e_joins lookup Prims.captured_value String.eqb Ascii.eqb Bool.eqb
+    Nat.eqb length map app negb andb orb fst snd]
     in (Ir.skip T 400%nat c).
 
 (** Whether a result is known to be a value, an exception or a jump. *)

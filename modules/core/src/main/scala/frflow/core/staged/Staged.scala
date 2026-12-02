@@ -34,8 +34,6 @@ enum Arg:
   case Count(n: Int)
   case Prog(p: P)
   case Scope(k: Kept)
-  /** The arguments of a call that takes some unevaluated: each a value kept for later, or a program run now. */
-  case Lazily(args: List[Either[V, P]])
 
 /** A handler of what a `try` catches: the names of what was thrown and of its value, and what is done. */
 final case class Handler(thrown: String, value: String, body: P)
@@ -48,7 +46,6 @@ enum P:
   /** The result: the unit of the monad. */
   case Return(v: V)
   case Bind(name: String, of: P, next: P)
-  case Let(name: String, v: V, next: P)
   case Op(name: String, args: List[Arg])
   case If(test: V, yes: P, no: P)
   /** By what a pattern's parts are, if the value has them: named, then `found`; else `missed`. */
@@ -58,8 +55,6 @@ enum P:
   case Jump(name: String)
   /** Code with no meaning here: anything may happen. */
   case Abort(why: String)
-  /** The unit's parameters, named. */
-  case Fun(names: List[String], body: P)
   case Try(body: P, handler: Option[Handler], finalizer: Option[P])
 
 /** What a call runs a unit by: a method by its definition, an initialiser by its class, a value of a class
@@ -76,7 +71,7 @@ enum UnitKind:
   * computed once the object; a function the variables it keeps and the arguments; an argument by name the
   * variables it keeps.
   */
-final case class StagedUnit(kind: UnitKind, name: String, body: P)
+final case class StagedUnit(kind: UnitKind, name: String, params: List[String], body: P)
 
 /** The code of some files as statements: every unit that was read into one; of each that was not, why (a call
   * of it may do anything); and the definitions from outside the units call, each with the arguments it was

@@ -32,17 +32,17 @@ class StagedSuite extends munit.FunSuite:
   }
 
   test("of the five files of Ox the Ox model reads, every method, initialiser, function and argument by name is " +
-    "read: 107 statements") {
+    "read: 99 statements") {
     val staged = Stage(trees(ox_.filter((path, _) => read.exists(path.endsWith))))
-    assertEquals((staged.units.size, staged.unstaged), (107, Nil))
+    assertEquals((staged.units.size, staged.unstaged), (99, Nil))
   }
 
-  test("of the whole of Ox, all is read but three methods that make a lazy value: 3100 statements") {
+  test("of the whole of Ox, all is read but three methods that make a lazy value: 2929 statements") {
     val staged = Stage(trees(ox_))
     assertEquals(staged.unstaged.map(_._2).distinct, List("a lazy value made in a method"))
     assertEquals(staged.unstaged.map(_._1).sorted, List("ox.flow.FlowOps.groupedWeightedWithin",
       "ox.flow.FlowTextOps.decodeStringUtf8", "ox.flow.internal.groupByImpl$package$.groupByImpl"))
-    assertEquals(staged.units.size, 3100)
+    assertEquals(staged.units.size, 2929)
   }
 
   test("Rocq checks the statements of the sample classes".tag(Live)) {

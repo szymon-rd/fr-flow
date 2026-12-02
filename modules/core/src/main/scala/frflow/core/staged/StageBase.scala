@@ -98,4 +98,4 @@ private[staged] trait StageBase:
     case Some(b)                                      => op("get_var", value(b.value))
     case None                                         =>
       e.rest.fold(P.Abort(s"a variable that is not in scope: $key"))(sc =>
-        op("get_captured", variable(sc), Arg.Text(key)))
+        op("get_var", value(V.Captured(sc, key))))

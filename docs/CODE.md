@@ -23,12 +23,12 @@ uses a different representation, which this document does not cover.
 | tree | A TASTy file as the tree the compiler typed (`FrFlow/Scala/Tree.v`). Nothing is chosen or dropped where it is read. |
 | table | The classes, members and inheritance that the trees define (`FrFlow/Scala/Table.v`, `build`). |
 | unit | A method, the initialiser of a class, a member that is a `lazy val`, a function written in the code (a lambda or a local `def`), or an argument passed by name. |
-| atom | A local by its name, a value, a list of atoms, a function value, a by-name argument, or a variable of the kept scope (`Ir.atom`). An atom is evaluated without running an operation. |
+| atom | A local by its name, a value, a list of atoms, a function value, a by-name argument, or a captured variable (`Ir.atom`). An atom is evaluated without running an operation. |
 | operation | One thing the machine is asked to do, on atoms: a field read or written, an object made, a call, a comparison, a type test (`Ir.prim`). |
-| statement | The code of a unit, as data (`Ir.stmt`). |
+| statement | The code of a unit's body, as data (`Ir.stmt`). A unit is its parameters and its body (`Ir.func`). |
 | kept scope | The variables a function value, a by-name argument or an object of a local class holds, as a list of pairs of a key and a value. |
-| environment | The kept scope, the arguments, the locals, the exceptions caught and the statements shared, at one point of a unit (`Ir.env`). |
-| frame | What remains to do once the statement being run gives its result, with the environment of the place it was begun in (`Ir.frame`). |
+| environment | The captured variables, the locals, the exceptions caught and the join points in scope, at one point of a unit (`Ir.env`). |
+| frame | What remains to do once the statement being evaluated gives its result, with the environment of the place it was pushed at (`Ir.frame`). |
 | configuration | An environment, what is being done, and a list of frames (`Ir.config`). |
 | program | A tree of machine operations (`FrFlow/Jvm/Prog.v`): it returns, runs one operation and continues, loops, or calls a closure. |
 
@@ -70,27 +70,28 @@ and the order of evaluation is the order of `Bind`. The names are those of the l
 |---|---|---|
 | `Return a` | the value of `a` | the unit of a monad |
 | `Bind x p next` | run `p`; with its result as `x`, run `next` | the bind of a monad |
-| `Let x a next` | with the value of `a` as `x`, run `next` | `let` of a value |
 | `Op p` | the operation `p` | an operation of an effect |
 | `If a yes no` | `yes` if `a` is true, `no` if it is false | |
 | `Unapply n a names found missed` | take the result `a` of an extractor apart into `n` parts; `found` with the parts as `names`, or `missed` | Scala's `unapply` |
-| `Join x shared next`, `Jump x` | `shared` under the name `x`; `Jump x` in `next` runs it (the cases of a `match` that share a body) | join points |
-| `Fun names body` | the parameters of the unit as `names`, then `body` | |
+| `Join x shared next`, `Jump x` | `shared` under the name `x`; `Jump x` in `next` runs it, with the locals of the place `x` was declared at (the cases of a `match` that share a body) | join points |
 | `Try body handler finalizer` | `try`, with what handles an exception and what runs last | |
 | `While c body` | `while` | |
-| `CallByName s on targs args` | a call of a definition from outside that takes some arguments by name; each argument is an atom or a statement | Scala's by-name parameters |
 | `Abort why` | code with no meaning here: anything may happen | Dijkstra's `abort` |
 
 Atoms: `AVar` (a local), `AVal` (a value), `AList`, `AClosure` (a function value with the variables it
 captures), `AThunk` (a by-name argument), `ACaptured` (a captured variable).
 
+`a && b` is `If a b false` and `a || b` is `If a true b`: the right side is evaluated in place, only where
+the left side does not decide (JLS 15.23, 15.24). An argument passed by name, to a method of the code or to a
+definition from outside, is an `AThunk`.
+
 Operations (`Ir.prim`), by group:
 
 | Group | Operations |
 |---|---|
-| calls | `PCallMethod` (a method of the code), `PCallExtern` (a definition from outside), `PCallOverride` (a method declared outside that an object of the code may override), `PApply` (a function value), `PNew`, `PInit`, `PCallCaptured` |
-| comparisons, types | `PEq`, `PNe`, `PRefEq` (`eq`), `PInstanceOf`, `PCast`, `PTypeTest` (a type pattern) |
-| fields, variables | `PGetField`, `PSetField`, `PNewVar`, `PGetVar`, `PSetVar`, `PGetCaptured`, `PSetCaptured`, `PCapturedFunction`, `PModule` (an `object`) |
+| calls | `PCallMethod` (a method of the code), `PCallExtern` (a definition from outside), `PCallOverride` (a method declared outside that an object of the code may override), `PApply` (a function value), `PNew`, `PInit` |
+| comparisons, types | `PEq`, `PNe`, `PRefEq` (`eq`), `PInstanceOf` (also a type pattern), `PCast` |
+| fields, variables | `PGetField`, `PSetField`, `PNewVar`, `PGetVar`, `PSetVar`, `PModule` (an `object`) |
 | control | `PReturnFrom` (Scala's `return`, with the method it leaves), `PRethrow`, `PMatchError` |
 
 Example, from `ox.internal.ThreadHerd`:
@@ -102,8 +103,8 @@ private def assertOnOwnerThread(): Unit =
 ```
 
 ```coq
-Definition m_ThreadHerd_assertOnOwnerThread_86 : stmt :=
-  Fun []
+Definition m_ThreadHerd_assertOnOwnerThread_86 : func :=
+  Func []
     (Bind "current_2"
        (Bind "on_1"
           (Op (PCallExtern (Member "java.lang" "Thread" "") (AVal VUnit) [] []))
@@ -125,8 +126,8 @@ Definition m_ThreadHerd_assertOnOwnerThread_86 : stmt :=
 
 `Ir.step : config -> move` (`FrFlow/Code/Ir.v`) is an abstract machine in the CEK style. A configuration is
 an environment, a focus and a continuation (a list of frames). The focus is one of: a statement to evaluate
-(`Eval`), an operation whose operands are evaluated (`Exec`), a result to continue with (`Cont`), or the
-arguments of a `CallByName` call being evaluated in turn (`Args`). A move is one of:
+(`Eval`), an operation whose operands are evaluated (`Exec`), or a result to continue with (`Cont`). A move is
+one of:
 
 | Move | Meaning |
 |---|---|
@@ -143,8 +144,11 @@ Rules:
 3. A frame holds the environment of the place it was pushed at. A result handed back to a frame continues in
    that environment. A local is therefore in scope where the code binds it and nowhere else, and the
    configuration at the head of a `while` loop is the same at every turn.
-4. A step that needs a value of a form it does not have (a condition that is no truth value, a name of nothing
-   joined) aborts: it runs `stuck`, which is the operation `Chaos`.
+4. A step that needs what it does not have aborts: it runs `stuck`, which is the operation `Chaos`. That is a
+   condition that is no truth value, a jump to no join point, or an atom that names a variable out of scope
+   (`Ir.bound`). No lookup has a default.
+5. A unit begins with its parameters bound to the arguments (`Ir.initial`). A call given another number of
+   arguments aborts.
 
 `Ir.exec c` is the configuration `c` run step after step, as one program (`Iter`). The machine (section 8)
 runs it among the programs of other threads.
@@ -165,9 +169,10 @@ Function values. `d` is the function's definition with the name of its unit in t
 of a function's unit is the class the function is written in together with the function's local name; a local
 name is unique within a file, and a class is in one file.
 
-A unit begins in the configuration `Ir.initial`: the object as the local `this`, the kept scope, the arguments,
-and no frame. A method and an initialiser read the kept scope of their object first (`Prims.captured`); only
-an object of a class written inside a method has one.
+A unit begins in the configuration `Ir.initial`: the object as the local `this`, the kept scope as the
+captured variables, the parameters bound to the arguments, and no frame. A method and an initialiser read the
+kept scope of their object first (`Prims.captured`); only an object of a class written inside a method has
+one.
 
 A call of a closure the code has no statement for runs `Chaos`: any event may follow. A proof passes such a
 call only where it shows the call is not reached, and a run of the machine stops at it and says why.
@@ -294,8 +299,8 @@ of a call) and `FrFlow/Rules/Live.v` (what a call does in time).
 
 | Code | Units | Not read into a statement |
 |---|---|---|
-| the five files of Ox the Ox model reads | 107 | 0 |
-| Ox 1.1.0, 116 files | 3100 | 3 methods that make a `lazy val` inside a method |
+| the five files of Ox the Ox model reads | 99 | 0 |
+| Ox 1.1.0, 116 files | 2929 | 3 methods that make a `lazy val` inside a method |
 
 1. Proofs. The 121 proof files of the Ox model compile against the statements and the step function, each
    within the memory limit of the check (4000 MB).

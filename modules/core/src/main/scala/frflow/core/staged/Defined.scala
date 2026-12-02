@@ -31,6 +31,10 @@ final class Defined(files: List[Tree]):
 
   def classOf(name: String): Option[ClassDef] = if Defined.foreign(name) then None else classes.get(name)
 
+  /** A function written inside a method of the class `cls`, by its name. */
+  def localDef(cls: String, s: Sym): Option[DefDef] =
+    classes.get(cls).flatMap(c => Defined.nodes(c).collectFirst { case d @ DefDef(`s`, _, _, _, _) => d })
+
   def member(s: Sym): Option[Tree] = s match
     case Sym.Member(owner, _, what) if !Defined.foreign(owner) && what != "package" => members.get(s)
     case _                                                                          => None

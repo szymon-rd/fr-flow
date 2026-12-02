@@ -32,6 +32,8 @@ final class PrintIr(stubs: Map[Datum, String]):
   private def kept(k: Kept): String =
     s"${listed(k.entries.map((key, v) => s"(${text(key)}, ${atom(v)})"))} ${k.rest.isDefined}"
 
+  def names(xs: List[String]): String = listed(xs.map(text))
+
   def atom(v: V): String = v match
     case V.Var(x)           => s"(AVar ${text(x)})"
     case V.Const(c)         => s"(AVal ${constant(c)})"
@@ -58,28 +60,21 @@ final class PrintIr(stubs: Map[Datum, String]):
 
   private val named: Map[String, String] = Map("call_extern" -> "PCallExtern", "call_override" -> "PCallOverride",
     "eq_" -> "PEq", "ne_" -> "PNe", "ref_eq" -> "PRefEq", "instance_of" -> "PInstanceOf", "cast" -> "PCast",
-    "type_test" -> "PTypeTest",
     "get_var" -> "PGetVar", "get_field" -> "PGetField", "set_field" -> "PSetField", "call_method" -> "PCallMethod",
     "module_obj" -> "PModule", "new_var" -> "PNewVar", "set_var" -> "PSetVar", "apply_" -> "PApply",
     "new_" -> "PNew", "init_" -> "PInit", "return_from" -> "PReturnFrom", "match_error" -> "PMatchError")
 
-  /** An operation: the ones on a variable the unit was given name the variable alone, and `rethrow` the name
-    * of what was thrown.
-    */
+  /** An operation; `rethrow` is given the name of what was thrown. */
   private def prim(name: String, args: List[Arg]): String = (name, args) match
-    case ("get_captured", List(_, key))               => s"PGetCaptured ${given_(key)}"
-    case ("set_captured", List(_, key, v))     => s"PSetCaptured ${given_(key)} ${given_(v)}"
-    case ("call_captured", List(_, key, vs))      => s"PCallCaptured ${given_(key)} ${given_(vs)}"
-    case ("captured_function", List(_, key))      => s"PCapturedFunction ${given_(key)}"
-    case ("rethrow", List(Arg.Val(V.Var(x))))   => s"PRethrow ${text(x)}"
-    case _                                      =>
+    case ("rethrow", List(Arg.Val(V.Var(x)))) => s"PRethrow ${text(x)}"
+    case _                                    =>
       val constructor = named.getOrElse(name, throw IllegalArgumentException(s"FrFlow bug: no operation $name"))
       (constructor :: args.map(given_)).mkString(" ")
 
   private def in(lines: List[String]): List[String] = lines.map("  " + _)
 
   /** `lines` in parentheses. */
-  private def enclosed(lines: List[String]): List[String] = lines match
+  def enclosed(lines: List[String]): List[String] = lines match
     case one :: Nil => List(s"($one)")
     case several    => ("(" + several.head) :: several.tail.init.map(" " + _) ::: List(" " + several.last + ")")
 
@@ -93,10 +88,7 @@ final class PrintIr(stubs: Map[Datum, String]):
   def apply(p: P): List[String] = p match
     case P.Return(v)           => List(s"Return ${atom(v)}")
     case P.Bind(x, of, next)   => then_(applied(s"Bind ${text(x)}", List(apply(of))), next)
-    case P.Let(x, v, next)     => then_(List(s"Let ${text(x)} ${atom(v)}"), next)
     case P.Op("while_", List(Arg.Prog(c), Arg.Prog(body))) => applied("While", List(apply(c), apply(body)))
-    case P.Op("call_by_name", List(s, on, targs, Arg.Lazily(each))) =>
-      s"CallByName ${given_(s)} ${given_(on)} ${given_(targs)}" :: in(lazily(each))
     case P.Op(name, args)      => List(s"Op (${prim(name, args)})")
     case P.If(v, yes, no)      => applied(s"If ${atom(v)}", List(apply(yes), apply(no)))
     case P.Unapply(P.Op("unapplied", List(n, v)), names, found, missed) =>
@@ -105,21 +97,8 @@ final class PrintIr(stubs: Map[Datum, String]):
     case P.Join(x, shared, next)   => then_(applied(s"Join ${text(x)}", List(apply(shared))), next)
     case P.Jump(x)             => List(s"Jump ${text(x)}")
     case P.Abort(why)          => List(s"Abort ${text(why)}")
-    case P.Fun(names, body)    => applied(s"Fun ${listed(names.map(text))}", List(apply(body)))
     case P.Try(body, handler, finalizer) => "Try" :: in(enclosed(apply(body))) ::: in(handled(handler)) :::
       in(finalizer.fold(List("None"))(l => enclosed("Some" :: in(enclosed(apply(l))))))
 
   private def handled(handler: Option[Handler]): List[String] = handler.fold(List("None"))(h =>
     enclosed(s"Some (${text(h.thrown)}, ${text(h.value)}," :: in(apply(h.body)) ::: List(")")))
-
-  /** The arguments of a call that takes some unevaluated: each kept for later, or a statement run now. */
-  private def lazily(each: List[Either[V, P]]): List[String] = each match
-    case Nil => List("[]")
-    case _   =>
-      val items = each.map {
-        case Left(v)  => List(s"inl ${atom(v)}")
-        case Right(q) => "inr" :: in(enclosed(apply(q)))
-      }
-      val separated = items.zipWithIndex.map((item, i) =>
-        if i < items.size - 1 then item.init :+ (item.last + ";") else item)
-      ("[" :: in(separated.flatten)) :+ "]"

@@ -49,7 +49,7 @@ private[staged] trait StageCalls extends StageExprs:
 
   def ident(s: Sym, targs: List[Datum], args: List[Given])(using e: Env): P = s match
     case Sym.Local(_, _) if args.isEmpty => read(s.key)
-    case Sym.Local(_, _)                 => local(s.key, args)
+    case Sym.Local(_, _)                 => local(s, args)
     case Sym.Member(owner, name, _)      => table.kindOf(s) match
       case Kind.Module(c) => op("module_obj", Arg.Text(c))
       case Kind.Outside   =>
@@ -59,11 +59,13 @@ private[staged] trait StageCalls extends StageExprs:
     case Sym.NoSym                       => P.Abort("a name that names nothing")
 
   /** A function made in the code, called. */
-  private def local(key: String, args: List[Given])(using e: Env): P = e.bound.get(key) match
+  private def local(s: Sym, args: List[Given])(using e: Env): P = e.bound.get(s.key) match
     case Some(Bound.Made(f, d)) => evaluated(takenByName(d), args)(vs => op("apply_", value(f), Arg.Vals(vs)))
-    case Some(_)                => P.Abort(s"a call of what is no function: $key")
-    case None                   => e.rest.fold(P.Abort(s"a function that is not in scope: $key"))(sc =>
-      evaluated(Nil, args)(vs => op("call_captured", variable(sc), Arg.Text(key), Arg.Vals(vs))))
+    case Some(_)                => P.Abort(s"a call of what is no function: ${s.key}")
+    case None                   => (e.rest, table.localDef(within, s)) match
+      case (Some(sc), Some(d)) => evaluated(takenByName(d), args)(vs =>
+        op("apply_", value(V.Captured(sc, s.key)), Arg.Vals(vs)))
+      case _                   => P.Abort(s"a function that is not in scope: ${s.key}")
 
   /** What is said of every value, and so is no method of a class. */
   private def universal(member: (String, String))(on: P, targs: List[Datum], args: List[Given])(using Env)
@@ -86,33 +88,33 @@ private[staged] trait StageCalls extends StageExprs:
       case "asInstanceOf" | "$asInstanceOf$" => Some(typed("cast", P.Return(_)))
       case _                                 => None
 
-  /** The members of Scala's library that take an argument unevaluated (`Library.pure`): `&&`, `||`, and what an
-    * option or an either falls back to. That the library says the same of every definition the code calls is
-    * checked where the staged code is (`Staged.takes`).
+  /** The members of Scala's library that take an argument by name (`Library.pure`): what an option or an either
+    * falls back to. That the library says the same of every definition the code calls is checked where the
+    * staged code is (`Prims.takes`).
     */
   private def lazily(owner: String, name: String): List[Boolean] =
     val option = Set("scala.Option", "scala.Some", "scala.None$")(owner) && Set("getOrElse", "orElse", "fold")(name)
     val either = Set("scala.util.Either", "scala.util.Left", "scala.util.Right",
       "scala.util.Either$.LeftProjection")(owner) && name == "getOrElse"
-    val boolean = owner == "scala.Boolean" && (name == "&&" || name == "||")
-    if option || either || boolean then List(true) else Nil
+    if option || either then List(true) else Nil
+
+  /** `a && b` and `a || b`: the right side is evaluated only where the left does not decide (JLS 15.23, 15.24). */
+  private def shortCut(name: String, on: V, right: Tree)(using Env): P =
+    val decided = (b: Boolean) => P.Return(V.Const(Datum.of("CBool", Datum.Truth(b))))
+    if name == "&&" then P.If(on, expr(right), decided(false)) else P.If(on, decided(true), expr(right))
 
   /** A definition from outside is called: noted, with the arguments it is taken to take unevaluated. */
   private def calling(s: Sym, taken: List[Boolean]): Unit = { val _ = called += (s -> taken) }
 
   /** A definition from outside called. */
   def outside(s: Sym, on: V, targs: List[Datum], args: List[Given])(using Env): P = s match
-    case Sym.Member(owner, name, _) if lazily(owner, name).nonEmpty =>
+    case Sym.Member("scala.Boolean", name @ ("&&" | "||"), _) => args match
+      case List(Right(right)) => shortCut(name, on, right)
+      case _                  => P.Abort(s"$name with other than one argument")
+    case Sym.Member(owner, name, _) =>
       calling(s, lazily(owner, name))
-      val given_ = args.zipWithIndex.map {
-        case (Right(t), i) if lazily(owner, name).lift(i).contains(true) => Left(byName(t))
-        case (Right(t), _)                                               => Right(expr(t))
-        case (Left(v), _)                                                => Right(P.Return(v))
-      }
-      op("call_by_name", Arg.Name(s), value(on), Arg.Types(targs), Arg.Lazily(given_))
-    case Sym.Member(_, _, _) =>
-      calling(s, Nil)
-      evaluated(Nil, args)(vs => op("call_extern", Arg.Name(s), value(on), Arg.Types(targs), Arg.Vals(vs)))
+      evaluated(lazily(owner, name), args)(vs =>
+        op("call_extern", Arg.Name(s), value(on), Arg.Types(targs), Arg.Vals(vs)))
     case _                   => P.Abort("a definition from outside that is no member")
 
   /** An object made. One of a class written inside a method keeps the variables in scope. */
@@ -142,8 +144,8 @@ private[staged] trait StageCalls extends StageExprs:
       val siblings = group.map(g =>
         g.s.key -> Bound.Made(V.Closure(Defined.stub(g.data, unitOf(g)), Kept(Nil, Some("sc"))), g))
       val inner = e.inside("sc", names).havingAll(siblings).havingAll(params.map(given_))
-      val program = P.Fun(params.map(_._2), expr(body)(using inner))
-      nested += StagedUnit(UnitKind.Function(unitOf(d)), s"fn_${Plain(d.s.key)}_${numbered()}", program)
+      val name = s"fn_${Plain(d.s.key)}_${numbered()}"
+      nested += StagedUnit(UnitKind.Function(unitOf(d)), name, params.map(_._2), expr(body)(using inner))
     }
     V.Closure(Defined.stub(d.data, unitOf(d)), e.kept)
 
@@ -162,5 +164,5 @@ private[staged] trait StageCalls extends StageExprs:
   def byName(t: Tree)(using e: Env): V =
     val n = numbered()
     val unit = Sym.Local("<by-name>", n)
-    nested += StagedUnit(UnitKind.ByName(unit), s"by_name_$n", expr(t)(using e.inside("sc", Names())))
+    nested += StagedUnit(UnitKind.ByName(unit), s"by_name_$n", Nil, expr(t)(using e.inside("sc", Names())))
     V.Thunk(unit, e.kept)
