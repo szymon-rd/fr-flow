@@ -178,15 +178,15 @@ val latch: FrModel = FrModel("Latch")(
 ```
 
 FrFlow then generates, beside the model's statements, the trees (`FrFlowGen/<Model>/Code/<file>.v`), the
-code as data a step function runs (`Code/Programs.v`: one statement for each method, initialiser, function and
+code as data a step function runs (`Code/Functions.v`: one statement for each method, initialiser, function and
 argument passed by name; [CODE.md](CODE.md)), and
 `Code.v`: the files, the table of what they define, and `Code_runs history`, "the execution is one of this code".
 Every statement that binds `history` takes that as a hypothesis (`o_history_0`), and consistency is asked of an
 execution of the code.
 
 What it is for an execution to be one of some code is said once, in FrFlow's Rocq library, for any code
-(`FrFlow/Code/Conforms.v`). The program a call runs is its unit's statement run step after step
-(`FrFlow/Code/Ir.v`). A call of what the code has no statement for may do anything:
+(`FrFlow/Code/Conforms.v`). The program a call runs is its function's statement run step after step
+(`FrFlow/Code/Anf.v`). A call of what the code has no statement for may do anything:
 
 - A call of a method of the code on an object the code made, or of a function the code wrote, is made by one
   actor. The events that actor makes directly inside the call are the steps of the method's program, in order:
@@ -272,7 +272,7 @@ FrFlow's Rocq library (`modules/proof/rocq/FrFlow`), by what each directory is a
 |---|---|
 | `Scala/` | the trees read from TASTy, the table of what they define, the values of a run, and what the JDK and Scala's library do |
 | `Jvm/` | the program a call runs (`Prog.v`), the machine that runs programs (`Machine.v`), a data race (`Races.v`) |
-| `Code/` | what an execution of code is (`Conforms.v`, `Outside.v`), what its classes have (`Classes.v`), code as statements and the step that runs them (`Ir.v`), what each operation of a statement does (`Prims.v`), and an execution written out and shown to be one (`Witness.v`) |
+| `Code/` | what an execution of code is (`Conforms.v`, `Outside.v`), what its classes have (`Classes.v`), code as statements and the step that runs them (`Anf.v`), what each operation of a statement does (`Prims.v`), and an execution written out and shown to be one (`Witness.v`) |
 | `Rules/` | the rules a proof of a claim uses: a call from one moment to a later one (`Walk.v`), what holds at each event of a call (`Logic.v`), what a call does in time (`Live.v`), the execution in which nothing happens (`Rest.v`) |
 | `Bridge/` | that a run of the machine is an execution of the code (`Executed.v`: `machine_conforms`) |
 | `Sep/` | a separation logic over the machine, in Iris: its rules, and that what it proves has no data race ([CODE.md](CODE.md), 14.2). No model's proof imports it |

@@ -40,7 +40,8 @@ def larger(a: Int, b: Int): Int = if a > b then a else b
 
 ### What FrFlow makes of it
 
-FrFlow reads the compiled method and writes this definition. It is called a *unit*:
+FrFlow reads the compiled method and writes this definition. It is the method as a *function* in a small
+language of statements (the form is known as A-normal form):
 
 ```coq
 Definition m_Numbers_larger_34 : func :=
@@ -55,7 +56,7 @@ Definition m_Numbers_larger_34 : func :=
 Read it from the top:
 
 - `Func ["a_1"; "b_2"] …` The method has two parameters. FrFlow renamed `a` and `b` to `a_1` and `b_2` so
-  that every name in a unit is different from every other.
+  that every name in a function is different from every other.
 - `Bind "test_3" (…) (…)` Do the first thing in parentheses, call its result `test_3`, then do the second
   thing.
 - `Op (PCallExtern … ">" … (AVar "a_1") … [(AVar "b_2")])` The first thing: call `>` of `scala.Int` on `a_1`
@@ -65,7 +66,7 @@ Read it from the top:
 - `Return (AVar "a_1")` The result is the value of `a_1`.
 
 The Scala `if a > b` became two lines: first compute `a > b` and give it a name, then branch on the name.
-That is the only change. A unit always names a result before using it.
+That is the only change. A function always names a result before using it.
 
 ### Saying what we want
 
@@ -76,30 +77,30 @@ In Rocq this is built from three pieces, one inside the other.
 **The innermost piece is the call.**
 
 ```coq
-Ir.initial None [] [vint a; vint b] m_Numbers_larger_34
+Anf.initial None [] [vint a; vint b] m_Numbers_larger_34
 ```
 
-This is the state of the program at the moment the method is called. `Ir.initial` takes four things:
+This is the state of the program at the moment the method is called. `Anf.initial` takes four things:
 
 - `None`: the object the method is called on. `larger` never uses `this`, so we give none.
 - `[]`: variables captured from an enclosing method. Only lambdas have those. Empty here.
 - `[vint a; vint b]`: the arguments. `vint a` is the integer `a` as a value of the program. (Rocq sometimes
   prints it as `VObj (Int a)`. It is the same thing.)
-- `m_Numbers_larger_34`: the unit to run.
+- `m_Numbers_larger_34`: the function to run.
 
 **Around it: run to the end.**
 
 ```coq
-Ir.exec T (Ir.initial None [] [vint a; vint b] m_Numbers_larger_34)
+Anf.exec T (Anf.initial None [] [vint a; vint b] m_Numbers_larger_34)
 ```
 
-`Ir.exec` means: keep taking steps from this state until the unit finishes. `T` stands for the classes of the
+`Anf.exec` means: keep taking steps from this state until the function finishes. `T` stands for the classes of the
 program; `larger` does not use any, so `T` plays no part here.
 
 **Around that: what we claim about the run.**
 
 ```coq
-wpc t (Ir.exec T (…)) ⊤ (λ o, ⌜o = Ok (vint (Z.max a b))⌝)
+wpc t (Anf.exec T (…)) ⊤ (λ o, ⌜o = Ok (vint (Z.max a b))⌝)
 ```
 
 Read `wpc t program ⊤ (λ o, …)` as: *when thread `t` runs this program, nothing goes wrong, and if it finishes
@@ -115,7 +116,7 @@ Put together:
 
 ```coq
 Lemma larger_is_max t (a b : Z) :
-  ⊢ wpc t (Ir.exec T (Ir.initial None [] [vint a; vint b] m_Numbers_larger_34)) ⊤
+  ⊢ wpc t (Anf.exec T (Anf.initial None [] [vint a; vint b] m_Numbers_larger_34)) ⊤
       (λ o, ⌜o = Ok (vint (Z.max a b))⌝).
 ```
 
@@ -130,16 +131,16 @@ prove. Each tactic changes the goal. The proof is done when nothing is left.
 **Start.**
 
 ```coq
-iStartProof. unfold Ir.exec.
+iStartProof. unfold Anf.exec.
 ```
 
-`iStartProof` switches to the notation used in this kind of proof. `unfold Ir.exec` opens the definition of
+`iStartProof` switches to the notation used in this kind of proof. `unfold Anf.exec` opens the definition of
 "run to the end". Rocq now shows:
 
 ```
 wpc t
-  (Iter (Ir.turn T)
-     (Ir.initial None [] [vint a; vint b] m_Numbers_larger_34)
+  (Iter (Anf.turn T)
+     (Anf.initial None [] [vint a; vint b] m_Numbers_larger_34)
      (λ o, Ret o))
   ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
@@ -156,7 +157,7 @@ Every goal in this chapter has these four parts. The first, third and fourth nev
 changes: each tactic replaces it by what is left to run. The claim about the outcome waits, untouched, until
 the program has finished.
 
-Here the program is `Iter (Ir.turn T) state …`, which is how "keep taking steps from `state`" is written. To
+Here the program is `Iter (Anf.turn T) state …`, which is how "keep taking steps from `state`" is written. To
 know where a proof is, look at the state.
 
 **Run until something has to be done.**
@@ -173,10 +174,10 @@ wpc t
   (pbind
      (Prims.call_extern T (Member "scala.Int" ">" …) (VObj (Int a)) [] [VObj (Int b)])
      (λ o,
-        Iter (Ir.turn T)
-          {| Ir.c_env := {| … Ir.e_locals := [("b_2", VObj (Int b)); ("a_1", VObj (Int a))]; … |};
-             Ir.c_focus := Ir.Cont o;
-             Ir.c_kont := [Ir.FBind … "test_3" (Ir.If (Ir.AVar "test_3") …)] |}
+        Iter (Anf.turn T)
+          {| Anf.c_env := {| … Anf.e_locals := [("b_2", VObj (Int b)); ("a_1", VObj (Int a))]; … |};
+             Anf.c_focus := Anf.Cont o;
+             Anf.c_kont := [Anf.FBind … "test_3" (Anf.If (Anf.AVar "test_3") …)] |}
           …))
   ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
@@ -214,10 +215,10 @@ The operation is a comparison of two integers. Rocq knows what that gives. The g
 
 ```
 wpc t
-  (Iter (Ir.turn T)
-     {| Ir.c_env := {| … Ir.e_locals := [("b_2", VObj (Int b)); ("a_1", VObj (Int a))]; … |};
-        Ir.c_focus := Ir.Cont (Ok (VBool (a >? b)%Z));
-        Ir.c_kont := [Ir.FBind … "test_3" (Ir.If (Ir.AVar "test_3") …)] |}
+  (Iter (Anf.turn T)
+     {| Anf.c_env := {| … Anf.e_locals := [("b_2", VObj (Int b)); ("a_1", VObj (Int a))]; … |};
+        Anf.c_focus := Anf.Cont (Ok (VBool (a >? b)%Z));
+        Anf.c_kont := [Anf.FBind … "test_3" (Anf.If (Anf.AVar "test_3") …)] |}
      …)
   ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
@@ -248,10 +249,10 @@ The program runs until the branch is taken. Rocq shows:
 
 ```
 wpc t
-  (Iter (Ir.turn T)
-     {| Ir.c_env := {| … Ir.e_locals := [("test_3", VBool true); ("b_2", …); ("a_1", …)]; … |};
-        Ir.c_focus := Ir.Eval (Ir.Return (Ir.AVar "a_1"));
-        Ir.c_kont := [] |}
+  (Iter (Anf.turn T)
+     {| Anf.c_env := {| … Anf.e_locals := [("test_3", VBool true); ("b_2", …); ("a_1", …)]; … |};
+        Anf.c_focus := Anf.Eval (Anf.Return (Anf.AVar "a_1"));
+        Anf.c_kont := [] |}
      …)
   ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
@@ -298,7 +299,7 @@ that `max a b = a` when `b ≤ a`; `lia` is Rocq's solver for such inequalities.
 
 ```coq
 Proof.
-  iStartProof. unfold Ir.exec.
+  iStartProof. unfold Anf.exec.
   wpc_steps T known named. wpc_op.
   destruct (a >? b)%Z eqn:Hgt.
   - wpc_steps T known named. wpc_steps T known named. iApply wpP_ret. iPureIntro.
@@ -364,7 +365,7 @@ still hold the share afterwards.*
 Lemma total_reads t r cls fields dq (n : Z) :
   field fields "balance" = Some (vint n) → writer fields "balance" = None →
   r ↦obj{dq} (cls, fields) -∗
-  wpc t (Ir.exec T (Ir.initial (Some (vref cls r)) [] [] m_Account_total_4)) ⊤
+  wpc t (Anf.exec T (Anf.initial (Some (vref cls r)) [] [] m_Account_total_4)) ⊤
     (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields)).
 ```
 
@@ -375,7 +376,7 @@ Line by line:
   - `writer fields "balance" = None`: no thread is in the middle of writing `balance`. The next chapter
     explains what "in the middle of writing" means. For now: it is a condition for a read to be safe.
 - Second line: `r ↦obj{dq} (cls, fields) -∗`. The share we start with. `-∗` reads "given this, …".
-- Third line: the call. This time the method does use `this`, so the first argument of `Ir.initial` is
+- Third line: the call. This time the method does use `this`, so the first argument of `Anf.initial` is
   `Some (vref cls r)`: "the object of class `cls` at address `r`". There are no arguments, hence the last
   `[]`.
 - Fourth line: what holds at the end. `∗` reads "and also holding". The result is `n`, and we hold the share
@@ -387,7 +388,7 @@ can go on using the object.
 ### The proof
 
 ```coq
-iIntros (Hf Hw) "Hr". unfold Ir.exec.
+iIntros (Hf Hw) "Hr". unfold Anf.exec.
 ```
 
 `iIntros` gives names to what the claim assumes: `Hf` and `Hw` for the two facts, `"Hr"` for the share. Rocq
@@ -396,7 +397,7 @@ shows:
 ```
 "Hr" : r ↦obj{dq} (cls, fields)
 --------------------------------------∗
-wpc t (Iter (Ir.turn T) (Ir.initial (Some (vref cls r)) [] [] m_Account_total_4) …)
+wpc t (Iter (Anf.turn T) (Anf.initial (Some (vref cls r)) [] [] m_Account_total_4) …)
   ⊤ (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields))
 ```
 
@@ -411,7 +412,7 @@ As before: run to the first operation and open it. But this time the operation i
 ```
 wpc t
   (Vis (ObjGet r "balance")
-     (λ x, … Iter (Ir.turn T) {| … Ir.c_focus := Ir.Cont o; Ir.c_kont := [] |} …))
+     (λ x, … Iter (Anf.turn T) {| … Anf.c_focus := Anf.Cont o; Anf.c_kont := [] |} …))
   ⊤ (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields))
 ```
 
@@ -471,7 +472,7 @@ same name. `cbn [pbind]` passes the value read to the rest of the program. Rocq 
 ```
 "Hr" : r ↦obj{dq} (cls, fields)
 --------------------------------------∗
-wpc t (Iter (Ir.turn T) {| … Ir.c_focus := Ir.Cont (Ok (vint n)); Ir.c_kont := [] |} …)
+wpc t (Iter (Anf.turn T) {| … Anf.c_focus := Anf.Cont (Ok (vint n)); Anf.c_kont := [] |} …)
   ⊤ (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields))
 ```
 
@@ -543,7 +544,7 @@ Lemma deposit_adds t r cls fields (n k : Z) :
   (0 < k)%Z → field fields "balance" = Some (vint n) → writer fields "balance" = None →
   volatile T cls "balance" = false →
   r ↦obj (cls, fields) -∗
-  wpc t (Ir.exec T (Ir.initial (Some (vref cls r)) [] [vint k] m_Account_deposit_3)) ⊤
+  wpc t (Anf.exec T (Anf.initial (Some (vref cls r)) [] [vint k] m_Account_deposit_3)) ⊤
     (λ o, ⌜o = Ok VUnit⌝ ∗
        r ↦obj (cls, written (with_field fields (writing "balance") (VTid t)) "balance" (vint (wrap 32 (n + k))))).
 ```
@@ -552,7 +553,7 @@ What is new compared with `total_reads`:
 
 - `(0 < k)%Z`: the claim is only about positive amounts.
 - `volatile T cls "balance" = false`: the field is not declared `@volatile`. A volatile field is written in
-  one operation, a plain one in two; the unit asks the class table `T` which it is. This claim is about the
+  one operation, a plain one in two; the function asks the class table `T` which it is. This claim is about the
   plain case.
 - `r ↦obj (cls, fields)` without `{dq}`: the whole object.
 - `Ok VUnit`: the method returns unit.
@@ -567,7 +568,7 @@ The first part runs the comparison. The claim assumes `0 < k`, so only one branc
 splitting the cases, replace the test by `true`:
 
 ```coq
-iIntros (Hk Hf Hw Hvol) "Hr". unfold Ir.exec.
+iIntros (Hk Hf Hw Hvol) "Hr". unfold Anf.exec.
 wpc_steps T known named. wpc_op.
 replace (k >? 0)%Z with true by (symmetry; apply Z.gtb_lt; exact Hk).
 ```
@@ -666,7 +667,7 @@ In words: *for `n` between 0 and the largest `Int`, `countUp(n)` returns `n`.*
 ```coq
 Lemma countUp_counts t (n : Z) :
   (0 <= n < 2147483648)%Z →
-  ⊢ wpc t (Ir.exec T (Ir.initial None [] [vint n] m_Numbers_countUp_35)) ⊤
+  ⊢ wpc t (Anf.exec T (Anf.initial None [] [vint n] m_Numbers_countUp_35)) ⊤
       (λ o, ⌜o = Ok (vint n)⌝).
 ```
 
@@ -681,7 +682,7 @@ The claim mentions no ownership: the method creates its variable itself.
 **Up to the loop.**
 
 ```coq
-intros Hn. iStartProof. unfold Ir.exec.
+intros Hn. iStartProof. unfold Anf.exec.
 wpc_steps T known named. wpc_op.
 wpc_vis. iApply wp_obj_new. iIntros "!>" (ri) "Hi". cbn [pbind].
 wpc_skips T known named.
@@ -814,14 +815,14 @@ what you hold does not match the invariant (compare `"Hi"` in the goal with what
 bin/setup-iris.sh
 ```
 
-**Get the unit of your method.** Add the method to one of the classes in
-`modules/project/src/test/scala/frflow/project/rocq/samples/`, then regenerate the file of units:
+**Get the function of your method.** Add the method to one of the classes in
+`modules/project/src/test/scala/frflow/project/rocq/samples/`, then regenerate the file of functions:
 
 ```bash
-FRFLOW_ROCQ_WRITE=1 sbt "project/testOnly frflow.project.rocq.StagedSuite"
+FRFLOW_ROCQ_WRITE=1 sbt "project/testOnly frflow.project.rocq.AnfSuite"
 ```
 
-Your unit is now in `modules/project/src/test/resources/rocq/Samples.v`. Search for the method's name; the
+Your function is now in `modules/project/src/test/resources/rocq/Samples.v`. Search for the method's name; the
 definition is called `m_<Class>_<method>_<number>`.
 
 **Write the lemma** in `modules/project/src/test/resources/rocq/Tutorial.v`, inside the section that is
@@ -848,7 +849,7 @@ sbt "project/Rocq/testOnly frflow.project.rocq.SepLogicSuite"
 
 **Write the claim** by answering four questions:
 
-1. What are the inputs? They become the lemma's parameters and the argument list of `Ir.initial`.
+1. What are the inputs? They become the lemma's parameters and the argument list of `Anf.initial`.
 2. Which objects does the method read or write? For each, the claim needs ownership before `-∗` and gives it
    back at the end: a share if the method only reads, the whole object if it writes.
 3. What must be true of the inputs and the fields for the claim to hold? Those are the facts before `→`.
@@ -858,7 +859,7 @@ sbt "project/Rocq/testOnly frflow.project.rocq.SepLogicSuite"
 ## What this tutorial leaves out
 
 - **A method that calls another method of the code.** The logic has a rule for it (`wpc_call`), but using it
-  needs `T` and `known` to be the actual classes and units, and the sample file does not provide them yet.
+  needs `T` and `known` to be the actual classes and functions, and the sample file does not provide them yet.
 - **A method that throws.** A claim can say `o = Exc x`; no example here does.
 - **An object used by several threads at once.** That needs a way to share ownership, which is what the `⊤`
   and the `iModIntro` in each rule are for.

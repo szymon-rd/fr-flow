@@ -47,8 +47,9 @@ object OxClients:
 
   private val said: String =
     """(** Programs written against Ox 1.1.0 (`frflow.project.rocq.clients`), run: their code and Ox's as
-      |    statements (`Programs.v`, by `frflow.core.staged.Stage`), run step after step (`FrFlow.Code.Ir`) by the
-      |    machine that keeps calls apart and writes its run out as an execution (`FrFlow.Bridge.Frames`). The
+      |    functions in A-normal form (`Functions.v`, by `frflow.core.anf.Normalize`), run step after step
+      |    (`FrFlow.Code.Anf`) by the machine that keeps calls apart and writes its run out as an execution
+      |    (`FrFlow.Bridge.Frames`). The
       |    programs run are those an execution of the code is of (`FrFlow.Code.Outside`): a call of the JDK is one
       |    operation named by the definition called, and the machine runs for it what the library says of that
       |    definition (`Library.of_label`).
@@ -69,9 +70,9 @@ object OxClients:
        |Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value.
        |Require Import FrFlow.Scala.Meaning FrFlow.Scala.Library FrFlow.Scala.Run.
        |Require Import FrFlow.Code.Conforms FrFlow.Bridge.Frames.
-       |Require FrFlow.Code.Witness FrFlow.Code.Ir FrFlow.Bridge.Executed.
+       |Require FrFlow.Code.Witness FrFlow.Code.Anf FrFlow.Bridge.Executed.
        |Require Import Ox.Tree.All.
-       |Require Ox.Client.Programs.
+       |Require Ox.Client.Functions.
        |${files.map(n => s"Require Ox.Client.$n.").mkString("\n")}
        |Import ListNotations.
        |Open Scope string_scope.""".stripMargin
@@ -86,7 +87,7 @@ object OxClients:
        |Definition Ox : table := Eval vm_compute in build files.
        |Definition T : table := Eval vm_compute in extend Ox (build_after Ox programs).""".stripMargin
 
-  /** What is known of the classes they mention, with the statements of the code. */
+  /** What is known of the classes they mention, with the functions of the code. */
   private def classes(known: ClassFacts): String =
     s"""(** What is known of the classes Ox and the programs mention, from their class files; and the statements of
        |    their code. *)
@@ -96,7 +97,7 @@ object OxClients:
        |    ${texts(known.functions)}
        |    ${texts(known.heirs)}
        |    ${texts(known.objects)}
-       |    (Ir.bodies T Programs.Code_units).""".stripMargin
+       |    (Anf.bodies T Functions.Code_functions).""".stripMargin
 
   /** How a program is run, and that what a run does is an execution of the code. */
   private val running: String =

@@ -12,7 +12,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Equal FrFlow.Scala.Value.
 Require Import FrFlow.Scala.Meaning FrFlow.Scala.Library FrFlow.Code.Outside FrFlow.Code.Conforms.
 Require Export FrFlow.Code.Classes.
-Require FrFlow.Scala.Jdk FrFlow.Code.Ir.
+Require FrFlow.Scala.Jdk FrFlow.Code.Anf.
 Import ListNotations.
 Open Scope string_scope.
 
@@ -698,22 +698,23 @@ Arguments function_not_atomic {T known N history} conformed {w a inside m c y ys
 
 (** A configuration of code written out: every definition it is made of unfolded, but those a walk is asked
     about (`meets_answer`) and arithmetic, so that a value that is not known stays the term it is. *)
-Ltac ir_whole c :=
+Ltac anf_whole c :=
   eval lazy beta iota zeta delta -[implemented held equal val_eqb Jdk.as_exn any some_of receiver wrap
     Z.add Z.sub Z.mul Z.opp Z.div Z.modulo Z.pow Z.gtb Z.ltb Z.leb Z.geb Z.eqb] in c.
 
 (** The steps of code that only move data, computed from a configuration written out: nothing but what such a
     step is made of is unfolded. *)
-Ltac ir_skip T c :=
-  eval lazy beta iota zeta delta [Ir.skip Ir.silent Ir.step Ir.step_eval Ir.step_cont Ir.run
-    Ir.cont Ir.abort Ir.eval_atom Ir.eval_atoms Ir.akept Ir.kept_scope Ir.eval_prim Ir.with_val Ir.with_vals Ir.with_exn
-    Ir.with_join Ir.joined Ir.bound Ir.prim_atoms Ir.unbound forallb Ir.assoc Ir.c_env Ir.c_focus Ir.c_kont
-    Ir.e_captured Ir.e_locals Ir.e_exns Ir.e_joins lookup Prims.captured_value String.eqb Ascii.eqb Bool.eqb
+Ltac anf_skip T c :=
+  eval lazy beta iota zeta delta [Anf.skip Anf.silent Anf.step Anf.step_eval Anf.step_cont Anf.run
+    Anf.cont Anf.abort Anf.eval_atom Anf.eval_atoms Anf.eval_captures Anf.captured_scope Anf.eval_prim
+    Anf.with_val Anf.with_vals Anf.with_exn Anf.with_join Anf.joined Anf.bound Anf.prim_atoms Anf.unbound
+    forallb Anf.assoc Anf.c_env Anf.c_focus Anf.c_kont
+    Anf.e_captured Anf.e_locals Anf.e_exns Anf.e_joins lookup Prims.captured_value String.eqb Ascii.eqb Bool.eqb
     Nat.eqb length map app negb andb orb fst snd]
-    in (Ir.skip T 400%nat c).
+    in (Anf.skip T 400%nat c).
 
 (** Whether a result is known to be a value, an exception or a jump. *)
-Ltac ir_decided o :=
+Ltac anf_decided o :=
   lazymatch o with
   | Ok _ => constr:(true)
   | Exc _ => constr:(true)
@@ -723,10 +724,10 @@ Ltac ir_decided o :=
 
 (** Whether a configuration is written out as far as the steps that only move data read it: what it is at is
     known, and a result it hands back is known to be a value, an exception or a jump. *)
-Ltac ir_known c :=
-  let moves := eval lazy beta iota zeta delta [Ir.silent] in (Ir.silent c) in
+Ltac anf_known c :=
+  let moves := eval lazy beta iota zeta delta [Anf.silent] in (Anf.silent c) in
   lazymatch moves with
-  | true => lazymatch c with Ir.Config _ (Ir.Cont ?o) _ => ir_decided o | _ => constr:(true) end
+  | true => lazymatch c with Anf.Config _ (Anf.Cont ?o) _ => anf_decided o | _ => constr:(true) end
   | false => constr:(true)
   | _ => constr:(false)
   end.
@@ -734,32 +735,32 @@ Ltac ir_known c :=
 (** A configuration after its steps that only move data, with `true`; or, where it is not known what it is at,
     the configuration written out, with `false`. A configuration that is written out already, and a result
     handed back to code that is, are taken as they are: the walk does not go through them again. *)
-Ltac ir_skipped T c :=
+Ltac anf_skipped T c :=
   let c0 := eval lazy head beta iota zeta in c in
   let written :=
     lazymatch c0 with
-    | Ir.Config _ _ _ => ir_known c0
+    | Anf.Config _ _ _ => anf_known c0
     | _ => constr:(false)
     end in
   lazymatch written with
-  | true => let c' := ir_skip T c0 in constr:((true, c'))
+  | true => let c' := anf_skip T c0 in constr:((true, c'))
   | false =>
       lazymatch c0 with
-      | Ir.cont ?r ?o ?K =>
-          let o' := ir_whole o in
-          let known := ir_decided o' in
+      | Anf.cont ?r ?o ?K =>
+          let o' := anf_whole o in
+          let known := anf_decided o' in
           lazymatch known with
-          | true => let c' := ir_skip T (Ir.cont r o' K) in constr:((true, c'))
-          | false => constr:((false, Ir.cont r o' K))
+          | true => let c' := anf_skip T (Anf.cont r o' K) in constr:((true, c'))
+          | false => constr:((false, Anf.cont r o' K))
           end
-      | Ir.run _ _ _ => let c' := ir_skip T c0 in constr:((true, c'))
+      | Anf.run _ _ _ => let c' := anf_skip T c0 in constr:((true, c'))
       | _ =>
-          let c1 := ir_whole c in
+          let c1 := anf_whole c in
           lazymatch c1 with
-          | Ir.Config _ _ _ =>
-              let known := ir_known c1 in
+          | Anf.Config _ _ _ =>
+              let known := anf_known c1 in
               lazymatch known with
-              | true => let c' := ir_skip T c1 in constr:((true, c'))
+              | true => let c' := anf_skip T c1 in constr:((true, c'))
               | false => constr:((false, c1))
               end
           | _ => constr:((false, c1))

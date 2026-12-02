@@ -1,13 +1,14 @@
-(** Code as data, and what one step of it is.
+(** Code in A-normal form, as data, and what one step of it is.
 
-    A unit of code (a method, the initialiser of a class, a function written in the code, an argument passed by
-    name) is a statement (`stmt`). What the code reads of its TASTy is already read: a name is the local it is
-    bound to, a field, a method, an object or a definition from outside; an argument is given evaluated or
-    kept for later; a pattern is the tests it makes.
+    Each method, initialiser of a class, lambda and argument passed by name of the code is a function (`func`):
+    its parameters and a statement (`stmt`). What the code reads of its TASTy is already read: a name is the
+    local it is bound to, a field, a method, an object or a definition from outside; an argument is given
+    evaluated or as a thunk; a pattern is the tests it makes.
 
-    The statements are in let-normal form (A-normal form, monadic normal form): the operands of an operation
-    are values (`atom`), and the order of evaluation is the order of `Bind`. `Return` and `Bind` are the unit
-    and the bind of a monad; `Op` is one operation; `Join` and `Jump` are a join point and a jump to it.
+    The statements are in A-normal form (Flanagan, Sabry, Duba and Felleisen, PLDI 1993; with nested `Bind`s it
+    is the monadic normal form of Danvy, 2003): the operands of an operation are values (`atom`), and the order
+    of evaluation is the order of `Bind`. `Return` and `Bind` are the unit and the bind of a monad; `Op` is one
+    operation; `Join` and `Jump` are a join point and a jump to it.
 
     The meaning of a statement is what one step of it does (`step`), as an abstract machine in the CEK style: a
     configuration is an environment (`env`), what is being done (`focus`: a statement to evaluate, `Eval`; an
@@ -34,14 +35,14 @@ Set Warnings "-register-all".
 (** ** The data *)
 
 (** What a statement names without doing anything: a local, a value written in the code, some of them in
-    order, a function or an argument passed by name with the variables it keeps (`more`: and those the unit
-    itself was given), or a variable the unit was given. *)
+    order, a closure or a thunk with the variables it captures (`more`: and those the function that makes it
+    captured itself), or a captured variable. *)
 Inductive atom :=
   | AVar (x : string)
   | AVal (v : val)
   | AList (vs : list atom)
-  | AClosure (stub : tree) (kept : list (string * atom)) (more : bool)
-  | AThunk (unit : sym) (kept : list (string * atom)) (more : bool)
+  | AClosure (stub : tree) (captures : list (string * atom)) (more : bool)
+  | AThunk (function : sym) (captures : list (string * atom)) (more : bool)
   | ACaptured (key : string).
 
 (** An operation, on what the atoms name. *)
@@ -61,7 +62,7 @@ Inductive prim :=
   | PNewVar (cls : string) (a : atom)
   | PSetVar (x a : atom)
   | PApply (f : atom) (args : list atom)
-  | PNew (cls : string) (kept : list (string * atom)) (more : bool) (args : list atom)
+  | PNew (cls : string) (captures : list (string * atom)) (more : bool) (args : list atom)
   | PInit (cls : string) (this : atom) (args : list atom)
   | PReturnFrom (a : atom) (from : string)
   | PRethrow (thrown : string)
@@ -85,7 +86,7 @@ Inductive stmt :=
     at. A jump to it runs the statement there: a join point is lexically scoped. *)
 Definition join : Type := (scope * list (string * exn) * stmt)%type.
 
-(** The environment: the variables the unit captures, what its locals hold, the exceptions its handlers caught
+(** The environment: the variables the function captures, what its locals hold, the exceptions its handlers caught
     and the join points in scope. *)
 Record env := Env {
   e_captured : scope;
@@ -119,7 +120,7 @@ Fixpoint with_vals (r : env) (xs : list string) (vs : list val) : env :=
   | _, _ => r
   end.
 
-Definition kept_scope (r : env) (entries : scope) (more : bool) : scope :=
+Definition captured_scope (r : env) (entries : scope) (more : bool) : scope :=
   (entries ++ (if more then e_captured r else []))%list.
 
 (** What an atom names. *)
@@ -128,10 +129,12 @@ Fixpoint eval_atom (r : env) (a : atom) : val :=
   | AVar x => match lookup (e_locals r) x with Some v => v | None => VUnit end   (* in scope: `bound` *)
   | AVal v => v
   | AList vs => VList (map (eval_atom r) vs)
-  | AClosure stub kept more =>
-      VCode (Fn stub (kept_scope r (map (fun kv => let '(k, a') := kv in (k, eval_atom r a')) kept) more) [])
-  | AThunk unit kept more =>
-      VCode (Thunk (Ident unit) (kept_scope r (map (fun kv => let '(k, a') := kv in (k, eval_atom r a')) kept) more))
+  | AClosure stub captures more =>
+      let entries := map (fun kv => let '(k, a') := kv in (k, eval_atom r a')) captures in
+      VCode (Fn stub (captured_scope r entries more) [])
+  | AThunk function captures more =>
+      let entries := map (fun kv => let '(k, a') := kv in (k, eval_atom r a')) captures in
+      VCode (Thunk (Ident function) (captured_scope r entries more))
   | ACaptured key => Prims.captured_value (e_captured r) key
   end.
 
@@ -185,8 +188,8 @@ Definition eval_prim (r : env) (p : prim) : prim :=
   | PReturnFrom a from => PReturnFrom (v a) from
   | PRethrow _ | PMatchError => p
   end.
-Definition akept (r : env) (kept : list (string * atom)) (more : bool) : scope :=
-  kept_scope r (map (fun kv => let '(k, a) := kv in (k, eval_atom r a)) kept) more.
+Definition eval_captures (r : env) (kept : list (string * atom)) (more : bool) : scope :=
+  captured_scope r (map (fun kv => let '(k, a) := kv in (k, eval_atom r a)) kept) more.
 
 (** A frame of the continuation: what is still to do once the statement being evaluated gives its result, with
     the environment of the place it was pushed at. A local is in scope where the code binds it, and nowhere
@@ -238,7 +241,7 @@ Section Step.
     | PNewVar cls a => Prims.new_var T cls (eval_atom r a)
     | PSetVar x a => Prims.set_var T (eval_atom r x) (eval_atom r a)
     | PApply f args => Prims.apply_ T (eval_atom r f) (eval_atoms r args)
-    | PNew cls kept more args => Prims.new_ T cls (akept r kept more) (eval_atoms r args)
+    | PNew cls kept more args => Prims.new_ T cls (eval_captures r kept more) (eval_atoms r args)
     | PInit cls this args => Prims.init_ T cls (eval_atom r this) (eval_atoms r args)
     | PReturnFrom a from => Prims.return_from T (eval_atom r a) from
     | PRethrow thrown =>
@@ -409,24 +412,24 @@ Proof.
   induction p; cbn; try reflexivity; f_equal; apply functional_extensionality; intro; auto.
 Qed.
 
-(** ** The units of some code *)
+(** ** The functions of some code *)
 
 Definition program : Type := Machine.P code obj (Machine.res code obj).
 
-(** A unit of code: its parameters, and its body. *)
+(** A function of the code: its parameters, and its body. *)
 Record func := Func { f_params : list string; f_body : stmt }.
 
-(** The units of some code: a method by its definition, an initialiser by its class, a value of a class
-    that is computed once by its definition, a function and an argument passed by name by the unit's name,
+(** The functions of some code: a method by its definition, an initialiser by its class, a value of a class
+    that is computed once by its definition, a lambda and a thunk by the function's name,
     which the value holds in the place of a body. *)
-Record units := Units {
-  u_method : sym -> option func;
-  u_init : string -> option func;
-  u_lazy : sym -> option func;
-  u_function : sym -> option func;
-  u_by_name : sym -> option func }.
+Record functions := Functions {
+  fn_method : sym -> option func;
+  fn_init : string -> option func;
+  fn_lazy : sym -> option func;
+  fn_lambda : sym -> option func;
+  fn_thunk : sym -> option func }.
 
-(** The initial configuration of a unit: on an object, with what it captures; or with the variables a function
+(** The initial configuration of a function: on an object, with what it captures; or with the variables a function
     value holds. Its parameters are bound to the arguments. *)
 Definition initial (this : option val) (sc : scope) (args : list val) (f : func) : config :=
   let r := Env sc (match this with Some on => [("this", on)] | None => [] end) [] [] in
@@ -437,10 +440,10 @@ Definition initial (this : option val) (sc : scope) (args : list val) (f : func)
 Definition on_object (T : table) (on : val) (args : list val) (s : func) : D :=
   sc <~ Prims.captured T on ;; exec T (initial (Some on) sc args s).
 
-(** A member of an object, called. A method is the statement of the definition the object's class has for
-    it. A value of the class is read; one computed once is computed by its statement the first time. A function
-    used as an object with one method is called. Where the code has no statement for it, anything may happen. *)
-Definition member (T : table) (u : units) (s : sym) (on : val) (args : list val) : program :=
+(** A member of an object, called. A method is the function of the definition the object's class has for it.
+    A value of the class is read; one computed once is computed by its function the first time. A closure used
+    as an object with one method is called. Where the code has no function for it, anything may happen. *)
+Definition member (T : table) (u : functions) (s : sym) (on : val) (args : list val) : program :=
   match on with
   | VCode f => Call f (VList args) (fun r => Ret r)
   | _ =>
@@ -448,7 +451,7 @@ Definition member (T : table) (u : units) (s : sym) (on : val) (args : list val)
       | Some cls =>
           match impl T cls s with
           | Some d =>
-              match u_method u (def_sym d) with
+              match fn_method u (def_sym d) with
               | Some b => leave (key (def_sym d)) (on_object T on args b)
               | None => chaos_res (cat "a method the code has no statement for: " (key s))
               end
@@ -457,7 +460,7 @@ Definition member (T : table) (u : units) (s : sym) (on : val) (args : list val)
               match named T cls name, on with
               | Some (ValDef x flags _ (Some _)), VObj (Ref _ r) =>
                   if flagged "Lazy" flags then
-                    match u_lazy u x with
+                    match fn_lazy u x with
                     | Some b => leave "" (lazily r name OfMember (on_object T on [] b))
                     | None => chaos_res (cat "a value computed once that the code has no statement for: " (key s))
                     end
@@ -470,8 +473,8 @@ Definition member (T : table) (u : units) (s : sym) (on : val) (args : list val)
       end
   end.
 
-(** What a call runs: the statement of its unit, run step after step. *)
-Definition bodies (T : table) (u : units) (c : code) : option (val -> program) :=
+(** What a call runs: the function it names, run step after step. *)
+Definition bodies (T : table) (u : functions) (c : code) : option (val -> program) :=
   match c with
   | Method s => Some (fun arg =>
       match arg with
@@ -483,14 +486,14 @@ Definition bodies (T : table) (u : units) (c : code) : option (val -> program) :
       match arg with
       | VList (this :: args) => leave "" (on_object T this args b)
       | _ => chaos_res "an initialiser called on no object"
-      end) (u_init u cls)
+      end) (fn_init u cls)
   | Fn d sc _ =>
       match body_of d with
       | Some (Ident s) => option_map (fun b arg =>
           leave (key (def_sym d)) (exec T (initial None sc (match arg with VList vs => vs | _ => [] end) b)))
-          (u_function u s)
+          (fn_lambda u s)
       | _ => None
       end
-  | Thunk (Ident s) sc => option_map (fun b _ => leave "" (exec T (initial None sc [] b))) (u_by_name u s)
+  | Thunk (Ident s) sc => option_map (fun b _ => leave "" (exec T (initial None sc [] b))) (fn_thunk u s)
   | _ => None
   end.

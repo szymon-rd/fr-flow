@@ -1,4 +1,4 @@
-package frflow.core.staged
+package frflow.core.anf
 
 import frflow.core.code.Datum
 import frflow.core.code.Datum.{Many, Of, Text}
@@ -12,8 +12,8 @@ enum Kind:
   case Inner
   case Outside
 
-/** What the files read define (`FrFlow/Scala/Table.v`), computed where the code is staged: the same lookups,
-  * with the same answers, as the table Rocq builds of the same files.
+/** What the files read define (`FrFlow/Scala/Table.v`), computed where the code is normalised: the same
+  * lookups, with the same answers, as the table Rocq builds of the same files.
   */
 final class Defined(files: List[Tree]):
   import Tree.*
@@ -79,7 +79,7 @@ object Defined:
   def foreign(name: String): Boolean =
     within("java", name) || within("javax", name) || within("scala", name) || name == "<special-ops>"
 
-  /** Every tree inside a tree, itself first (`Program.nodes`), as far as the staging keeps the tree. */
+  /** Every tree inside a tree, itself first (`Program.nodes`), as far as the normalisation keeps the tree. */
   def nodes(t: Tree): List[Tree] = t :: (t match
     case Select(q, _)                  => nodes(q)
     case TypeApply(q, _)               => nodes(q)
@@ -133,7 +133,7 @@ object Defined:
   /** The parameters of a method that are values (`Table.params`). */
   def params(d: DefDef): List[ValDef] = d.paramss.flatten.collect { case v: ValDef => v }
 
-  /** Whether a parameter is taken unevaluated (`Table.by_name`). */
+  /** Whether a parameter is taken by name (`Table.by_name`). */
   def byName(p: ValDef): Boolean = p.ty match
     case Of("TyByName", _) => true
     case _                 => p.flags.contains("Inline")
@@ -143,11 +143,11 @@ object Defined:
     case Of("DefDef", List(_, _, _, _, _, Many(os))) => os.map(Tree.sym)
     case _                                           => Nil
 
-  /** A method's data with, in the place of its body, the name of the unit that runs it: what a function value
-    * made by staged code holds in place of its tree.
+  /** A method's data with, in the place of its body, the name of the function that runs it: what a closure
+    * made by the code holds in place of its tree.
     */
-  def stub(data: Datum, unit: Sym.Local): Datum = data match
+  def stub(data: Datum, function: Sym.Local): Datum = data match
     case Of("DefDef", List(s, flags, pss, result, _, os)) =>
-      val named = Datum.of("Ident", Datum.of("Local", Datum.Text(unit.name), Datum.Nat(unit.id)))
+      val named = Datum.of("Ident", Datum.of("Local", Datum.Text(function.name), Datum.Nat(function.id)))
       Of("DefDef", List(s, flags, pss, result, Datum.Maybe(Some(named)), os))
     case other                                            => other

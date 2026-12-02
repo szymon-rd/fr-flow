@@ -27,7 +27,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value.
 Require Import FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Code.Classes FrFlow.Rules.Walk FrFlow.Rules.Logic.
-Require FrFlow.Scala.Jdk FrFlow.Code.Ir.
+Require FrFlow.Scala.Jdk FrFlow.Code.Anf.
 Import ListNotations.
 Open Scope string_scope.
 Open Scope Z_scope.
@@ -440,15 +440,15 @@ Section Live.
   Proof. apply leads_alike. intros v e st. apply takes_iter. Qed.
 
   Lemma leads_skip n w0 c (k : outcome val -> program) :
-    leads w0 (Running (Iter (Ir.turn T) (Ir.skip T n c) k)) -> leads w0 (Running (Iter (Ir.turn T) c k)).
+    leads w0 (Running (Iter (Anf.turn T) (Anf.skip T n c) k)) -> leads w0 (Running (Iter (Anf.turn T) c k)).
   Proof. apply leads_alike. intros v e st. apply takes_skip. Qed.
 
   Lemma leads_turns n w0 c (k : outcome val -> program) :
-    leads w0 (Running (Ir.turns T n c k)) -> leads w0 (Running (Iter (Ir.turn T) c k)).
+    leads w0 (Running (Anf.turns T n c k)) -> leads w0 (Running (Iter (Anf.turn T) c k)).
   Proof. apply leads_alike. intros v e st. apply takes_turns. Qed.
 
   Lemma leads_stepped n w0 c (k : outcome val -> program) :
-    leads w0 (Running (Ir.turns T 1 (Ir.skip T n c) k)) -> leads w0 (Running (Iter (Ir.turn T) c k)).
+    leads w0 (Running (Anf.turns T 1 (Anf.skip T n c) k)) -> leads w0 (Running (Iter (Anf.turn T) c k)).
   Proof. intro H. apply leads_skip with (n := n). apply leads_turns with (n := 1%nat). exact H. Qed.
 
   Lemma leads_made w0 cls arg (k : res -> program) :
@@ -550,23 +550,23 @@ Ltac leads_head :=
           let x' := eval lazy beta iota zeta delta -[val_eqb some_of] in x in
           change (leads T C N h a i G w0 (Running (Ret x'))); aside_clear
       | Iter ?body ?s ?rest =>
-          tryif unify body (Ir.turn T)
+          tryif unify body (Anf.turn T)
           then
-            let known := ir_skipped T s in
+            let known := anf_skipped T s in
             lazymatch known with
             | (true, ?c') =>
-                let looping := eval lazy in (Ir.at_loop c') in
+                let looping := eval lazy in (Anf.at_loop c') in
                 lazymatch looping with
                 | true =>
                     apply leads_skip with (n := 400%nat) (c := s) (k := rest);
-                    change (leads T C N h a i G w0 (Running (Iter (Ir.turn T) c' rest))); aside_clear
+                    change (leads T C N h a i G w0 (Running (Iter (Anf.turn T) c' rest))); aside_clear
                 | _ =>
                     apply leads_stepped with (n := 400%nat) (c := s) (k := rest);
-                    change (leads T C N h a i G w0 (Running (Ir.turns T 1%nat c' rest))); leads_head
+                    change (leads T C N h a i G w0 (Running (Anf.turns T 1%nat c' rest))); leads_head
                 end
             | (false, ?c') =>
                 apply leads_turns with (n := 1%nat) (c := s) (k := rest);
-                change (leads T C N h a i G w0 (Running (Ir.turns T 1%nat c' rest))); leads_head
+                change (leads T C N h a i G w0 (Running (Anf.turns T 1%nat c' rest))); leads_head
             end
           else
             first
@@ -576,7 +576,7 @@ Ltac leads_head :=
                 pose (B := body); pose (K := rest); change (leads T C N h a i G w0 (Running (Iter B s K))) ];
             aside_clear
       | _ =>
-          change (leads T C N h a i G w0 (Running p')); aside_clear; cbn [Ir.eval_atom Ir.eval_atoms map];
+          change (leads T C N h a i G w0 (Running p')); aside_clear; cbn [Anf.eval_atom Anf.eval_atoms map];
           first [meets_answer; leads_head | meets_each p'; leads_head | idtac]
       end
   end.

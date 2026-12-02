@@ -1,4 +1,4 @@
-package frflow.core.staged
+package frflow.core.anf
 
 import frflow.core.code.Datum
 
@@ -14,8 +14,8 @@ enum Sym:
     case Member(owner, name, _) => s"$owner.$name"
     case NoSym                 => ""
 
-/** The tree read (`FrFlow/Scala/Tree.v`, `tree`), as the staging takes it apart. A type and a constant stay the
-  * data they are read as: the staging passes them on. A form the meaning gives no meaning is `Unmeant`.
+/** The tree read (`FrFlow/Scala/Tree.v`, `tree`), as the normalisation takes it apart. A type and a constant
+  * stay the data they are read as: the normalisation passes them on. A form with no meaning here is `Unmeant`.
   */
 enum Tree:
   case Ident(s: Sym)

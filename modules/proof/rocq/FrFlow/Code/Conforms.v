@@ -180,15 +180,15 @@ Definition by_name_apply : string := "scala.Function0 apply :java.lang.Object".
 Section Conforms.
 
   (** The code: the table of what its files define (`Table.build`, computed where the files are), and what is
-      known of its classes, with the statement of each of its units (`bodies`). *)
+      known of its classes, with each of its functions (`bodies`). *)
   Variable T : table.
   Variable known : classes.
-  (** What a call runs: the program the code has for it (`bodies`: its unit's statement, run step after step).
+  (** What a call runs: the program the code has for it (`bodies`: its function, run step after step).
       Of what the code has none for, anything may happen. *)
   Definition run (c : code) (arg : val) : program :=
     match bodies known c with
     | Some p => p arg
-    | None => chaos_res "a call of what the code has no statement for"
+    | None => chaos_res "a call of what the code has no function for"
     end.
 
   Variable N : naming.
@@ -366,7 +366,7 @@ Section Conforms.
         | _ => True
         end) (params d) args.
 
-  (** A function the code wrote: the code has a statement for it. *)
+  (** A closure the code wrote: the code has a function for it. *)
   Definition written (c : code) : Prop :=
     match c with
     | Fn _ _ _ | Thunk _ _ => bodies known c <> None
@@ -377,7 +377,7 @@ Section Conforms.
   Definition member_name (s : sym) : string := match s with Member _ name _ => name | _ => "" end.
 
   (** A member that is a value of the class, with no method of the code for it: a call of it reads the value,
-      which is computed the first time where it is lazy (`Ir.member`). *)
+      which is computed the first time where it is lazy (`Anf.member`). *)
   Definition value_of (cls : string) (s : sym) : bool :=
     match impl T cls s with
     | Some _ => false

@@ -1,10 +1,10 @@
 (** What the operations of code do to Scala's values: the tests of a value's class, equality, a value computed
     once, an object's fields, the objects that are modules, and a call of a member.
 
-    Code is statements (`FrFlow/Code/Ir.v`); an operation of a statement is a program of the machine's operations
+    Code is statements (`FrFlow/Code/Anf.v`); an operation of a statement is a program of the machine's operations
     written with the definitions here (`FrFlow/Code/Prims.v`). A call of a method is a call of the closure
     `Method`: which statement runs is found when it is called, from the class of what it is called on
-    (`Ir.member`).
+    (`Anf.member`).
 
     What the code takes from outside the program (the JDK, Scala's library) is a `primitive`: for each
     definition, what a call of it does (`Library.v`). A definition with no meaning here is `stuck`: it may do
@@ -23,7 +23,7 @@ Open Scope meaning_scope.
 
 Definition cat (a b : string) : string := String.append a b.
 
-(** A definition from outside the program: which of its arguments it takes unevaluated, and what a call does,
+(** A definition from outside the program: which of its arguments it takes by name, and what a call does,
     given what the program says of values (`context`), what it is called on, its type arguments and its
     arguments. *)
 Record context := Context {
@@ -31,7 +31,7 @@ Record context := Context {
   c_isa : val -> string -> option bool }.   (* whether a value is of a class *)
 
 Record primitive := Prim {
-  p_lazy : list bool;
+  p_by_name : list bool;
   p_run : context -> val -> list ty -> list val -> X val }.
 
 Section Meaning.

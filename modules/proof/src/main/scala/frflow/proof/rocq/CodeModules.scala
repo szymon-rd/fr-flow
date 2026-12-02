@@ -1,7 +1,7 @@
 package frflow.proof.rocq
 
 import frflow.core.code.{ClassFacts, ReadUnit}
-import frflow.core.staged.Stage
+import frflow.core.anf.Normalize
 import frflow.proof.layout.Lowering
 import frflow.proof.prover.ast.*
 
@@ -13,11 +13,11 @@ import frflow.proof.prover.ast.*
 object CodeModules:
   def of(l: Lowering): List[ProverModule] = l.resolved.theory.code.read match
     case Nil => Nil
-    case us  => (us.map(unit(l, _)) :+ raw(l, programs(l), IrModule(Stage(us.map(_.tree))))) :+
+    case us  => (us.map(unit(l, _)) :+ raw(l, functions(l), AnfModule(Normalize(us.map(_.tree))))) :+
       raw(l, l.layout.code, together(l, us))
 
-  /** The module of the code's programs: each method staged (`core.staged.Stage`), where it could be. */
-  private def programs(l: Lowering): ModuleName = l.layout.codeUnit("Programs")
+  /** The module of the code's functions, in A-normal form (`core.anf.Normalize`). */
+  private def functions(l: Lowering): ModuleName = l.layout.codeUnit("Functions")
 
   private def raw(l: Lowering, name: ModuleName, text: String): ProverModule =
     ProverModule(name, Nil, Preamble.generated, Names.path(l.kb.value), Nil, List(Decl.Rocq(text)))
@@ -41,15 +41,15 @@ object CodeModules:
        |    ${texts(known.functions)}
        |    ${texts(known.heirs)}
        |    ${texts(known.objects)}
-       |    (Ir.bodies Code_table Code_units).""".stripMargin
+       |    (Anf.bodies Code_table Code_functions).""".stripMargin
 
   private def requires(l: Lowering, us: List[ReadUnit]): String =
     val logical = (u: ReadUnit) => RocqProject.logical(l.layout.codeUnit(u.name))
     s"""From FrFlow Require Import Executions.
        |From Stdlib Require Import String List.
        |Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Code.Conforms.
-       |Require FrFlow.Code.Ir.
-       |Require Import ${RocqProject.logical(programs(l))}.
+       |Require FrFlow.Code.Anf.
+       |Require Import ${RocqProject.logical(functions(l))}.
        |${us.map(u => s"Require Import ${logical(u)}.").mkString("\n")}
        |Import ListNotations.
        |Open Scope string_scope.""".stripMargin

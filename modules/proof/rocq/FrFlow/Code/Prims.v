@@ -1,8 +1,9 @@
-(** What the operations of the code's statements do (`Ir.prim`, `Ir.exec_prim`).
+(** What the operations of the code's statements do (`Anf.prim`, `Anf.exec_prim`).
 
-    Code is read into statements (`frflow.core.staged.Stage`, `Ir.stmt`), which `Ir.step` runs. A statement that
-    is an operation, on values, does what is written here: a program of the machine's operations, which is what
-    the JVM is taken to do for it. What the code's classes, methods and fields are is read of the table. *)
+    Code is normalised into functions of statements (`frflow.core.anf.Normalize`, `Anf.stmt`), which `Anf.step`
+    runs. A statement that is an operation, on values, does what is written here: a program of the machine's
+    operations, which is what the JVM is taken to do for it. What the code's classes, methods and fields are is
+    read of the table. *)
 
 From Stdlib Require Import String List ZArith Bool.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
@@ -36,7 +37,7 @@ Definition call_extern (T : table) (s : sym) (on : val) (targs : list ty) (args 
   | Member owner name signature =>
       match Outside.outside owner name signature with
       | Some p =>
-          if thunks (p_lazy p) args then p_run p (context T) on targs args
+          if thunks (p_by_name p) args then p_run p (context T) on targs args
           else stuck "an argument taken by name, given evaluated"
       | None =>
           match args with
@@ -56,7 +57,7 @@ Definition takes (s : sym) (lazy : list bool) : bool :=
   match s with
   | Member owner name signature =>
       match Outside.outside owner name signature with
-      | Some p => if list_eq_dec Bool.bool_dec (p_lazy p) lazy then true else false
+      | Some p => if list_eq_dec Bool.bool_dec (p_by_name p) lazy then true else false
       | None => match lazy with [] => true | _ => false end
       end
   | _ => false
@@ -67,7 +68,7 @@ Definition takes (s : sym) (lazy : list bool) : bool :=
 Definition call_override (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
   match implemented T on s with
   | Some d =>
-      if existsb by_name (params d) then stuck "an argument taken unevaluated, given evaluated"
+      if existsb by_name (params d) then stuck "an argument taken by name, given evaluated"
       else call_method s on args
   | None => call_extern T s on targs args
   end.
@@ -127,9 +128,9 @@ Definition new_ (T : table) (cls : string) (kept : scope) (vs : list val) : D :=
 
 Definition init_ (T : table) (cls : string) (this : val) (vs : list val) : D := ocall (Init cls) (VList (this :: vs)).
 
-(** ** What a unit captures *)
+(** ** What a function captures *)
 
-(** A captured variable. It is asked for where it is in scope (`Ir.bound`). *)
+(** A captured variable. It is asked for where it is in scope (`Anf.bound`). *)
 Definition captured_value (sc : scope) (k : string) : val := match lookup sc k with Some v => v | None => VUnit end.
 
 (** ** Control *)
@@ -140,7 +141,7 @@ Definition match_error (T : table) : D := othrow (Machine.Other "scala.MatchErro
 
 (** ** Patterns *)
 
-(** What an extractor gave, taken apart into the `n` parts its pattern has (`Ir.Unapply`):
+(** What an extractor gave, taken apart into the `n` parts its pattern has (`Anf.Unapply`):
     nothing, where it gave that the value is not taken. *)
 Definition unapplied (T : table) (n : nat) (r : val) : X (option (list val)) :=
   let sized (xs : list val) : X (option (list val)) :=

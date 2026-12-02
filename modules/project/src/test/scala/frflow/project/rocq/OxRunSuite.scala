@@ -1,15 +1,15 @@
 package frflow.project.rocq
 
 import frflow.core.code.{ClassFacts, Datum}
-import frflow.core.staged.Stage
+import frflow.core.anf.Normalize
 import frflow.dsl.compiled.source.{ReadClasses, ReadSource}
-import frflow.proof.rocq.{IrModule, PrintData}
+import frflow.proof.rocq.{AnfModule, PrintData}
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
 /** Programs written against Ox (`clients`), read as Ox itself is, and run in Rocq: each must give what the same
-  * method gives on the JVM, here. What Rocq runs is the code read into statements (`frflow.core.staged.Stage`),
-  * Ox's and the programs', step after step (`FrFlow/Code/Ir.v`): it is how the reading of the code, the step
+  * method gives on the JVM, here. What Rocq runs is the code in A-normal form (`frflow.core.anf.Normalize`),
+  * Ox's and the programs', step after step (`FrFlow/Code/Anf.v`): it is how the reading of the code, the step
   * function and what is said of the JDK are tested. `FRFLOW_ROCQ_WRITE=1` writes the kept files anew.
   */
 class OxRunSuite extends munit.FunSuite:
@@ -33,8 +33,8 @@ class OxRunSuite extends munit.FunSuite:
   private lazy val known: ClassFacts =
     code.map(ReadClasses.of(_, getClass.getClassLoader)).foldLeft(ClassFacts.none)(_ ++ _)
 
-  /** Ox's code and the programs' as statements: computed from the trees, and not kept. */
-  private lazy val staged: (String, String) = "Programs.v" -> IrModule(Stage(code))
+  /** Ox's code and the programs' in A-normal form: computed from the trees, and not kept. */
+  private lazy val normalized: (String, String) = "Functions.v" -> AnfModule(Normalize(code))
 
   /** The programs' trees, and the files that say what each program gave on the JVM, now. */
   private lazy val files: List[(String, String)] =
@@ -57,12 +57,12 @@ class OxRunSuite extends munit.FunSuite:
 
   private val library = List("Base", "Executions", "Jvm/Prog", "Jvm/Machine", "Jvm/Races", "Scala/Tree",
     "Scala/Program", "Scala/Table", "Scala/Equal", "Scala/Value", "Scala/Meaning", "Scala/Jdk", "Scala/Library",
-    "Scala/Run", "Code/Outside", "Code/Conforms", "Code/Classes", "Code/Prims", "Code/Ir", "Rules/Walk",
+    "Scala/Run", "Code/Outside", "Code/Conforms", "Code/Classes", "Code/Prims", "Code/Anf", "Rules/Walk",
     "Code/Witness", "Bridge/Names", "Bridge/Checks", "Bridge/Frames", "Bridge/Steps", "Bridge/Kept", "Bridge/Stages",
     "Bridge/Heap", "Bridge/Bridge", "Bridge/Executed")
 
   test("Rocq runs each program, and it gives what the JVM gave".tag(Rocq)) {
     val (lemmas, before) = files.partition((name, _) => OxClients.together(name))
     def placed(of: List[(String, String)]) = of.map((name, text) => s"Ox/Client/$name" -> text)
-    assertEquals(ThreadsRocq.failingTogether(ox ++ placed(staged :: before), library, placed(lemmas)), None)
+    assertEquals(ThreadsRocq.failingTogether(ox ++ placed(normalized :: before), library, placed(lemmas)), None)
   }

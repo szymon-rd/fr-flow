@@ -24,7 +24,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value.
 Require Import FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Code.Classes FrFlow.Rules.Walk.
-Require FrFlow.Scala.Jdk FrFlow.Code.Ir.
+Require FrFlow.Scala.Jdk FrFlow.Code.Anf.
 Import ListNotations.
 Open Scope string_scope.
 Open Scope Z_scope.
@@ -296,39 +296,39 @@ Section Logic.
   Qed.
 
   (** Steps of code that run no operation make no event: what the code does next is what it does once they are
-      taken, up to the first operation (`Ir.turns`). *)
+      taken, up to the first operation (`Anf.turns`). *)
   Lemma takes_turns n c (k : outcome val -> program) w e st :
-    takes w e (Running (Iter (Ir.turn T) c k)) st -> takes w e (Running (Ir.turns T n c k)) st.
+    takes w e (Running (Iter (Anf.turn T) c k)) st -> takes w e (Running (Anf.turns T n c k)) st.
   Proof.
     revert c. induction n as [| n IH]; intros c H; [exact H |].
-    cbn [Ir.turns]. destruct (Ir.at_loop c); [exact H |].
-    apply takes_iter in H. unfold unfold_iter, Ir.turn in H.
-    destruct (Ir.step T c) as [c' | A p g | o]; cbn [Ir.node pbind] in H.
+    cbn [Anf.turns]. destruct (Anf.at_loop c); [exact H |].
+    apply takes_iter in H. unfold unfold_iter, Anf.turn in H.
+    destruct (Anf.step T c) as [c' | A p g | o]; cbn [Anf.node pbind] in H.
     - apply IH. exact H.
-    - rewrite Ir.pbind_pbind in H. exact H.
+    - rewrite Anf.pbind_pbind in H. exact H.
     - exact H.
   Qed.
 
   Lemma takes_skip n c (k : outcome val -> program) w e st :
-    takes w e (Running (Iter (Ir.turn T) c k)) st -> takes w e (Running (Iter (Ir.turn T) (Ir.skip T n c) k)) st.
+    takes w e (Running (Iter (Anf.turn T) c k)) st -> takes w e (Running (Iter (Anf.turn T) (Anf.skip T n c) k)) st.
   Proof.
     revert c. induction n as [| n IH]; intros c H; [exact H |].
-    cbn [Ir.skip]. destruct (Ir.silent c); [| exact H].
-    destruct (Ir.step T c) as [c' | A p g | o] eqn:E; [| exact H | exact H].
-    apply IH. apply takes_iter in H. unfold unfold_iter, Ir.turn in H. rewrite E in H. exact H.
+    cbn [Anf.skip]. destruct (Anf.silent c); [| exact H].
+    destruct (Anf.step T c) as [c' | A p g | o] eqn:E; [| exact H | exact H].
+    apply IH. apply takes_iter in H. unfold unfold_iter, Anf.turn in H. rewrite E in H. exact H.
   Qed.
 
   Lemma meets_skip n tr w0 c (k : outcome val -> program) w :
-    meets tr w0 (Running (Iter (Ir.turn T) (Ir.skip T n c) k)) w -> meets tr w0 (Running (Iter (Ir.turn T) c k)) w.
+    meets tr w0 (Running (Iter (Anf.turn T) (Anf.skip T n c) k)) w -> meets tr w0 (Running (Iter (Anf.turn T) c k)) w.
   Proof. apply meets_alike. intros v e st. apply takes_skip. Qed.
 
   Lemma meets_turns n tr w0 c (k : outcome val -> program) w :
-    meets tr w0 (Running (Ir.turns T n c k)) w -> meets tr w0 (Running (Iter (Ir.turn T) c k)) w.
+    meets tr w0 (Running (Anf.turns T n c k)) w -> meets tr w0 (Running (Iter (Anf.turn T) c k)) w.
   Proof. apply meets_alike. intros v e st. apply takes_turns. Qed.
 
   (** The steps of code that only move data, then the one after them. *)
   Lemma meets_stepped n tr w0 c (k : outcome val -> program) w :
-    meets tr w0 (Running (Ir.turns T 1 (Ir.skip T n c) k)) w -> meets tr w0 (Running (Iter (Ir.turn T) c k)) w.
+    meets tr w0 (Running (Anf.turns T 1 (Anf.skip T n c) k)) w -> meets tr w0 (Running (Iter (Anf.turn T) c k)) w.
   Proof. intro H. apply meets_skip with (n := n). apply meets_turns with (n := 1%nat). exact H. Qed.
 
   (** A loop of the code, `c` at its head: what holds where each turn begins (`J`) is met by every turn, taken
@@ -336,12 +336,12 @@ Section Logic.
       what a turn binds is in scope in that turn only. *)
   Lemma meets_while (J : list Z -> Z -> Prop) c (k : outcome val -> program) w :
     (forall tr1 w1, J tr1 w1 ->
-       (forall tr2 w2, w1 < w2 -> J tr2 w2 -> meets tr2 w2 (Running (Iter (Ir.turn T) c k)) w) ->
-       meets tr1 w1 (Running (unfold_iter (Ir.turn T) c k)) w) ->
-    forall tr0 w0, J tr0 w0 -> meets tr0 w0 (Running (Iter (Ir.turn T) c k)) w.
+       (forall tr2 w2, w1 < w2 -> J tr2 w2 -> meets tr2 w2 (Running (Iter (Anf.turn T) c k)) w) ->
+       meets tr1 w1 (Running (unfold_iter (Anf.turn T) c k)) w) ->
+    forall tr0 w0, J tr0 w0 -> meets tr0 w0 (Running (Iter (Anf.turn T) c k)) w.
   Proof.
     intros H tr0 w0 HJ.
-    apply (@meets_iter _ _ (Ir.turn T) k (fun tr w' s => J tr w' /\ s = c) w); [| split; [exact HJ | reflexivity]].
+    apply (@meets_iter _ _ (Anf.turn T) k (fun tr w' s => J tr w' /\ s = c) w); [| split; [exact HJ | reflexivity]].
     intros tr1 w1 s1 [HJ1 ->] IH. apply (H tr1 w1 HJ1). intros tr2 w2 Hw2 HJ2.
     apply IH; [exact Hw2 | split; [exact HJ2 | reflexivity]].
   Qed.
@@ -663,25 +663,25 @@ Ltac meets_head :=
           let x' := eval lazy beta iota zeta delta -[val_eqb some_of] in x in
           change (meets T C N h a i G tr w0 (Running (Ret x')) w); aside_clear
       | Iter ?body ?s ?rest =>
-          (* code of the model, run step after step (`Ir.exec`): its steps, to the operation it is at or to
+          (* code of the model, run step after step (`Anf.exec`): its steps, to the operation it is at or to
              the loop it begins; any other loop is left as it is *)
-          tryif unify body (Ir.turn T)
+          tryif unify body (Anf.turn T)
           then
-            let known := ir_skipped T s in
+            let known := anf_skipped T s in
             lazymatch known with
             | (true, ?c') =>
-                let looping := eval lazy in (Ir.at_loop c') in
+                let looping := eval lazy in (Anf.at_loop c') in
                 lazymatch looping with
                 | true =>
                     apply meets_skip with (n := 400%nat) (c := s) (k := rest);
-                    change (meets T C N h a i G tr w0 (Running (Iter (Ir.turn T) c' rest)) w); aside_clear
+                    change (meets T C N h a i G tr w0 (Running (Iter (Anf.turn T) c' rest)) w); aside_clear
                 | _ =>
                     apply meets_stepped with (n := 400%nat) (c := s) (k := rest);
-                    change (meets T C N h a i G tr w0 (Running (Ir.turns T 1%nat c' rest)) w); meets_head
+                    change (meets T C N h a i G tr w0 (Running (Anf.turns T 1%nat c' rest)) w); meets_head
                 end
             | (false, ?c') =>
                 apply meets_turns with (n := 1%nat) (c := s) (k := rest);
-                change (meets T C N h a i G tr w0 (Running (Ir.turns T 1%nat c' rest)) w); meets_head
+                change (meets T C N h a i G tr w0 (Running (Anf.turns T 1%nat c' rest)) w); meets_head
             end
           else
             first
@@ -691,7 +691,7 @@ Ltac meets_head :=
                 pose (B := body); pose (K := rest); change (meets T C N h a i G tr w0 (Running (Iter B s K)) w) ];
             aside_clear
       | _ =>
-          change (meets T C N h a i G tr w0 (Running p') w); aside_clear; cbn [Ir.eval_atom Ir.eval_atoms map];
+          change (meets T C N h a i G tr w0 (Running p') w); aside_clear; cbn [Anf.eval_atom Anf.eval_atoms map];
           first [meets_answer; meets_head | meets_each p'; meets_head | idtac]
       end
   end.

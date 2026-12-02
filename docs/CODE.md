@@ -22,14 +22,14 @@ uses a different representation, which this document does not cover.
 |---|---|
 | tree | A TASTy file as the tree the compiler typed (`FrFlow/Scala/Tree.v`). Nothing is chosen or dropped where it is read. |
 | table | The classes, members and inheritance that the trees define (`FrFlow/Scala/Table.v`, `build`). |
-| unit | A method, the initialiser of a class, a member that is a `lazy val`, a function written in the code (a lambda or a local `def`), or an argument passed by name. |
-| atom | A local by its name, a value, a list of atoms, a function value, a by-name argument, or a captured variable (`Ir.atom`). An atom is evaluated without running an operation. |
-| operation | One thing the machine is asked to do, on atoms: a field read or written, an object made, a call, a comparison, a type test (`Ir.prim`). |
-| statement | The code of a unit's body, as data (`Ir.stmt`). A unit is its parameters and its body (`Ir.func`). |
-| kept scope | The variables a function value, a by-name argument or an object of a local class holds, as a list of pairs of a key and a value. |
-| environment | The captured variables, the locals, the exceptions caught and the join points in scope, at one point of a unit (`Ir.env`). |
-| frame | What remains to do once the statement being evaluated gives its result, with the environment of the place it was pushed at (`Ir.frame`). |
-| configuration | An environment, what is being done, and a list of frames (`Ir.config`). |
+| function | One callable piece of the code after normalisation: a method, the initialiser of a class, a member that is a `lazy val`, a lambda or local `def`, or an argument passed by name. Its parameters and a statement (`Anf.func`). |
+| atom | A local by its name, a value, a list of atoms, a function value, a by-name argument, or a captured variable (`Anf.atom`). An atom is evaluated without running an operation. |
+| operation | One thing the machine is asked to do, on atoms: a field read or written, an object made, a call, a comparison, a type test (`Anf.prim`). |
+| statement | The code of a function's body, as data (`Anf.stmt`). A function is its parameters and its body (`Anf.func`). |
+| captured scope | The variables a function value, a by-name argument or an object of a local class holds, as a list of pairs of a key and a value. |
+| environment | The captured variables, the locals, the exceptions caught and the join points in scope, at one point of a function (`Anf.env`). |
+| frame | What remains to do once the statement being evaluated gives its result, with the environment of the place it was pushed at (`Anf.frame`). |
+| configuration | An environment, what is being done, and a list of frames (`Anf.config`). |
 | program | A tree of machine operations (`FrFlow/Jvm/Prog.v`): it returns, runs one operation and continues, loops, or calls a closure. |
 
 ## 3. Pipeline
@@ -37,17 +37,29 @@ uses a different representation, which this document does not cover.
 ```
 TASTy of the code, unchanged
   -> trees                     frflow.dsl.compiled.source          Code/<file>.v
-  -> statements                frflow.core.staged.Stage            Code/Programs.v
+  -> functions in A-normal form  frflow.core.anf.Normalize         Code/Functions.v
   -> table and class facts     computed in Rocq from the trees     Code.v
 ```
 
-The translation to statements reads the trees as data. It does not use the Scala compiler interface.
+The normalisation reads the trees as data. It does not use the Scala compiler interface.
+
+It is written in final style (Carette, Kiselyov and Shan, 2009). It builds no data type of its own: for each
+tree it calls the operations of the interface `Anf[A, S]` (`A`: what an atom is, `S`: what a statement is), and
+its result is the code for every implementation of that interface (`Code`). The implementations:
+
+| Interpreter | An atom is | A statement is | Gives |
+|---|---|---|---|
+| `RocqAnf` (`frflow.proof.rocq`) | its Rocq text | its lines | `Code/Functions.v` |
+| `Closures` | the closure definitions in it | those in it, in order | the definitions Rocq is given once, under a name |
+| `OutsideCalls` | whether it is a thunk | the calls outside the code in it | `Code_outside` (section 12, test 3) |
+
+`Closures` and `OutsideCalls` are two instances of one interpreter that gathers (`Gathered`).
 
 The following is decided when the code is read:
 
 | Decided when the code is read | Left to the step function |
 |---|---|
-| what a name refers to: a local value, a variable of a kept scope, a field, a method, an object, a definition from outside | the value read |
+| what a name refers to: a local value, a variable of a captured scope, a field, a method, an object, a definition from outside | the value read |
 | which arguments a method of the code takes by name | evaluation of the argument |
 | the order of evaluation of receiver and arguments | the operations |
 | the cases of a `match` and what each binds | which case takes the value |
@@ -58,7 +70,7 @@ The following is not decided when the code is read, and is what an operation doe
 values, type tests, the method an object's class has for a call, whether a definition from outside takes an
 argument by name, and every operation on objects, variables and threads.
 
-A unit the translation cannot read is listed with the reason (`StagedCode.unstaged`) and has no statement. A
+A function the normalisation cannot read is listed with the reason (`Normalized.refused`) and is left out. A
 call of it may do anything (section 6).
 
 ## 4. Statements
@@ -85,7 +97,7 @@ captures), `AThunk` (a by-name argument), `ACaptured` (a captured variable).
 the left side does not decide (JLS 15.23, 15.24). An argument passed by name, to a method of the code or to a
 definition from outside, is an `AThunk`.
 
-Operations (`Ir.prim`), by group:
+Operations (`Anf.prim`), by group:
 
 | Group | Operations |
 |---|---|
@@ -124,7 +136,7 @@ Definition m_ThreadHerd_assertOnOwnerThread_86 : func :=
 
 ## 5. Step function
 
-`Ir.step : config -> move` (`FrFlow/Code/Ir.v`) is an abstract machine in the CEK style. A configuration is
+`Anf.step : config -> move` (`FrFlow/Code/Anf.v`) is an abstract machine in the CEK style. A configuration is
 an environment, a focus and a continuation (a list of frames). The focus is one of: a statement to evaluate
 (`Eval`), an operation whose operands are evaluated (`Exec`), or a result to continue with (`Cont`). A move is
 one of:
@@ -133,7 +145,7 @@ one of:
 |---|---|
 | `Tau c` | the next configuration is `c`; no operation is run |
 | `Eff p k` | the program `p` of machine operations is run; the next configuration is `k` of its result |
-| `Halt o` | the unit ends with the result `o` |
+| `Halt o` | the function ends with the result `o` |
 
 Rules:
 
@@ -146,32 +158,32 @@ Rules:
    configuration at the head of a `while` loop is the same at every turn.
 4. A step that needs what it does not have aborts: it runs `stuck`, which is the operation `Chaos`. That is a
    condition that is no truth value, a jump to no join point, or an atom that names a variable out of scope
-   (`Ir.bound`). No lookup has a default.
-5. A unit begins with its parameters bound to the arguments (`Ir.initial`). A call given another number of
+   (`Anf.bound`). No lookup has a default.
+5. A function begins with its parameters bound to the arguments (`Anf.initial`). A call given another number of
    arguments aborts.
 
-`Ir.exec c` is the configuration `c` run step after step, as one program (`Iter`). The machine (section 8)
+`Anf.exec c` is the configuration `c` run step after step, as one program (`Iter`). The machine (section 8)
 runs it among the programs of other threads.
 
 ## 6. Calls
 
 A call is the program operation `Call c arg`, where `c` is a closure:
 
-| Closure | What it runs (`Ir.bodies`) |
+| Closure | What it runs (`Anf.bodies`) |
 |---|---|
-| `Method s`, on an object and arguments | `Ir.member`: the statement of the definition that the object's class has for `s` (`Table.impl`: the nearest definition that is `s` or overrides it). A member that is a value is read; one that is a `lazy val` is computed by its statement the first time. A function value used as an object with one method is called. |
+| `Method s`, on an object and arguments | `Anf.member`: the statement of the definition that the object's class has for `s` (`Table.impl`: the nearest definition that is `s` or overrides it). A member that is a value is read; one that is a `lazy val` is computed by its statement the first time. A function value used as an object with one method is called. |
 | `Bound s on` | the same, with no arguments: what a thread made from an object runs |
 | `Init cls`, on an object and arguments | the statement of the initialiser of `cls` |
-| `Fn d sc []` | the statement of the function's unit, with the kept scope `sc` |
-| `Thunk (Ident u) sc` | the statement of the by-name argument's unit, with the kept scope `sc` |
+| `Fn d sc []` | the lambda's function, with the captured scope `sc` |
+| `Thunk (Ident u) sc` | the thunk's function, with the captured scope `sc` |
 
-Function values. `d` is the function's definition with the name of its unit in the place of its body. The name
-of a function's unit is the class the function is written in together with the function's local name; a local
+Closures. `d` is the lambda's definition with the name of its function in the place of its body. That name is
+the class the lambda is written in together with the lambda's local name; a local
 name is unique within a file, and a class is in one file.
 
-A unit begins in the configuration `Ir.initial`: the object as the local `this`, the kept scope as the
+A function begins in the configuration `Anf.initial`: the object as the local `this`, the captured scope as the
 captured variables, the parameters bound to the arguments, and no frame. A method and an initialiser read the
-kept scope of their object first (`Prims.captured`); only an object of a class written inside a method has
+captured scope of their object first (`Prims.captured`); only an object of a class written inside a method has
 one.
 
 A call of a closure the code has no statement for runs `Chaos`: any event may follow. A proof passes such a
@@ -234,10 +246,10 @@ machine, so that no overlap in any run means no race in the sense of the JLS.
 ## 9. Executions
 
 An execution is a history of events ([EXECUTIONS.md](EXECUTIONS.md)). `Conforms.runs T known history` says the
-history is an execution of the code with table `T` and class facts `known`, where `known` holds `Ir.bodies T
-units` (`FrFlow/Code/Conforms.v`). Every statement of a model about the code takes it as a hypothesis.
+history is an execution of the code with table `T` and class facts `known`, where `known` holds `Anf.bodies T
+functions` (`FrFlow/Code/Conforms.v`). Every statement of a model about the code takes it as a hypothesis.
 
-1. `Conforms.run known c arg` is the program `Ir.bodies` gives for `c`, or `Chaos` where it gives none.
+1. `Conforms.run known c arg` is the program `Anf.bodies` gives for `c`, or `Chaos` where it gives none.
 2. A function value is the code's (`written`) if the code has a statement for it.
 3. The laws of `conforms` say what each call of the code runs (a method, a method of an object alone of its
    class, a function, a constructor, a member that is a value), that an object is made once and a call
@@ -276,12 +288,12 @@ private reference of the code written where it is declared.
 
 ## 10. Proof rules
 
-A proof about a unit goes through its steps with the rules of `FrFlow/Rules/Logic.v` (what holds at each event
+A proof about a function goes through its steps with the rules of `FrFlow/Rules/Logic.v` (what holds at each event
 of a call) and `FrFlow/Rules/Live.v` (what a call does in time).
 
 1. The steps that only move data (a local bound, the operands of an operation evaluated, a result handed to a
-   frame) are computed together (`Ir.skip`, `meets_stepped`, `leads_stepped`).
-2. The proof states what holds at each operation the unit runs, with one rule per kind of operation
+   frame) are computed together (`Anf.skip`, `meets_stepped`, `leads_stepped`).
+2. The proof states what holds at each operation the function runs, with one rule per kind of operation
    (`meets_read`, `meets_op`, `meets_called`, `meets_method`, `meets_function`, `meets_ret`).
 3. A `while` loop is taken by `meets_while`: the invariant is stated over the moments of the execution.
 4. A model's witness, an execution written out, is shown to be one of the code with the tactics of
@@ -292,37 +304,37 @@ of a call) and `FrFlow/Rules/Live.v` (what a call does in time).
 | File | Content |
 |---|---|
 | `Code/<file>.v` | the tree of one TASTy file |
-| `Code/Programs.v` | one definition of type `stmt` per unit; the table `Code_units`; the list `Code_outside` and the lemma `Code_outside_agrees` (section 12, test 3) |
+| `Code/Functions.v` | one definition of type `func` per function; the table `Code_functions`; the list `Code_outside` and the lemma `Code_outside_agrees` (section 12, test 3) |
 | `Code.v` | `Code_table`, `Code_classes` and `Code_runs history` |
 
 ## 12. Tests
 
-| Code | Units | Not read into a statement |
+| Code | Functions | Not normalised |
 |---|---|---|
 | the five files of Ox the Ox model reads | 99 | 0 |
 | Ox 1.1.0, 116 files | 2929 | 3 methods that make a `lazy val` inside a method |
 
 1. Proofs. The 121 proof files of the Ox model compile against the statements and the step function, each
    within the memory limit of the check (4000 MB).
-2. Comparison with the JVM (`OxRunSuite`). The whole of Ox and 25 client programs are read into statements.
+2. Comparison with the JVM (`OxRunSuite`). The whole of Ox and 25 client programs are normalised.
    The machine of section 9 runs each client program under four orders of thread turns. Rocq proves by
    computation that each run ends and gives the number the same method gave on the JVM. Of the 25 programs,
    18 use Ox's operators and 7 observe a law of containment or cancellation. No run stops at a check of
    section 9 or at a data race.
-3. Definitions from outside. The translation decides how each argument of a call from outside is given from a
+3. Definitions from outside. The normalisation decides how each argument of a call from outside is given from a
    table of the library members that take an argument by name. `Code_outside` lists each definition from
-   outside that the code calls with what the translation took. `Code_outside_agrees` proves by computation
+   outside that the code calls with what the normalisation found. `Code_outside_agrees` proves by computation
    that the library says the same of each.
 4. Trees (`OxSourceSuite`). Every tree of Ox's TASTy is read once: the count of each form equals the count of
    the compiler's own traversal (116 files, 38939 trees). Rocq checks that the trees are closed and that Ox
    takes 513 definitions from outside.
-5. Printer (`IrPrintSuite`), stored output for sample classes and the two counts above (`StagedSuite`).
+5. Printer (`AnfPrintSuite`), stored output for sample classes and the two counts above (`AnfSuite`).
 
 ## 13. Limits
 
-- The translation to statements is tested and not proven. There is no semantics of the trees in Rocq to
+- The normalisation is tested and not proven. There is no semantics of the trees in Rocq to
   compare it with.
-- Test 2 covers the units that the 25 client programs reach, under four orders, with the JDK doing one of the
+- Test 2 covers the functions that the 25 client programs reach, under four orders, with the JDK doing one of the
   things its contracts allow.
 - The comparison runs are over the whole of Ox. The Ox model's statements are over the five files it reads,
   with the rest of Ox as what is outside. No run has been made with that division.
@@ -347,7 +359,7 @@ proofs rest on five assumptions that are specific to Ox and are justified by rea
 | `closingKeepsItsVariableToItself` | a variable that `closing` makes is touched only by the thread that called `closing` |
 
 Target. Each assumption is replaced by a rule of the JVM that holds for every class, and a statement about
-Ox's code that is computed from the statements of its units.
+Ox's code that is computed from the statements of its functions.
 
 | Rule of the JVM, for every class | Source |
 |---|---|
@@ -355,19 +367,19 @@ Ox's code that is computed from the statements of its units.
 | R2. A field of a class is read and written only by code written in that class. A local variable is read and written only by the method that declares it and the functions written in that method. | JVMS 5.4.4; Scala compiles every field as private and a captured variable as a private reference |
 | R3. A function value exists only after the code that writes it has evaluated it, and holds the variables that code had. | no reference is forged |
 
-| Statement about the code, per unit | Obtained by |
+| Statement about the code, per function | Obtained by |
 |---|---|
-| S1. The fields a unit reads and writes, and on which object: the object it was called on, or one it made. | computation on the unit's statement |
-| S2. The values a unit hands to other code: arguments, results, values written to fields. | computation on the unit's statement |
+| S1. The fields a function reads and writes, and on which object: the object it was called on, or one it made. | computation on the function's statement |
+| S2. The values a function hands to other code: arguments, results, values written to fields. | computation on the function's statement |
 
 Open points:
 
 1. Statements of a model are over the history of events, in which a function of the code is an opaque value.
    R2 and R3 need the naming of values that conformance quantifies existentially.
 2. R2 is in `conforms` in a coarser form (9.1): only calls of the code touch the objects of the code. Which
-   unit of the code touches which field follows from the statements (S1). R3 is not in `conforms`.
-3. A call that reaches `stuck` may make any event. S1 and S2 hold of a unit only together with a proof that
-   the unit does not reach `stuck` for inputs of the types conformance gives.
+   function of the code touches which field follows from the statements (S1). R3 is not in `conforms`.
+3. A call that reaches `stuck` may make any event. S1 and S2 hold of a function only together with a proof that
+   the function does not reach `stuck` for inputs of the types conformance gives.
 4. The computation of S1 and S2 needs one proof that it is sound: every step of the statement reads, writes
    and hands on only what was computed.
 

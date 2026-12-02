@@ -1,14 +1,14 @@
 (** The proofs of `docs/SEP-TUTORIAL.md`, in the logic of `FrFlow/Sep`, of statements read from the sample
-    classes (`Samples.v`, the statements `StagedSuite` keeps). *)
+    classes (`Samples.v`, the statements `AnfSuite` keeps). *)
 
 From iris.proofmode Require Import proofmode.
 From Stdlib Require Import String List ZArith Lia.
 From FrFlow.Jvm Require Import Prog Machine.
 From FrFlow.Scala Require Import Tree Program Table Value Meaning.
 From FrFlow.Code Require Import Conforms.
-From FrFlow.Code Require Ir.
+From FrFlow.Code Require Anf.
 From FrFlow.Sep Require Import Code.
-Require Import Samples.Statements.
+Require Import Samples.Functions.
 Import ListNotations.
 Open Scope string_scope.
 
@@ -24,10 +24,10 @@ Section tutorial.
       def larger(a: Int, b: Int): Int = if a > b then a else b
       ``` *)
   Lemma larger_is_max t (a b : Z) :
-    ⊢ wpc t (Ir.exec T (Ir.initial None [] [vint a; vint b] m_Numbers_larger_34)) ⊤
+    ⊢ wpc t (Anf.exec T (Anf.initial None [] [vint a; vint b] m_Numbers_larger_34)) ⊤
         (λ o, ⌜o = Ok (vint (Z.max a b))⌝).
   Proof.
-    iStartProof. unfold Ir.exec.
+    iStartProof. unfold Anf.exec.
     wpc_steps T known named. wpc_op.
     destruct (a >? b)%Z eqn:Hgt.
     - wpc_steps T known named. wpc_steps T known named. iApply wpP_ret. iPureIntro.
@@ -46,10 +46,10 @@ Section tutorial.
   Lemma total_reads t r cls fields dq (n : Z) :
     field fields "balance" = Some (vint n) → writer fields "balance" = None →
     r ↦obj{dq} (cls, fields) -∗
-    wpc t (Ir.exec T (Ir.initial (Some (vref cls r)) [] [] m_Account_total_4)) ⊤
+    wpc t (Anf.exec T (Anf.initial (Some (vref cls r)) [] [] m_Account_total_4)) ⊤
       (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields)).
   Proof.
-    iIntros (Hf Hw) "Hr". unfold Ir.exec.
+    iIntros (Hf Hw) "Hr". unfold Anf.exec.
     wpc_steps T known named. wpc_op.
     wpc_vis. iApply wp_obj_get. iModIntro. iExists dq, cls, fields, (vint n). iFrame "Hr".
     iSplit; [done |]. iIntros "!> Hr !>". cbn [pbind].
@@ -75,10 +75,10 @@ Section tutorial.
   (** What holds at the head of the loop, at every turn: the variable holds some `i` from 0 to `n`. *)
   Lemma countUp_counts t (n : Z) :
     (0 <= n < 2147483648)%Z →
-    ⊢ wpc t (Ir.exec T (Ir.initial None [] [vint n] m_Numbers_countUp_35)) ⊤
+    ⊢ wpc t (Anf.exec T (Anf.initial None [] [vint n] m_Numbers_countUp_35)) ⊤
         (λ o, ⌜o = Ok (vint n)⌝).
   Proof.
-    intros Hn. iStartProof. unfold Ir.exec.
+    intros Hn. iStartProof. unfold Anf.exec.
     (* var i = 0: an object with one field, owned *)
     wpc_steps T known named. wpc_op.
     wpc_vis. iApply wp_obj_new. iIntros "!>" (ri) "Hi". cbn [pbind].

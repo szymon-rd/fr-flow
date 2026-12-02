@@ -1,5 +1,5 @@
 (** A proof in the logic of `FrFlow/Sep`, of a statement read from code: `Account.deposit` of the sample classes
-    (`Samples.v`, the statements `StagedSuite` keeps).
+    (`Samples.v`, the statements `AnfSuite` keeps).
 
     ```scala
     def deposit(n: Int): Unit = if n > 0 then balance = balance + n
@@ -14,9 +14,9 @@ From Stdlib Require Import String List ZArith.
 From FrFlow.Jvm Require Import Prog Machine.
 From FrFlow.Scala Require Import Tree Program Table Value Meaning.
 From FrFlow.Code Require Import Conforms.
-From FrFlow.Code Require Ir.
+From FrFlow.Code Require Anf.
 From FrFlow.Sep Require Import Code.
-Require Import Samples.Statements.
+Require Import Samples.Functions.
 Import ListNotations.
 Open Scope string_scope.
 
@@ -30,11 +30,11 @@ Section deposit.
     (0 < k)%Z → field fields "balance" = Some (vint n) → writer fields "balance" = None →
     volatile T cls "balance" = false →
     r ↦obj (cls, fields) -∗
-    wpc t (Ir.exec T (Ir.initial (Some (vref cls r)) [] [vint k] m_Account_deposit_3)) ⊤
+    wpc t (Anf.exec T (Anf.initial (Some (vref cls r)) [] [vint k] m_Account_deposit_3)) ⊤
       (λ o, ⌜o = Ok VUnit⌝ ∗
          r ↦obj (cls, written (with_field fields (writing "balance") (VTid t)) "balance" (vint (wrap 32 (n + k))))).
   Proof.
-    iIntros (Hk Hf Hw Hvol) "Hr". unfold Ir.exec.
+    iIntros (Hk Hf Hw Hvol) "Hr". unfold Anf.exec.
     (* the amount is compared with 0 *)
     wpc_steps T known named. wpc_op.
     replace (k >? 0)%Z with true by (symmetry; apply Z.gtb_lt; exact Hk).

@@ -1,9 +1,9 @@
-(** Statements: 50 units. Not read into a statement: 0. *)
+(** Functions: 50. Not normalised: 0. *)
 
 From Stdlib Require Import String List ZArith.
 Require Import FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value.
-Require Import FrFlow.Code.Ir.
+Require Import FrFlow.Code.Anf.
 Require FrFlow.Code.Prims.
 Import ListNotations.
 Open Scope string_scope.
@@ -844,7 +844,7 @@ Definition m_Scenarios_ordering_50 : func :=
        (Op (PNew "frflow.project.rocq.samples.Edges" [] false []))
      (Op (PCallMethod (Member "frflow.project.rocq.samples.Edges" "ordering" ":scala.Int") (AVar "on_1") []))).
 
-Definition Code_units : units := Units
+Definition Code_functions : functions := Functions
   (fun s =>
     if sym_eqb s (Member "frflow.project.rocq.samples.Account" "withdraw" "scala.Int:scala.Boolean") then Some m_Account_withdraw_2 else
     if sym_eqb s (Member "frflow.project.rocq.samples.Account" "deposit" "scala.Int:scala.Unit") then Some m_Account_deposit_3 else
@@ -906,8 +906,8 @@ Definition Code_units : units := Units
   (fun s =>
     None).
 
-(** The definitions from outside the code calls, each with the arguments the staging took it to take
-    unevaluated: the library says the same of each. *)
+(** The definitions from outside the code calls, each with the arguments it is given as thunks: the
+    library takes the same by name. *)
 Definition Code_outside : list (sym * list bool) :=
   [((Member "scala.Int" ">=" "scala.Int:scala.Boolean"), []);
    ((Member "scala.Int" ">" "scala.Int:scala.Boolean"), []);
