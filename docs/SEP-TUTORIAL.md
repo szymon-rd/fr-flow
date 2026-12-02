@@ -433,7 +433,7 @@ read. After applying it, Rocq shows what the rule asks:
   ∃ dq0 cls0 fields0 v,
     r ↦obj{dq0} (cls0, fields0) ∗
     ⌜field fields0 "balance" = Some v ∧ writer fields0 "balance" = None⌝ ∗
-    ▷ (r ↦obj{dq0} (cls0, fields0) ={?,⊤}=∗ wpc t (… continue with v …) ⊤ …)
+    ▷ (r ↦obj{dq0} (cls0, fields0) ={?,⊤}=∗ wpc t (… continue with v …) ⊤ (… the same claim …))
 ```
 
 It asks three things, joined by `∗`:
