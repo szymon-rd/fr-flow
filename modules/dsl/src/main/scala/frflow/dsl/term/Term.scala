@@ -25,7 +25,6 @@ open class Term[A](val run: Final[A])(using val rocqType: RocqType[A]) extends S
   def notes: Notes = Notes.in(this)
   /** Its initial form, for the analyses (`ToExpr`), its binders numbered from `depth`. */
   def expr: Expr = ToExpr.of(run)
-  def exprAt(depth: Int): Expr = ToExpr.of(run, depth)
 
 object Term:
   @implicitNotFound("FrFlow: compare terms with === (and =!=), not == (which compares Scala objects); " +

@@ -337,7 +337,7 @@ Section Frames.
     | Active _ _ _ _ :: rest => gave_of rest
     end.
 
-  (** Which thread a turn tries first, as in `Run.run`. *)
+  (** Which thread a turn tries first. *)
   Variable order : nat -> nat.
 
   (** A step of some thread at each turn. `past` is the events so far, the last first; the moment is how many

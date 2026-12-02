@@ -6,7 +6,7 @@ Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Sc
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
 Require FrFlow.Scala.Jdk.
 
-(** Proven of the tree of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
+(** Proven of the code of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
     in time. Given its turn, the call makes a herd in place: it asks for the current thread, and makes a flag
     and a set, each of which returns in time. It makes what keeps the scope's finalizers, and then the scope,
     by the `apply` the compiler wrote, which returns in time; and it returns what that returned. *)

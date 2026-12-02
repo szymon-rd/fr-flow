@@ -5,7 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
 
-(** Proven of `unsupervised`'s tree, and of the tree of the function it writes. Where the call hands a function
+(** Proven of `unsupervised`'s code, and of the code of the function it writes. Where the call hands a function
     to `scopedWithCapability`, that function is one written there: applied to the scope, given its turn, it
     applies the code to the scope, which is responded to, and returns what that gave. *)
 Lemma whatUnsupervisedRunsEndsOnceItsCodeDoes_Proofs_complete : whatUnsupervisedRunsEndsOnceItsCodeDoes_Obl_complete.

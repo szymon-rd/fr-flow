@@ -10,7 +10,7 @@ import ox.internal.ThreadHerd
 
 // The herd's check that its caller is in the tree of scopes. It applies a function of its own, which goes up the
 // scopes: it asks a scope for its herd, the herd whether the thread is its owner or one of its threads, the scope
-// for its parent, and applies itself to that. What it calls is proven of its tree; what a scope's herd and parent
+// for its parent, and applies itself to that. What it calls is proven of its code; what a scope's herd and parent
 // do is assumed, the classes of scopes not being read here.
 
 /** The function is the walk up the scopes that a call of a herd's tree check applies itself. */

@@ -121,10 +121,6 @@ Ltac frflow_refute search := solve [match goal with H : ~ _ |- _ =>
 Lemma frflow_all_cons {A : Type} (x : A) (R P : A -> Prop) :
   (forall b, x = b \/ R b -> P b) -> P x /\ (forall b, R b -> P b).
 Proof. intros H. split; [apply H; left; reflexivity | intros b r; apply H; right; exact r]. Qed.
-Ltac frflow_members := repeat match goal with
-  | H : forall b, ?x = b \/ _ -> _ |- _ => apply frflow_all_cons in H; destruct H as [? H]; cbn beta in *
-  | H : forall b, False -> _ |- _ => clear H
-  end.
 
 Lemma List_Pairwise_nil {A : Type} (p : A -> A -> Prop) : List_Pairwise p [].
 Proof. constructor. Qed.

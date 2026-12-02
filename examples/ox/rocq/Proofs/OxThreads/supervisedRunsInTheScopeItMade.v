@@ -5,7 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 
-(** Proven of `unsupervised`'s tree, gone through whole: it reads the thread's scope, makes a scope with it as
+(** Proven of `unsupervised`'s code, gone through whole: it reads the thread's scope, makes a scope with it as
     parent, and calls `scopedWithCapability` with the scope made; what that gives, it gives. The call that made
     the scope is one of these, and no other makes a scope: so the scope it ran the code in is the one made. *)
 Lemma supervisedRunsInTheScopeItMade_Proofs_complete : supervisedRunsInTheScopeItMade_Obl_complete.

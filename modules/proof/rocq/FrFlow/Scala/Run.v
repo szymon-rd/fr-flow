@@ -1,10 +1,10 @@
 (** Running a program: the machine's operations, executed.
 
-    The machine (`FrFlow.Jvm.Machine`) says what a step may do; here each operation is given one thing it does,
-    so that a program can be run: a new object takes the next free number, a call that waits is not taken until
-    it can return, a class does the first of the things its protocol lets it do. Threads take turns in an order
-    given. A run is one of the runs the machine allows (`run_reaches`); it is what the code as the prover has
-    it is tested with, against what the same program gives on the JVM. It proves nothing of the other runs. *)
+    The machine (`FrFlow.Jvm.Machine`) says what a step may do; here each operation is given one thing it does
+    (`oprun`), so that a program can be run: a new object takes the next free number, a call that waits is not
+    taken until it can return, a class does the first of the things its protocol lets it do. What it does is
+    something the machine allows (`oprun_sound`). The machine that runs code with it, thread after thread, is
+    `FrFlow.Bridge.Frames`. Here also: how a run ends, and how a program is started. *)
 
 From Stdlib Require Import String List ZArith NArith Bool Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
@@ -184,7 +184,7 @@ Proof.
   - discriminate.
 Qed.
 
-(** ** Threads in turn *)
+(** ** How a run ends *)
 
 (** How a run ends: every thread has ended (with what each gave); or those left all wait; or a step has no
     meaning to run; or the run was cut short. *)
@@ -193,144 +193,6 @@ Inductive verdict :=
   | Deadlock (waiting : list tid) (ended : list (tid * res)) (steps : nat)
   | Stopped (why : string) (thread : tid) (steps : nat)
   | Unfinished (ended : list (tid * res)).
-
-Definition config : Type := Machine.config code obj.
-
-Fixpoint ended_of (pool : list running) : list (tid * res) :=
-  match pool with
-  | [] => []
-  | Ended t r :: rest => (t, r) :: ended_of rest
-  | Running _ _ :: rest => ended_of rest
-  end.
-
-(** The places in the pool of the threads that have not ended, and which thread each is. *)
-Fixpoint alive_from (pool : list running) (i : nat) : list (nat * tid) :=
-  match pool with
-  | [] => []
-  | Running t _ :: rest => (i, t) :: alive_from rest (S i)
-  | Ended _ _ :: rest => alive_from rest (S i)
-  end.
-
-Section Run.
-
-  Variable interp : code -> val -> P res.
-  Variable named : string -> list val -> option (P res).
-
-  (** A call named by its label alone, begun: the program known for the label, then what follows the call; none
-      where the operation is no such call. *)
-  Definition begun {X : Type} (o : op X) : (X -> P res) -> option (P res + string) :=
-    match o in Machine.op _ _ X return (X -> P res) -> option (P res + string) with
-    | ExtCall 0 label args => fun k =>
-        Some (match named label args with
-          | Some p => inl (pbind p k)
-          | None => inr (cat "a call from outside with no meaning in the library: " label)
-          end)
-    | _ => fun _ => None
-    end.
-
-  (** One step of a thread: what it becomes, the state, and the thread it started; or that it waits; or why it
-      cannot be run. *)
-  Definition step_of (next : nat) (σ : state) (e : running)
-      : (running * state * list running) + (unit + string) :=
-    match e with
-    | Ended _ _ => inr (inl tt)
-    | Running t p =>
-        match p with
-        | Ret r => inl (Ended t r, terminate σ t, [])
-        | Vis o k =>
-            match begun o k with
-            | Some (inl p') => inl (Running t p', σ, [])
-            | Some (inr why) => inr (inr why)
-            | None =>
-                match oprun t next o σ with
-                | Did x σ' => inl (Running t (k x), σ', forked interp σ o)
-                | Waits => inr (inl tt)
-                | Cannot why => inr (inr why)
-                end
-            end
-        | Iter body s k => inl (Running t (unfold_iter body s k), σ, [])
-        | Call c arg k => inl (Running t (pbind (interp c arg) k), σ, [])
-        end
-    end.
-
-  Lemma step_of_sound next σ e e' σ' started :
-    step_of next σ e = inl (e', σ', started) -> Machine.step interp named e σ e' σ' started.
-  Proof.
-    destruct e as [t p | t r]; [| discriminate]. destruct p; cbn; intro H.
-    - injection H as <- <- <-. auto.
-    - destruct (begun o k) as [[p' | why] |] eqn:B; [| discriminate |].
-      + injection H as <- <- <-. right. destruct o; try discriminate B. destruct r; [| discriminate B].
-        cbn in B. cbn. destruct (named method args) as [p |]; [| discriminate B]. injection B as <-. eauto.
-      + destruct (oprun t next o σ) eqn:E; try discriminate. injection H as <- <- <-.
-        left. exists x. split; [eapply oprun_sound; exact E | auto].
-    - injection H as <- <- <-. auto.
-    - injection H as <- <- <-. auto.
-  Qed.
-
-  (** Which thread a turn tries first: its place among those that have not ended, taken modulo how many. *)
-  Variable order : nat -> nat.
-
-  (** A step of some thread at each turn: the one `order` names, or, if it waits, the next that does not;
-      `idle` is how many have waited this turn. `next` is a number not yet given to a thread or an object. What
-      it gives: how the run ended, and the threads and the state then. *)
-  Fixpoint run (fuel : nat) (c : config) (next turn idle steps : nat) : verdict * config :=
-    match fuel with
-    | 0 => (Unfinished (ended_of (fst c)), c)
-    | S fuel' =>
-        match alive_from (fst c) 0 with
-        | [] => (Finished (ended_of (fst c)) steps, c)
-        | alive =>
-            let n := List.length alive in
-            if Nat.leb n idle then (Deadlock (map snd alive) (ended_of (fst c)) steps, c) else
-            match nth_error alive (Nat.modulo (order turn + idle) n) with
-            | Some (i, t) =>
-                match nth_error (fst c) i with
-                | Some e =>
-                    match step_of next (snd c) e with
-                    | inl (e', σ', started) =>
-                        run fuel' (firstn i (fst c) ++ e' :: skipn (S i) (fst c) ++ started, σ')
-                          (S next) (S turn) 0 (S steps)
-                    | inr (inl _) => run fuel' c next turn (S idle) steps
-                    | inr (inr why) => (Stopped why t steps, c)
-                    end
-                | None => (Unfinished (ended_of (fst c)), c)
-                end
-            | None => (Unfinished (ended_of (fst c)), c)
-            end
-        end
-    end.
-
-  Lemma reaches_first (c c' c'' : config) : Machine.moves interp named c c' -> Machine.reaches interp named c' c'' ->
-    Machine.reaches interp named c c''.
-  Proof.
-    intros M R. induction R as [| ? ? ? R IH M']; [eapply Machine.reaches_step; [constructor | exact M] |].
-    eapply Machine.reaches_step; [apply IH, M | exact M'].
-  Qed.
-
-  Lemma split_at {A : Type} (xs : list A) i x : nth_error xs i = Some x -> xs = firstn i xs ++ x :: skipn (S i) xs.
-  Proof.
-    revert i. induction xs as [| y ys IH]; intros [| i] H; cbn in *; try discriminate.
-    - injection H as <-. reflexivity.
-    - f_equal. apply IH, H.
-  Qed.
-
-  (** Where a run ends is somewhere the machine's threads can get. *)
-  Lemma run_reaches fuel : forall c next turn idle steps,
-    Machine.reaches interp named c (snd (run fuel c next turn idle steps)).
-  Proof.
-    induction fuel as [| fuel IH]; intros [pool σ] next turn idle steps; cbn [run fst snd]; [constructor |].
-    destruct (alive_from pool 0) as [| a alive] eqn:A; [constructor |].
-    match goal with |- context [if ?b then _ else _] => destruct b end; [constructor |].
-    match goal with |- context [nth_error (a :: alive) ?n] => destruct (nth_error (a :: alive) n) as [[i t] |] end;
-      [| constructor].
-    destruct (nth_error pool i) as [e |] eqn:E; [| constructor].
-    destruct (step_of next σ e) as [[[e' σ'] started] | [[] | why]] eqn:S; try constructor.
-    - eapply reaches_first; [| apply IH].
-      rewrite (split_at pool i e E) at 1. apply Machine.move. eapply step_of_sound. exact S.
-    - apply IH.
-  Qed.
-
-End Run.
 
 (** ** A program, started
 
@@ -362,8 +224,6 @@ Section Start.
   Definition program (main : sym) : P res :=
     let owner := match main with Member o _ _ => o | _ => "" end in
     leave "" (on <~ module_obj T owner ;; ocall (Method main) (VList [on])).
-
-  Definition config0 (main : sym) : config := ([Running first (program main)], state0 (Method main)).
 
   (** What the first thread gave, where every thread ended. *)
   Definition result (v : verdict) : option res :=

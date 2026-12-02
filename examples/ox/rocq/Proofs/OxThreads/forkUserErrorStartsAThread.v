@@ -5,7 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 
-(** Proven of `forkUserError`'s tree. It makes a future, tells the scope's supervisor that a fork starts, reads the
+(** Proven of `forkUserError`'s code. It makes a future, tells the scope's supervisor that a fork starts, reads the
     scope's herd, which is the herd the scope holds, and calls `startThread` on that herd. If one of them throws, so
     does the call. So a call that returns comes after `startThread` returned. *)
 Lemma forkUserErrorStartsAThread_Proofs_complete : forkUserErrorStartsAThread_Obl_complete.

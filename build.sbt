@@ -63,18 +63,18 @@ lazy val dsl = module("dsl", cats).dependsOn(core)
 /** Obligations, the generated AST and its printers, lowering, layout, reading Rocq's report, the judges. */
 lazy val proof = module("proof", cats).dependsOn(core % "compile->compile;test->test")
 
-/** The Scala meaning of terms and of plain code: the evaluator, examples, the values a call reads, flows run on
-  * models, production's interpreter of flows; the facade `frflow.*` FrFlow's examples are written in. Its tests read
-  * core's generated terms and proof's printer. Its sbt id is
-  * `evaluation`: `eval` is sbt's own command, so `sbt eval/test` would evaluate `/test` as Scala.
+/** The Scala meaning of terms and of plain code: the evaluator, examples, the values a call reads; the facade
+  * `frflow.*` FrFlow's examples are written in. Its tests read core's generated terms and proof's printer. Its sbt
+  * id is `evaluation`: `eval` is sbt's own command, so `sbt eval/test` would evaluate `/test` as Scala.
   */
 lazy val eval = module("eval", cats)
   .withId("evaluation")
   .dependsOn(dsl, proof % "test->test")
 
 /** What a statement about code that takes time is written with: the values of the code, the events of an execution
-  * (the calls made and completed at its moments, and who makes them), and real code read as the call it is. Written in FrFlow's own DSL: its types, words and definitions are a model's like any
-  * other. Its tests prove models over it in Rocq (the shell's test harness).
+  * (the calls made and completed at its moments, and who makes them), and real code read as the call it is.
+  * Written in FrFlow's own DSL: its types, words and definitions are a model's like any other. Its tests prove
+  * models over it in Rocq (the shell's test harness).
   */
 lazy val executions = module("executions", cats).dependsOn(eval, shell % "test->test")
 

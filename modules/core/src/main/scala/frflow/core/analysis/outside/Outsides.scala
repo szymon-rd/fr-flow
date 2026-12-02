@@ -10,9 +10,6 @@ import frflow.core.Theory
   * assumption of `always[T]`).
   */
 object Outsides:
-  /** The assumptions of `always[T]` on `ty`: what values of it from outside meet. */
-  def alwaysOf(t: Theory, ty: Ty): List[NodeId] = t.nodes.map(_.node).filter(assumesAlways(_, ty)).map(_.id)
-
   /** The assumption saying `premise`, if there is one. */
   def saying(t: Theory, premise: Premise): Option[NodeId] =
     t.nodes.map(_.node).find(saysOf(_, premise)).map(_.id)

@@ -21,8 +21,8 @@ object CheckSamples:
 
   private val refused = NodeCheck(NodeId("Book"), CheckKey("77aa01"), CheckStatus.Failed, List(
     Result(ObligationName.Impl, ObligationStatus.Open, List(error))), List(
-    Finding.ProofNotAllowed(List(3 -> NotAllowed.Admit, 5 -> NotAllowed.Import("Mathlib.Tactic"))),
-    Finding.DisallowedAxioms(List("sorryAx"))), at)
+    Finding.ProofNotAllowed(List(3 -> NotAllowed.Admit, 5 -> NotAllowed.Import("iris.proofmode.proofmode"))),
+    Finding.DisallowedAxioms(List("proof_irrelevance"))), at)
 
   private val refuted = NodeCheck(NodeId("Free"), CheckKey("90bc12"), CheckStatus.Failed, List(
     Result(ObligationName.Tried(TryKind.Clash), ObligationStatus.Shown, Nil),

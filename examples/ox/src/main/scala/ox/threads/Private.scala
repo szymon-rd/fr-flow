@@ -10,7 +10,7 @@ import java.util.function.Consumer
 import ox.internal.ThreadHerd
 
 // What a herd keeps to itself. That nothing but the herd's own methods calls anything on its flag is assumed, and
-// said to be: it is not derived from the code. What each of those methods calls is proven of its tree, and with
+// said to be: it is not derived from the code. What each of those methods calls is proven of its code, and with
 // that what is called on the flag, and by what.
 
 /** The herd's check that its caller is its owner, which only its own code may name. */

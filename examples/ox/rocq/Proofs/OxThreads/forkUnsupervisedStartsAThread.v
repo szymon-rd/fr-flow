@@ -5,7 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 
-(** Proven of `forkUnsupervised`'s tree. It makes a future, asks the scope for its herd, which gives the herd the
+(** Proven of `forkUnsupervised`'s code. It makes a future, asks the scope for its herd, which gives the herd the
     scope holds, and calls `startThread` on that herd. If one of the three throws, so does the call. So a call
     that returns comes after `startThread` returned. *)
 Lemma forkUnsupervisedStartsAThread_Proofs_complete : forkUnsupervisedStartsAThread_Obl_complete.

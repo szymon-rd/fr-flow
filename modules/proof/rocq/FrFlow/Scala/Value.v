@@ -1,6 +1,6 @@
 (** What a Scala value is when the code runs, and what a piece of code gives.
 
-    What code does (`FrFlow.Code.Ir`) is a program over the JVM's operations (`FrFlow.Jvm.Machine`).
+    What code does (`FrFlow.Code.Anf`) is a program over the JVM's operations (`FrFlow.Jvm.Machine`).
     The machine leaves open what a closure and the program's data are; here they are said.
 
     - A value of the JVM's heap is a reference with its class (`Ref`): an object of the program, whose fields
@@ -116,12 +116,6 @@ Notation "x <~ m ;; k" := (obind m (fun x => k))
   (at level 20, m at level 100, k at level 200) : meaning_scope.
 Open Scope meaning_scope.
 
-(** Each of a list, in order. *)
-Fixpoint oeach {A B : Type} (f : A -> X B) (xs : list A) : X (list B) :=
-  match xs with
-  | [] => oret []
-  | x :: rest => y <~ f x ;; ys <~ oeach f rest ;; oret (y :: ys)
-  end.
 
 (** ** Names
 
@@ -137,7 +131,6 @@ Definition key (s : sym) : string :=
   | NoSym => ""
   end.
 
-Definition this_key (cls : string) : string := "this:" ++ cls.
 
 Fixpoint lookup (e : scope) (k : string) : option val :=
   match e with
@@ -179,8 +172,6 @@ Definition of_const (c : const) : option val :=
     one: what a read of it gives is of that class. *)
 Definition var_class : string := "<var>".
 Definition var_field : string := "value".
-Definition var_of (holds : option string) : string :=
-  match holds with Some c => var_class ++ ":" ++ c | None => var_class end.
 Definition is_var (c : string) : bool := String.prefix var_class c.
 Definition var_holds (c : string) : option string :=
   if String.prefix (var_class ++ ":") c then Some (String.substring 6 (String.length c - 6) c) else None.

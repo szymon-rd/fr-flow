@@ -173,8 +173,7 @@ way: only the operations in the table are. Anything else is a `NotRead` at the c
 ## Services: code that changes a store
 
 A service method that changes state is read the way Aeneas reads `&mut`: the state passed in and returned, with no
-state monad. [SEPARATION-SPIKE.md](SEPARATION-SPIKE.md) records the spike that tried it. A service is written as a
-structure: a Declaration of a trait, defined by a class.
+state monad. A service is written as a structure: a Declaration of a trait, defined by a class.
 [The link shortener](../examples/links/README.md) is one such structure, three members with claims on each and on
 how they relate; [the payment stream](../examples/payments/README.md) is a processor over three services, proven
 through redelivery, a crash at any step and a second instance. The files compile with capture and separation

@@ -91,10 +91,6 @@ trait ReadPorts:
   /** The state a type stands for where a state is read: a port's, its state's; a datum's, itself. */
   def stateOfType(t: TypeRepr, at: Tree): TypeRepr = if isPort(t) then stateType(t, at) else t
 
-  /** A field of the state of a class that implements a structure: the type it is declared with. */
-  def stateFieldType(implementation: TypeRepr, name: String): TypeRepr =
-    implementation.memberType(implementation.typeSymbol.fieldMember(name))
-
   private def namedState(port: TypeRepr, parts: List[TypeRepr], at: Tree): TypeRepr =
     val c = port.typeSymbol
     val alias = c.companionModule.moduleClass.typeMember("State")

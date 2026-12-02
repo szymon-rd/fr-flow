@@ -2,7 +2,7 @@ Require Export FrFlowGen.OxThreads.whatAHerdsCodeCallsOfASet.Spec.
 Require Export Proofs.OxThreads.Lemmas.
 
 (** Each method of a herd, and the function startThread hands the factory, has its list of the calls it makes
-    itself, proven of its tree. Of those, the ones of a key set's methods are these five. *)
+    itself, proven of its code. Of those, the ones of a key set's methods are these five. *)
 Lemma whatAHerdsCodeCallsOfASet_Proofs_complete : whatAHerdsCodeCallsOfASet_Obl_complete.
 Proof.
   intros history heldIn _ Hclosing Howner Hmember Hfork Hstart Hcheck Htree h c i made w

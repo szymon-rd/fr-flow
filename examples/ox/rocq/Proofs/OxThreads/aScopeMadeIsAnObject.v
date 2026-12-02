@@ -6,7 +6,7 @@ Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Sc
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 Require FrFlow.Scala.Jdk.
 
-(** Proven of the tree of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
+(** Proven of the code of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
     whole. It makes a herd, and what keeps the scope's finalizers; then it makes the scope of them, by the `apply`
     the compiler wrote, and returns what that returned: an object the class's constructor returned, and so an
     object of the class. *)

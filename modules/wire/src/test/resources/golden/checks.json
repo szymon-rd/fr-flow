@@ -32,7 +32,7 @@
               "line": 5,
               "rule": {
                 "kind": "import",
-                "module": "Mathlib.Tactic"
+                "module": "iris.proofmode.proofmode"
               }
             }
           ]
@@ -40,7 +40,7 @@
         {
           "kind": "disallowed-axioms",
           "axioms": [
-            "sorryAx"
+            "proof_irrelevance"
           ]
         }
       ],

@@ -11,7 +11,7 @@ import ox.internal.ThreadHerd
 
 // What a herd keeps to itself: its set. As of its flag, that nothing but the herd's own code calls anything on it
 // is assumed, and said to be. Its own code is its methods and the functions startThread hands the factory; what
-// each calls is proven of its tree, and with that who adds to the set and who removes from it.
+// each calls is proven of its code, and with that who adds to the set and who removes from it.
 
 /** The thread begins to run, at the moment, a function that startThread handed the herd's factory. */
 def aForkFunctionRuns(h: Obj[ThreadHerd], by: Term[Value], i: Moment)(using Stating): Term[Boolean] =

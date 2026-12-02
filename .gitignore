@@ -6,7 +6,6 @@ project/project/
 .metals/
 .idea/
 .vscode/
-.lake/
 
 # FrFlow: derived from the Scala definitions and the prover, or local to a run. Committed: the
 # ledger, the developer keys (.frflow/keys), the requests (.frflow/requests.json) and rocq/Proofs.

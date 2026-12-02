@@ -5,7 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
 
-(** Proven of `scopedWithCapability`'s tree, and of the tree of the function it applies. Given its turn, the call
+(** Proven of `scopedWithCapability`'s code, and of the code of the function it applies. Given its turn, the call
     reads the thread's scope and sets it, each responded to, and applies a function of its own. That function,
     given its turn, applies the code to the scope, which is responded to; whatever that gave, it asks the scope
     for its herd, which is responded to with the herd the scope holds; and it calls closing on that herd. *)

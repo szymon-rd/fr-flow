@@ -5,7 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 
-(** Proven of the tree of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
+(** Proven of the code of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
     whole. It makes the herd in place: the herd's constructor asks for the current thread, which is the caller,
     and writes it as the herd's owner. Then it makes the scope of that herd, and returns it. *)
 Lemma aScopesHerdIsItsMakers_Proofs_complete : aScopesHerdIsItsMakers_Obl_complete.

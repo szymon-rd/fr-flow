@@ -32,7 +32,7 @@ object FindingCodecs:
   }
 
   given Decoder[Finding] = Tagged.decoder("finding") {
-    case "timed-out" | "lean-timed-out" => _ => Right(Finding.TimedOut)
+    case "timed-out"            => _ => Right(Finding.TimedOut)
     case "model-does-not-build" => errors(_).map(Finding.ModelDoesNotBuild(_))
     case "proof-not-allowed"    => _.get[List[(Int, NotAllowed)]]("what")(using Decoder.decodeList(using rule))
                                      .map(Finding.ProofNotAllowed(_))

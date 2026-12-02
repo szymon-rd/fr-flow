@@ -219,5 +219,4 @@ accepted: deciding them is the developer's, with their signing key.
 - **One kind of event, one payment per call, a daily limit.** No refunds, no batches (the reader has no loops), no
   sliding window.
 - **Liveness.** Nothing says a call finishes.
-- **`IO`-style code.** The reader takes direct style; cats-effect values are invisible to the separation checker
-  ([docs/SEPARATION-SPIKE.md](../../docs/SEPARATION-SPIKE.md)).
+- **`IO`-style code.** The reader takes direct style; cats-effect values are invisible to the separation checker.

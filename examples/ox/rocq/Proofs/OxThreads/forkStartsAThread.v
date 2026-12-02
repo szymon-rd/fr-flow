@@ -5,7 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 
-(** Proven of `fork`'s tree. It asks the scope for itself without an error mode, which gives a scope that holds
+(** Proven of `fork`'s code. It asks the scope for itself without an error mode, which gives a scope that holds
     the same herd, and calls `forkError` in that scope; what that gives, it gives. So a call that returns comes
     after `forkError` returned, and so after a call of `startThread` on the herd returned. *)
 Lemma forkStartsAThread_Proofs_complete : forkStartsAThread_Obl_complete.

@@ -32,7 +32,7 @@ class ProofRulesSuite extends munit.FunSuite:
       |From FrFlow Require Import Executions.
       |Require Import FrFlow.Code.Conforms FrFlow.Rules.Walk.
       |""".stripMargin), Nil)
-    assertEquals(refused("Require Import FrFlow.Jvm.Wp."), List(NotAllowed.Import("FrFlow.Jvm.Wp")))
+    assertEquals(refused("Require Import FrFlow.Sep.Wp."), List(NotAllowed.Import("FrFlow.Sep.Wp")))
   }
 
   private val cases = List(
@@ -40,7 +40,7 @@ class ProofRulesSuite extends munit.FunSuite:
     "Parameter x : nat."                       -> NotAllowed.Axiom,
     "Admitted."                                -> NotAllowed.Admit,
     "Abort."                                   -> NotAllowed.Admit,
-    "Require Import Mathlib.Tactic."           -> NotAllowed.Import("Mathlib.Tactic"),
+    "Require Import iris.proofmode.proofmode." -> NotAllowed.Import("iris.proofmode.proofmode"),
     "Require Export Proofs.Crm.Other."         -> NotAllowed.Import("Proofs.Crm.Other"),
     "Definition helper : nat := 1."            -> NotAllowed.Command("Definition"),
     "Ltac t := auto."                          -> NotAllowed.Command("Ltac"),

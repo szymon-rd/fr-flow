@@ -1,7 +1,7 @@
 Require Export FrFlowGen.OxThreads.aHerdsMethodsOnlyGetAndSetAFlag.Spec.
 Require Export Proofs.OxThreads.Lemmas.
 
-(** Each method of a herd has its list of the calls it makes itself, proven of its tree. Of those, the only ones
+(** Each method of a herd has its list of the calls it makes itself, proven of its code. Of those, the only ones
     of an atomic boolean's methods are the closing check's get and closing's set to true. *)
 Lemma aHerdsMethodsOnlyGetAndSetAFlag_Proofs_complete : aHerdsMethodsOnlyGetAndSetAFlag_Obl_complete.
 Proof.

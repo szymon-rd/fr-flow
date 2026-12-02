@@ -7,7 +7,7 @@ import frflow.executions.*
 import frflow.values.*
 import ox.internal.ThreadHerd
 
-// The herd's flag. What `startThread` and closing do with it is proven of `ThreadHerd`'s tree, read from Ox's
+// The herd's flag. What `startThread` and closing do with it is proven of `ThreadHerd`'s code, read from Ox's
 // TASTy; what that gives once the herd is closed follows from what is assumed of an atomic boolean.
 
 val aHerdKeepsItsFields = Node.assumption("Each val of a herd is read as what the herd holds.")(

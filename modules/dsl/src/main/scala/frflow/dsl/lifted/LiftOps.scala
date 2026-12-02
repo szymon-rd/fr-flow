@@ -43,10 +43,6 @@ object LiftOps:
   def member[A](set: Term[Set[A]], x: Term[A]): Term[Boolean] =
     Term.both(set, x)([T[_]] => (s: Sym[T]) => s.member[A])
 
-  /** A case of a sum as a value of the sum (`Shape.Circle` where a `Shape` is used): the same term. */
-  def widened[C, S: RocqType](t: Term[C]): Term[S] =
-    Term([T[_]] => (s: Sym[T]) => t.run(s).asInstanceOf[T[S]]) // a case's term is its sum's in every interpreter
-
   def cons[A](x: Term[A], xs: Term[List[A]]): Term[List[A]] = TermSyntax.::(xs)(x)
   def orElse[A](o: Term[Option[A]], default: Term[A]): Term[A] =
     Term.both(o, default)([T[_]] => (s: Sym[T]) => s.getOrElse[A])(using default.rocqType)
