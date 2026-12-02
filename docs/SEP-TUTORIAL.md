@@ -144,9 +144,20 @@ wpc t
   ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
 
-`Iter (Ir.turn T) state …` is how "keep taking steps from `state`" is written. Every goal in this chapter has
-this shape. Only the state in the middle changes as the proof advances. So to know where a proof is, look at
-the middle.
+This is `wpc` with its four parts, in the order they were given in the lemma:
+
+- `t`, the thread;
+- the program still to run, in the first pair of parentheses;
+- `⊤`;
+- the claim about the outcome, `(λ o, ⌜o = Ok (vint (a `max` b))⌝)`. (`a `max` b` is how Rocq prints
+  `Z.max a b`.)
+
+Every goal in this chapter has these four parts. The first, third and fourth never change. Only the program
+changes: each tactic replaces it by what is left to run. The claim about the outcome waits, untouched, until
+the program has finished.
+
+Here the program is `Iter (Ir.turn T) state …`, which is how "keep taking steps from `state`" is written. To
+know where a proof is, look at the state.
 
 **Run until something has to be done.**
 
@@ -167,13 +178,19 @@ wpc t
              Ir.c_focus := Ir.Cont o;
              Ir.c_kont := [Ir.FBind … "test_3" (Ir.If (Ir.AVar "test_3") …)] |}
           …))
-  ⊤ …
+  ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
 
-There are two parts now, joined by `pbind` ("do the first, then the second with its result"):
+The last line is the same as before. The program has changed. It now has two parts, joined by `pbind` ("do
+the first, then the second with its result"):
 
 - The first part is the operation the program has reached: the call of `>` on `a` and `b`.
-- The second part says what happens with the operation's result `o`: keep stepping from a new state.
+- The second part, `(λ o, Iter …)`, says what happens with the operation's result `o`: keep stepping from a
+  new state.
+
+Two different things are called `o` on this screen. The `o` in `(λ o, Iter …)` is the result of the
+comparison. The `o` in the last line is the outcome of the whole method. They are unrelated; Rocq reuses the
+letter.
 
 This is the first time a state is written out, so here is how to read one. It is called a *configuration* and
 has three fields:
@@ -182,6 +199,10 @@ has three fields:
 - `c_focus` says what the program is doing right now. `Cont o` means "a result `o` has just arrived".
 - `c_kont` is a list of things still to do. Its one entry, `FBind … "test_3" (If …)`, says: "when a result
   arrives, call it `test_3` and continue with the `If`".
+
+So the comparison's result is put in the focus, and the entry next to it says what will be done with it. The
+next step of the program will do exactly that: take the result out of the focus and add it to the locals
+under the name `test_3`.
 
 **Do the operation.**
 
@@ -198,7 +219,7 @@ wpc t
         Ir.c_focus := Ir.Cont (Ok (VBool (a >? b)%Z));
         Ir.c_kont := [Ir.FBind … "test_3" (Ir.If (Ir.AVar "test_3") …)] |}
      …)
-  ⊤ …
+  ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
 
 The goal is back to the one-part shape. The focus says: the result `VBool (a >? b)` has arrived. `a >? b` is
@@ -232,7 +253,7 @@ wpc t
         Ir.c_focus := Ir.Eval (Ir.Return (Ir.AVar "a_1"));
         Ir.c_kont := [] |}
      …)
-  ⊤ …
+  ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
 
 `test_3` is now a local variable holding `true`. The focus is `Eval (Return (AVar "a_1"))`: the program is
@@ -249,14 +270,14 @@ wpc t (Ret (Ok (VObj (Int a)))) ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
 ```
 
 `Ret (Ok (VObj (Int a)))` is a program that does nothing but give the outcome `Ok a`. The method has
-returned `a`.
+returned `a`. Now, for the first time, the claim about the outcome is used.
 
 ```coq
   iApply wpP_ret. iPureIntro.
 ```
 
-`wpP_ret` is the rule for a finished program: it is fine if its outcome satisfies the claim. `iPureIntro`
-removes the `⌜ ⌝` wrapping. What is left is plain mathematics:
+`wpP_ret` is the rule for a finished program: it puts the program's outcome in place of `o` in the claim.
+`iPureIntro` removes the `⌜ ⌝` wrapping. What is left is plain mathematics:
 
 ```
 Ok (VObj (Int a)) = Ok (vint (a `max` b))
@@ -375,7 +396,8 @@ shows:
 ```
 "Hr" : r ↦obj{dq} (cls, fields)
 --------------------------------------∗
-wpc t (Iter (Ir.turn T) (Ir.initial (Some (vref cls r)) [] [] m_Account_total_4) …) ⊤ …
+wpc t (Iter (Ir.turn T) (Ir.initial (Some (vref cls r)) [] [] m_Account_total_4) …)
+  ⊤ (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields))
 ```
 
 Above the line is what we hold. Below is what we must prove.
@@ -390,7 +412,7 @@ As before: run to the first operation and open it. But this time the operation i
 wpc t
   (Vis (ObjGet r "balance")
      (λ x, … Iter (Ir.turn T) {| … Ir.c_focus := Ir.Cont o; Ir.c_kont := [] |} …))
-  ⊤ …
+  ⊤ (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields))
 ```
 
 `Vis (ObjGet r "balance") …` is an operation on memory: read field `balance` of the object at `r`. Rocq
@@ -449,7 +471,8 @@ same name. `cbn [pbind]` passes the value read to the rest of the program. Rocq 
 ```
 "Hr" : r ↦obj{dq} (cls, fields)
 --------------------------------------∗
-wpc t (Iter (Ir.turn T) {| … Ir.c_focus := Ir.Cont (Ok (vint n)); Ir.c_kont := [] |} …) ⊤ …
+wpc t (Iter (Ir.turn T) {| … Ir.c_focus := Ir.Cont (Ok (vint n)); Ir.c_kont := [] |} …)
+  ⊤ (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields))
 ```
 
 We hold the share again, and the program has the result `n`.
