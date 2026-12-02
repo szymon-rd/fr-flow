@@ -1,107 +1,47 @@
-# Tutorial: a claim about a unit of code, and its proof
+# Proving what a method does: a tutorial
 
-This tutorial shows how to state a claim about one unit of code (a method) and prove it by hand in the
-separation logic of `FrFlow/Sep`. It assumes [CODE.md](CODE.md) sections 4 and 5 (statements, the step
-function).
+This tutorial teaches you to state, in Rocq, what a Scala method does, and to prove it. It goes through four
+methods. Each one adds one idea to the previous:
 
-Every proof shown is in `modules/project/src/test/resources/rocq/Tutorial.v` or `Deposit.v`, over the units
-generated from the sample classes (`Samples.v`). `SepLogicSuite` checks them.
+1. `larger`: a method that only computes. You learn what a claim looks like and how a proof moves.
+2. `total`: a method that reads a field. You learn what it means to own an object.
+3. `deposit`: a method that writes a field. You learn why a write is two operations.
+4. `countUp`: a method with a loop. You learn what a loop invariant is.
 
-## 1. Scope
+You need to read Scala. You do not need to know Rocq well: every tactic is explained where it first appears,
+together with what Rocq shows on the screen before and after it.
 
-| Covered | Not covered |
-|---|---|
-| a claim about what one unit returns and what it does to the objects it is given | a node of a model: those are proven over histories ([EXECUTIONS.md](EXECUTIONS.md), CODE.md 14.2) |
-| code that computes, branches, reads and writes fields, uses local `var`s, loops | calls between units of the code (section 10) |
-| | termination: a claim says what holds if the unit returns |
+Everything shown here is real. The proofs are in `modules/project/src/test/resources/rocq/Tutorial.v` and
+`Deposit.v`, and the test `SepLogicSuite` checks them. What Rocq prints is copied from an actual run, with
+long parts cut and marked `…`.
 
-## 2. Setup
+## The idea, before any Rocq
 
-1. Install Iris once: `bin/setup-iris.sh`.
-2. The units of the sample classes are in `modules/project/src/test/resources/rocq/Samples.v`. To get the unit
-   of a method of your own, add the method to a class in
-   `modules/project/src/test/scala/frflow/project/rocq/samples/` and regenerate:
-   ```bash
-   FRFLOW_ROCQ_WRITE=1 sbt "project/testOnly frflow.project.rocq.StagedSuite"
-   ```
-3. Write lemmas in a file that starts as `Tutorial.v` does:
-   ```coq
-   From iris.proofmode Require Import proofmode.
-   From Stdlib Require Import String List ZArith Lia.
-   From FrFlow.Jvm Require Import Prog Machine.
-   From FrFlow.Scala Require Import Tree Program Table Value Meaning.
-   From FrFlow.Code Require Import Conforms.
-   From FrFlow.Code Require Ir.
-   From FrFlow.Sep Require Import Code.
-   Require Import Samples.Statements.
+A test runs a method on the inputs you thought of. A proof covers all inputs. Here is how that is possible.
 
-   Section tutorial.
-     Context `{!jvmGS code obj Σ}.
-     Context (T : table) (known : classes).
-     Context (named : String.string → list Value.val → option (Machine.P code obj (Machine.res code obj))).
-     Notation wpc := (wpP (Conforms.run known) named).
-   ```
-   `T` is the table of classes, `known` is what a call of the code runs, `named` is what a call of the JDK
-   runs. A proof about one unit that calls nothing of the code holds for any of them, so they stay variables.
-4. Check:
-   ```bash
-   sbt "project/Rocq/testOnly frflow.project.rocq.SepLogicSuite"
-   ```
+FrFlow turns a Scala method into a small program in a very simple language. Rocq has a function, `step`, that
+runs such a program one step at a time. So Rocq can run the method.
 
-## 3. The claim
+Now run it with letters instead of numbers: call `larger(a, b)` where `a` and `b` are unknown integers. Most
+steps do not care what `a` and `b` are: binding a variable, pushing a value around. Rocq does those by itself.
+A few steps do care: an `if` has to know which way to go. There you tell Rocq to consider both ways. When
+each run ends, you look at the result and check it is what you claimed.
 
-A claim has this form:
+That is the whole method of proof in this tutorial: run the program with unknown inputs, help where the run
+depends on them, check the result at the end.
 
-```coq
-Lemma name t (parameters) :
-  facts about the parameters →
-  what the unit owns before -∗
-  wpc t (Ir.exec T (Ir.initial this [] arguments unit)) ⊤
-    (λ o, ⌜what the result o is⌝ ∗ what the unit owns after).
-```
+## Chapter 1. A method that only computes
 
-| Part | What to write |
-|---|---|
-| `t` | the thread; always a parameter |
-| `Ir.initial this [] arguments unit` | `this` is `Some (vref cls r)` for a method of an object at `r`, `None` otherwise; `arguments` is the list of argument values; `unit` is the generated definition (`m_Account_deposit_3`) |
-| facts | plain propositions, before `→`: ranges of numbers, what a field holds (`field fields "balance" = Some (vint n)`) |
-| owned before | `r ↦obj (cls, fields)`: the object at `r`, whole. `r ↦obj{dq} (cls, fields)`: a share of it, enough to read |
-| result | `o = Ok v` for a value returned; `o = Exc x` for an exception thrown |
-| owned after | the same objects with their new fields. What is not given back is lost to the caller |
-
-Rules for choosing them:
-
-- **Give the unit ownership of every object it reads or writes.** A read needs any share. A write needs the
-  whole object.
-- **State number ranges.** An `Int` wraps: `a + b` is `wrap 32 (a + b)`. Either keep `wrap` in the claim or
-  assume a range in which it is the identity.
-- **Values.** `vint n` is an `Int`, `VBool b` a `Boolean`, `VUnit` unit, `vref cls r` an object of the code.
-
-## 4. The proof cycle
-
-A goal about a unit has the form `wpc t (Iter (Ir.turn T) c k) ⊤ Φ`, where `c` is the current configuration.
-A proof repeats one cycle:
-
-| Tactic | When | After it |
-|---|---|---|
-| `wpc_steps T known named` | the goal is at a configuration | takes the steps that run no operation, then one more step. The goal is at an operation, at the branch taken, or at `Ret o` |
-| `wpc_op` | the goal is at an operation | the operation's program is unfolded. If it is pure (arithmetic, a comparison) the goal is at a configuration again. Otherwise it starts with a machine operation (`Vis …`) |
-| `wpc_vis` then `iApply rule` | the goal starts with a machine operation | the rule asks for the ownership the operation needs (section 9) |
-| `wpc_var` | after `wpc_op`, the goal shows `Meaning.held …` | the read of a local `var` becomes a field read |
-| `wpc_skips T known named` | the next statement is a `While` | takes the steps that run no operation and stops at the head of the loop |
-| `iApply wpP_ret` | the goal is `wpc t (Ret o) ⊤ Φ` | the goal is `Φ o` |
-
-`wpc_steps` stops with an error when the next step needs a value Rocq cannot compute, most often an `If` on a
-boolean that is not known. Then split the cases (`destruct`) or rewrite with a fact, and go on.
-
-To see where a proof is, put `Show.` after any tactic. The configuration in the goal shows the statement
-being evaluated (`c_focus`), the locals (`e_locals`) and the frames (`c_kont`).
-
-## 5. Code that only computes
+### The method
 
 ```scala
 def larger(a: Int, b: Int): Int = if a > b then a else b
 ```
+
+### What FrFlow makes of it
+
+FrFlow reads the compiled method and writes this definition. It is called a *unit*:
+
 ```coq
 Definition m_Numbers_larger_34 : func :=
   Func ["a_1"; "b_2"]
@@ -112,12 +52,230 @@ Definition m_Numbers_larger_34 : func :=
         (Return (AVar "b_2")))).
 ```
 
-The unit touches no object, so the claim has no ownership:
+Read it from the top:
+
+- `Func ["a_1"; "b_2"] …` The method has two parameters. FrFlow renamed `a` and `b` to `a_1` and `b_2` so
+  that every name in a unit is different from every other.
+- `Bind "test_3" (…) (…)` Do the first thing in parentheses, call its result `test_3`, then do the second
+  thing.
+- `Op (PCallExtern … ">" … (AVar "a_1") … [(AVar "b_2")])` The first thing: call `>` of `scala.Int` on `a_1`
+  with the argument `b_2`. `Op` means "one operation". `PCallExtern` means the operation is a call of
+  something that is not part of the code being verified, here Scala's own `Int.>`.
+- `If (AVar "test_3") (…) (…)` The second thing: if `test_3` is true do the first branch, else the second.
+- `Return (AVar "a_1")` The result is the value of `a_1`.
+
+The Scala `if a > b` became two lines: first compute `a > b` and give it a name, then branch on the name.
+That is the only change. A unit always names a result before using it.
+
+### Saying what we want
+
+In words: *for any two integers `a` and `b`, calling `larger` with them gives the larger of the two.*
+
+In Rocq this is built from three pieces, one inside the other.
+
+**The innermost piece is the call.**
+
+```coq
+Ir.initial None [] [vint a; vint b] m_Numbers_larger_34
+```
+
+This is the state of the program at the moment the method is called. `Ir.initial` takes four things:
+
+- `None`: the object the method is called on. `larger` never uses `this`, so we give none.
+- `[]`: variables captured from an enclosing method. Only lambdas have those. Empty here.
+- `[vint a; vint b]`: the arguments. `vint a` is the integer `a` as a value of the program. (Rocq sometimes
+  prints it as `VObj (Int a)`. It is the same thing.)
+- `m_Numbers_larger_34`: the unit to run.
+
+**Around it: run to the end.**
+
+```coq
+Ir.exec T (Ir.initial None [] [vint a; vint b] m_Numbers_larger_34)
+```
+
+`Ir.exec` means: keep taking steps from this state until the unit finishes. `T` stands for the classes of the
+program; `larger` does not use any, so `T` plays no part here.
+
+**Around that: what we claim about the run.**
+
+```coq
+wpc t (Ir.exec T (…)) ⊤ (λ o, ⌜o = Ok (vint (Z.max a b))⌝)
+```
+
+Read `wpc t program ⊤ (λ o, …)` as: *when thread `t` runs this program, nothing goes wrong, and if it finishes
+with outcome `o`, then `…` is true of `o`.*
+
+- `t` is the thread that runs the method. It can be any thread, so it is a parameter of the lemma.
+- `⊤` has to do with data shared between threads. Nothing is shared in this tutorial; always write `⊤`.
+- `o` is the outcome. `Ok v` means the method returned the value `v`. (The other possibility is `Exc x`: it
+  threw an exception.)
+- `⌜ … ⌝` wraps an ordinary mathematical statement.
+
+Put together:
 
 ```coq
 Lemma larger_is_max t (a b : Z) :
   ⊢ wpc t (Ir.exec T (Ir.initial None [] [vint a; vint b] m_Numbers_larger_34)) ⊤
       (λ o, ⌜o = Ok (vint (Z.max a b))⌝).
+```
+
+`Z` is Rocq's type of integers. The `⊢` at the front says the claim needs nothing to start from. The next
+chapter has a claim that does need something.
+
+### The proof, one tactic at a time
+
+A Rocq proof is a list of commands, called tactics. At every moment Rocq shows a *goal*: what is left to
+prove. Each tactic changes the goal. The proof is done when nothing is left.
+
+**Start.**
+
+```coq
+iStartProof. unfold Ir.exec.
+```
+
+`iStartProof` switches to the notation used in this kind of proof. `unfold Ir.exec` opens the definition of
+"run to the end". Rocq now shows:
+
+```
+wpc t
+  (Iter (Ir.turn T)
+     (Ir.initial None [] [vint a; vint b] m_Numbers_larger_34)
+     (λ o, Ret o))
+  ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
+```
+
+`Iter (Ir.turn T) state …` is how "keep taking steps from `state`" is written. Every goal in this chapter has
+this shape. Only the state in the middle changes as the proof advances. So to know where a proof is, look at
+the middle.
+
+**Run until something has to be done.**
+
+```coq
+wpc_steps T known named.
+```
+
+This tactic runs the program forward as far as it can without help. It stops at the first operation. (`T`,
+`known` and `named` are the same three words every time; they are explained in the last chapter.) Rocq shows:
+
+```
+wpc t
+  (pbind
+     (Prims.call_extern T (Member "scala.Int" ">" …) (VObj (Int a)) [] [VObj (Int b)])
+     (λ o,
+        Iter (Ir.turn T)
+          {| Ir.c_env := {| … Ir.e_locals := [("b_2", VObj (Int b)); ("a_1", VObj (Int a))]; … |};
+             Ir.c_focus := Ir.Cont o;
+             Ir.c_kont := [Ir.FBind … "test_3" (Ir.If (Ir.AVar "test_3") …)] |}
+          …))
+  ⊤ …
+```
+
+There are two parts now, joined by `pbind` ("do the first, then the second with its result"):
+
+- The first part is the operation the program has reached: the call of `>` on `a` and `b`.
+- The second part says what happens with the operation's result `o`: keep stepping from a new state.
+
+This is the first time a state is written out, so here is how to read one. It is called a *configuration* and
+has three fields:
+
+- `c_env` holds the local variables: `e_locals` says `b_2` is `b` and `a_1` is `a`.
+- `c_focus` says what the program is doing right now. `Cont o` means "a result `o` has just arrived".
+- `c_kont` is a list of things still to do. Its one entry, `FBind … "test_3" (If …)`, says: "when a result
+  arrives, call it `test_3` and continue with the `If`".
+
+**Do the operation.**
+
+```coq
+wpc_op.
+```
+
+The operation is a comparison of two integers. Rocq knows what that gives. The goal becomes:
+
+```
+wpc t
+  (Iter (Ir.turn T)
+     {| Ir.c_env := {| … Ir.e_locals := [("b_2", VObj (Int b)); ("a_1", VObj (Int a))]; … |};
+        Ir.c_focus := Ir.Cont (Ok (VBool (a >? b)%Z));
+        Ir.c_kont := [Ir.FBind … "test_3" (Ir.If (Ir.AVar "test_3") …)] |}
+     …)
+  ⊤ …
+```
+
+The goal is back to the one-part shape. The focus says: the result `VBool (a >? b)` has arrived. `a >? b` is
+Rocq's notation for the boolean "is `a` greater than `b`".
+
+**The run now depends on `a` and `b`.**
+
+The next step would name the result `test_3` and take the `If`. But which branch? That depends on whether
+`a >? b` is true, and Rocq does not know. If you call `wpc_steps` here it fails. You have to split:
+
+```coq
+destruct (a >? b)%Z eqn:Hgt.
+```
+
+This makes two goals: one where `a >? b` is `true`, one where it is `false`. In each, the fact is recorded
+under the name `Hgt` for later use. The proof continues separately in each case. A `-` in front of a line
+starts a case.
+
+**First case: `a >? b` is true.**
+
+```coq
+- wpc_steps T known named.
+```
+
+The program runs until the branch is taken. Rocq shows:
+
+```
+wpc t
+  (Iter (Ir.turn T)
+     {| Ir.c_env := {| … Ir.e_locals := [("test_3", VBool true); ("b_2", …); ("a_1", …)]; … |};
+        Ir.c_focus := Ir.Eval (Ir.Return (Ir.AVar "a_1"));
+        Ir.c_kont := [] |}
+     …)
+  ⊤ …
+```
+
+`test_3` is now a local variable holding `true`. The focus is `Eval (Return (AVar "a_1"))`: the program is
+about to evaluate the first branch. Nothing is left in `c_kont`.
+
+```coq
+  wpc_steps T known named.
+```
+
+The program runs to its end:
+
+```
+wpc t (Ret (Ok (VObj (Int a)))) ⊤ (λ o, ⌜o = Ok (vint (a `max` b))⌝)
+```
+
+`Ret (Ok (VObj (Int a)))` is a program that does nothing but give the outcome `Ok a`. The method has
+returned `a`.
+
+```coq
+  iApply wpP_ret. iPureIntro.
+```
+
+`wpP_ret` is the rule for a finished program: it is fine if its outcome satisfies the claim. `iPureIntro`
+removes the `⌜ ⌝` wrapping. What is left is plain mathematics:
+
+```
+Ok (VObj (Int a)) = Ok (vint (a `max` b))
+```
+
+In words: `a` is the maximum of `a` and `b`. That is true because we are in the case where `a >? b`.
+
+```coq
+  apply Z.gtb_lt in Hgt. rewrite Z.max_l; [reflexivity | lia].
+```
+
+The first tactic turns the recorded fact `(a >? b) = true` into `b < a`. The second uses the library fact
+that `max a b = a` when `b ≤ a`; `lia` is Rocq's solver for such inequalities.
+
+**Second case: `a >? b` is false.** The same tactics, and the program reaches `Return (AVar "b_2")`.
+
+### The whole proof
+
+```coq
 Proof.
   iStartProof. unfold Ir.exec.
   wpc_steps T known named. wpc_op.
@@ -129,30 +287,57 @@ Proof.
 Qed.
 ```
 
-| Line | What it does |
-|---|---|
-| `iStartProof. unfold Ir.exec.` | enters the logic; the goal shows the initial configuration |
-| `wpc_steps … . wpc_op.` | steps to the comparison and unfolds it. It is pure: the goal is at `Cont (Ok (VBool (a >? b)))` |
-| `destruct (a >? b)%Z eqn:Hgt.` | the next step is the `If`, and `a >? b` is not known: two cases |
-| `wpc_steps … . wpc_steps … .` | the first binds `test_3` and takes the branch; the second evaluates the `Return` and ends the unit |
-| `iApply wpP_ret. iPureIntro.` | the goal is the plain fact `Ok (vint a) = Ok (vint (Z.max a b))` |
-| last line of each case | arithmetic |
+### What to keep from this chapter
 
-A claim with no fact before it and no ownership starts with `⊢`, and its proof with `iStartProof`. One with a
-fact starts with `intros H. iStartProof.`; one with ownership starts with `iIntros (H1 H2) "Hr"`.
+- `wpc_steps` runs the program until it reaches an operation, a branch, or the end.
+- `wpc_op` carries out an operation that is a pure computation.
+- When the program must choose and the choice depends on an unknown, you split the cases.
+- At the end, `iApply wpP_ret` and `iPureIntro` leave ordinary mathematics.
+- To see where you are, look at `c_focus` in the goal. You can put `Show.` after any tactic to print the goal.
 
-## 6. A field read
+## Chapter 2. A method that reads a field
+
+### The method
 
 ```scala
-def total: Int = balance
+final class Account(opening: Int):
+  private var balance: Int = opening
+  def total: Int = balance
 ```
+
 ```coq
 Definition m_Account_total_4 : func :=
   Func []
     (Op (PGetField (AVar "this") "balance")).
 ```
 
-A read needs a share of the object, of any size, and gives it back:
+One operation: read the field `balance` of `this`.
+
+### The new problem
+
+`larger` depended only on its arguments. `total` depends on an object, and an object can be changed by other
+threads while this one runs. So the sentence "`total` returns the balance" is not precise enough. Which
+balance, if another thread is depositing at the same moment?
+
+The logic used here answers with *ownership*. A proof can hold an object. While it holds the object, no other
+thread can change it, so the proof can rely on what the fields contain. Ownership is written
+
+```coq
+r ↦obj (cls, fields)
+```
+
+and read: *I hold the object at address `r`; its class is `cls` and its fields are `fields`.* Here `r` is a
+number (where the object is in memory), `cls` is the class name, and `fields` is a list of field names with
+their values.
+
+Reading does not need the whole object. Ownership can be cut into shares; a thread holding any share can
+read, and no one can write while shares are out. A share is written `r ↦obj{dq} (cls, fields)`, where `dq`
+says how large the share is. For reading, any size will do, so `dq` is a parameter.
+
+### The claim
+
+In words: *if the account at `r` has balance `n`, and I hold a share of it, then `total` returns `n` and I
+still hold the share afterwards.*
 
 ```coq
 Lemma total_reads t r cls fields dq (n : Z) :
@@ -160,40 +345,175 @@ Lemma total_reads t r cls fields dq (n : Z) :
   r ↦obj{dq} (cls, fields) -∗
   wpc t (Ir.exec T (Ir.initial (Some (vref cls r)) [] [] m_Account_total_4)) ⊤
     (λ o, ⌜o = Ok (vint n)⌝ ∗ r ↦obj{dq} (cls, fields)).
-Proof.
-  iIntros (Hf Hw) "Hr". unfold Ir.exec.
-  wpc_steps T known named. wpc_op.
-  wpc_vis. iApply wp_obj_get. iModIntro. iExists dq, cls, fields, (vint n). iFrame "Hr".
-  iSplit; [done |]. iIntros "!> Hr !>". cbn [pbind].
-  wpc_steps T known named. iApply wpP_ret. by iFrame "Hr".
-Qed.
 ```
 
-The second fact, `writer fields "balance" = None`, says no thread is in the middle of writing the field
-(section 7). The rule of a read requires it.
+Line by line:
 
-The two middle lines are the pattern for every machine operation:
+- First line of the statement: two facts the claim assumes, each followed by `→`.
+  - `field fields "balance" = Some (vint n)`: among the fields, `balance` holds the integer `n`.
+  - `writer fields "balance" = None`: no thread is in the middle of writing `balance`. The next chapter
+    explains what "in the middle of writing" means. For now: it is a condition for a read to be safe.
+- Second line: `r ↦obj{dq} (cls, fields) -∗`. The share we start with. `-∗` reads "given this, …".
+- Third line: the call. This time the method does use `this`, so the first argument of `Ir.initial` is
+  `Some (vref cls r)`: "the object of class `cls` at address `r`". There are no arguments, hence the last
+  `[]`.
+- Fourth line: what holds at the end. `∗` reads "and also holding". The result is `n`, and we hold the share
+  again.
 
-| Tactic | What it does |
-|---|---|
-| `wpc_vis.` | separates the operation `ObjGet r "balance"` from what follows it |
-| `iApply wp_obj_get.` | applies the rule of a field read. The goal becomes what the rule needs |
-| `iModIntro.` | no shared invariant is opened |
-| `iExists dq, cls, fields, (vint n).` | names the share, the class, the fields and the value that will be read |
-| `iFrame "Hr".` | hands the ownership `Hr` to the rule |
-| `iSplit; [done \|].` | the rule's side condition: the field holds that value and is not being written. `done` finds `Hf` and `Hw` |
-| `iIntros "!> Hr !>".` | the read has happened; the ownership comes back as `Hr` |
-| `cbn [pbind].` | passes the value read to the rest of the program |
+Giving the share back matters. A caller that proved something using `total_reads` gets its share back and
+can go on using the object.
 
-## 7. A field write
+### The proof
+
+```coq
+iIntros (Hf Hw) "Hr". unfold Ir.exec.
+```
+
+`iIntros` gives names to what the claim assumes: `Hf` and `Hw` for the two facts, `"Hr"` for the share. Rocq
+shows:
+
+```
+"Hr" : r ↦obj{dq} (cls, fields)
+--------------------------------------∗
+wpc t (Iter (Ir.turn T) (Ir.initial (Some (vref cls r)) [] [] m_Account_total_4) …) ⊤ …
+```
+
+Above the line is what we hold. Below is what we must prove.
+
+```coq
+wpc_steps T known named. wpc_op.
+```
+
+As before: run to the first operation and open it. But this time the operation is not a computation:
+
+```
+wpc t
+  (Vis (ObjGet r "balance")
+     (λ x, … Iter (Ir.turn T) {| … Ir.c_focus := Ir.Cont o; Ir.c_kont := [] |} …))
+  ⊤ …
+```
+
+`Vis (ObjGet r "balance") …` is an operation on memory: read field `balance` of the object at `r`. Rocq
+cannot compute its result, because the result depends on what is in memory. This is where ownership is used.
+Every memory operation has a *rule* that says what you must hold to perform it and what you get back.
+
+```coq
+wpc_vis. iApply wp_obj_get.
+```
+
+`wpc_vis` separates "this one operation" from "the rest of the program". `wp_obj_get` is the rule for a field
+read. After applying it, Rocq shows what the rule asks:
+
+```
+"Hr" : r ↦obj{dq} (cls, fields)
+--------------------------------------∗
+|={⊤,?}=>
+  ∃ dq0 cls0 fields0 v,
+    r ↦obj{dq0} (cls0, fields0) ∗
+    ⌜field fields0 "balance" = Some v ∧ writer fields0 "balance" = None⌝ ∗
+    ▷ (r ↦obj{dq0} (cls0, fields0) ={?,⊤}=∗ wpc t (… continue with v …) ⊤ …)
+```
+
+It asks three things, joined by `∗`:
+
+1. A share of the object at `r`, of some size `dq0`, with some class and fields.
+2. That in those fields `balance` holds some value `v` and is not being written.
+3. That, once the read is done and the share is handed back, the rest of the program is fine with `v` as the
+   value read.
+
+The next tactics answer these in order.
+
+```coq
+iModIntro. iExists dq, cls, fields, (vint n). iFrame "Hr".
+```
+
+- `iModIntro` deals with the `|={⊤,?}=>` at the front. That symbol is where data shared between threads
+  would be unlocked. We unlock nothing.
+- `iExists dq, cls, fields, (vint n)` fills in the four unknowns after `∃`: our share, our class, our fields,
+  and the value we expect to read.
+- `iFrame "Hr"` hands over the share. That answers the first request.
+
+```coq
+iSplit; [done |].
+```
+
+This answers the second request. `done` finds the two facts `Hf` and `Hw`, which say exactly what is asked.
+
+```coq
+iIntros "!> Hr !>". cbn [pbind].
+```
+
+This starts the third request. The read has now happened. `"Hr"` in the middle takes the share back under the
+same name. `cbn [pbind]` passes the value read to the rest of the program. Rocq shows:
+
+```
+"Hr" : r ↦obj{dq} (cls, fields)
+--------------------------------------∗
+wpc t (Iter (Ir.turn T) {| … Ir.c_focus := Ir.Cont (Ok (vint n)); Ir.c_kont := [] |} …) ⊤ …
+```
+
+We hold the share again, and the program has the result `n`.
+
+```coq
+wpc_steps T known named. iApply wpP_ret. by iFrame "Hr".
+```
+
+Run to the end and finish. The claim at the end asks for two things, the result and the share; `iFrame "Hr"`
+supplies the share and `by` closes what is left.
+
+### What to keep from this chapter
+
+- A method that touches an object needs ownership of it in its claim, and gives it back at the end.
+- A memory operation is not computed. You apply its rule, and the rule asks for ownership and facts.
+- The seven tactics from `wpc_vis` to `cbn [pbind]` are the same for every memory operation. Only the rule's
+  name and what you put after `iExists` change. The following chapters show them without repeating the
+  explanation.
+
+## Chapter 3. A method that writes a field
+
+### The method
 
 ```scala
 def deposit(n: Int): Unit = if n > 0 then balance = balance + n
 ```
 
-The proof is `deposit_adds` in `Deposit.v`. Three things differ from a read.
+```coq
+Definition m_Account_deposit_3 : func :=
+  Func ["n_1"]
+    (Bind "test_2"
+       (Op (PCallExtern (Member "scala.Int" ">" …) (AVar "n_1") [] [(AVal (vint (0)%Z))]))
+     (If (AVar "test_2")
+        (Bind "value_4"
+           (Bind "on_3"
+              (Op (PGetField (AVar "this") "balance"))
+            (Op (PCallExtern (Member "scala.Int" "+" …) (AVar "on_3") [] [(AVar "n_1")])))
+         (Op (PSetField (AVar "this") "balance" (AVar "value_4"))))
+        (Return (AVal VUnit)))).
+```
 
-**The claim owns the object whole and returns it changed:**
+Compare, branch, read `balance`, add, write `balance`. Only the last operation is new.
+
+### Why a write is two operations
+
+On the JVM, if one thread writes a plain field while another reads it, with nothing synchronising them, the
+program has a *data race* and the reader may see anything. A proof must not succeed for such a program.
+
+The model makes a race visible by splitting a write in two:
+
+1. `ObjMark`: the thread puts a mark on the field: "I am writing this".
+2. `ObjSet`: the thread stores the value and removes the mark.
+
+Another thread could run between the two. If it reads the field then, it reads a marked field. The rule for a
+read forbids that: it asks that the field is not being written. That was the fact
+`writer fields "balance" = None` in the previous chapter. So a proof can only go through if no read can land
+between the mark and the store, which is to say if there is no race.
+
+To mark or to store, a thread must hold the whole object, not a share.
+
+### The claim
+
+In words: *if the account has balance `n`, the amount `k` is positive, and I hold the whole account, then
+`deposit(k)` returns and the balance is `n + k`.*
 
 ```coq
 Lemma deposit_adds t r cls fields (n k : Z) :
@@ -205,9 +525,41 @@ Lemma deposit_adds t r cls fields (n k : Z) :
        r ↦obj (cls, written (with_field fields (writing "balance") (VTid t)) "balance" (vint (wrap 32 (n + k))))).
 ```
 
-**A write of a field that is not volatile is two machine operations**: `ObjMark` records that thread `t` is
-writing the field, then `ObjSet` stores the value and removes the mark. A read by another thread between the
-two is a data race, and the rule of a read excludes it. The proof applies both rules:
+What is new compared with `total_reads`:
+
+- `(0 < k)%Z`: the claim is only about positive amounts.
+- `volatile T cls "balance" = false`: the field is not declared `@volatile`. A volatile field is written in
+  one operation, a plain one in two; the unit asks the class table `T` which it is. This claim is about the
+  plain case.
+- `r ↦obj (cls, fields)` without `{dq}`: the whole object.
+- `Ok VUnit`: the method returns unit.
+- The fields at the end are written as a formula. Read it from the inside out: take `fields`; put thread
+  `t`'s mark on `balance` (`with_field … (writing "balance") (VTid t)`); then store the new value and remove
+  the mark (`written … "balance" …`). It is exactly what the two operations do.
+- `wrap 32 (n + k)`: an `Int` has 32 bits, so the sum is folded into that range, as on the JVM.
+
+### The proof
+
+The first part runs the comparison. The claim assumes `0 < k`, so only one branch can be taken. Instead of
+splitting the cases, replace the test by `true`:
+
+```coq
+iIntros (Hk Hf Hw Hvol) "Hr". unfold Ir.exec.
+wpc_steps T known named. wpc_op.
+replace (k >? 0)%Z with true by (symmetry; apply Z.gtb_lt; exact Hk).
+```
+
+Then the read of `balance`, exactly as in Chapter 2, and the addition, which is a pure operation:
+
+```coq
+wpc_steps T known named. wpc_steps T known named. wpc_op.
+wpc_vis. iApply wp_obj_get. iModIntro. iExists _, cls, fields, (vint n). iFrame "Hr".
+iSplit; [done |]. iIntros "!> Hr !>". cbn [pbind].
+wpc_steps T known named. wpc_op.
+```
+
+Then the write. `wpc_op` opens it; the `replace` tells Rocq the field is not volatile, which leaves the two
+operations. Each gets its rule, with the same seven tactics as a read:
 
 ```coq
 wpc_steps T known named. wpc_op.
@@ -219,18 +571,22 @@ iSplit; [iPureIntro; by rewrite /writer field_with_same |].
 iIntros "!> Hr !>". cbn [pbind].
 ```
 
-The fields in the postcondition, `written (with_field fields (writing "balance") (VTid t)) "balance" v`, are
-exactly what the two operations leave: marked, then written with the mark removed.
+The rule for the mark asks that no one is writing the field (`done` uses `Hw`). The rule for the store asks
+that the mark on the field is ours; the tactic in brackets shows that from the fact that we just put it
+there.
 
-**A branch decided by a fact, not by cases.** The claim assumes `0 < k`, so only one branch of the `if` runs.
-Instead of `destruct`, rewrite the test:
+Finally the end:
 
 ```coq
-wpc_steps T known named. wpc_op.
-replace (k >? 0)%Z with true by (symmetry; apply Z.gtb_lt; exact Hk).
+wpc_steps T known named. iApply wpP_ret. by iFrame "Hr".
 ```
 
-## 8. A loop
+After the two rules, `"Hr"` is ownership of the object with the fields of the claim's last line, so
+`iFrame "Hr"` closes the proof.
+
+## Chapter 4. A method with a loop
+
+### The method
 
 ```scala
 def countUp(n: Int): Int =
@@ -238,6 +594,7 @@ def countUp(n: Int): Int =
   while i < n do i = i + 1
   i
 ```
+
 ```coq
 Definition m_Numbers_countUp_35 : func :=
   Func ["n_1"]
@@ -256,10 +613,32 @@ Definition m_Numbers_countUp_35 : func :=
       (Op (PGetVar (AVar "i_2"))))).
 ```
 
-A local `var` is an object with one field, `"value"`. `PNewVar` makes it, `PGetVar` reads it, `PSetVar`
-writes it (mark, then set).
+Two things are new.
 
-The claim assumes `n` in the range of a non-negative `Int`, so that `i + 1` does not wrap:
+**A local `var` is an object.** A `var` can be changed, and a lambda could capture it, so it is kept in
+memory like a field: a small object with one field named `"value"`. `PNewVar` creates it, `PGetVar` reads it,
+`PSetVar` writes it. The name `i_2` holds the address of that object, not the number.
+
+**`While test body`.** Run `test`; if it gives true, run `body` and start again; if false, stop.
+
+### The new problem
+
+In the earlier proofs we ran the program from start to end. Here the number of turns of the loop depends on
+`n`, which is unknown. We cannot run "`n` turns".
+
+The answer is a *loop invariant*: a statement that is true every time the program is at the top of the loop.
+For `countUp`: *the variable holds some number `i` with `0 ≤ i ≤ n`.* With an invariant, the proof has three
+obligations, none of which needs to know how many turns there are:
+
+1. The invariant is true the first time the program reaches the loop.
+2. If it is true at the top of the loop and the test succeeds, then after one run of the body it is true
+   again.
+3. If it is true at the top of the loop and the test fails, then the rest of the method gives what we
+   claimed.
+
+### The claim
+
+In words: *for `n` between 0 and the largest `Int`, `countUp(n)` returns `n`.*
 
 ```coq
 Lemma countUp_counts t (n : Z) :
@@ -268,11 +647,15 @@ Lemma countUp_counts t (n : Z) :
       (λ o, ⌜o = Ok (vint n)⌝).
 ```
 
-A loop is proven with an invariant: what holds every time the run is at the head of the loop. Here: the
-variable holds some `i` with `0 ≤ i ≤ n`. The proof has four parts.
+The range is there because of `i + 1`. In the model, as on the JVM, that is `wrap 32 (i + 1)`. Inside the
+range `0 ≤ z < 2147483648` wrapping changes nothing (`wrap_small` in `Tutorial.v`), and the invariant keeps
+`i + 1` inside it.
 
-**1. Reach the head of the loop.** `wp_obj_new` gives ownership of the new variable; `wpc_skips` stops at the
-`While`.
+The claim mentions no ownership: the method creates its variable itself.
+
+### The proof
+
+**Up to the loop.**
 
 ```coq
 intros Hn. iStartProof. unfold Ir.exec.
@@ -281,21 +664,41 @@ wpc_vis. iApply wp_obj_new. iIntros "!>" (ri) "Hi". cbn [pbind].
 wpc_skips T known named.
 ```
 
-**2. State the invariant and start the induction.** `iAssert` replaces the fact "the variable holds 0" by the
-invariant. `iLöb` adds the hypothesis `IH`: the goal itself, for every `i`, usable once a step has been
-taken.
+The first operation is `PNewVar`. Its rule, `wp_obj_new`, asks nothing and gives ownership of the new object.
+We call its address `ri` and the ownership `"Hi"`:
+
+```
+"Hi" : ri ↦obj ("<var>:scala.Int", [("value", VObj (Int 0))])
+```
+
+`wpc_skips` is a variant of `wpc_steps` that stops as soon as it would have to do something. Here it stops
+with the `While` in focus, which is where the invariant has to be stated.
+
+**Obligation 1: the invariant holds at first.**
 
 ```coq
 iAssert (∃ i : Z, ⌜(0 <= i <= n)%Z⌝ ∗ ri ↦obj ("<var>:scala.Int", [("value", vint i)]))%I
   with "[Hi]" as (i) "[%Hi Hi]".
 { iExists 0%Z. iFrame "Hi". iPureIntro. lia. }
+```
+
+`iAssert` states the invariant: there is an `i` with `0 ≤ i ≤ n`, and we hold the variable containing `i`.
+The line in braces proves it holds now, with `i = 0`. From here on, we know only what the invariant says: the
+variable holds *some* `i` in range. That `i` was 0 is forgotten, on purpose.
+
+**Setting up the induction.**
+
+```coq
 iLöb as "IH" forall (i Hi).
 ```
 
-**3. One turn.** Run the test `i < n` and split on it. In the case where it holds, run the body: read `i`,
-add 1, write `i`. `wpc_skips` then brings the goal back to the head of the loop, and `IH` closes it for
-`i + 1`. Each `…` below is the rest of the rule's pattern, as in sections 6 and 7; `Tutorial.v` has it in
-full.
+This adds a hypothesis named `"IH"`. It says: *from the top of the loop, with the invariant true for any
+`i`, the rest of the run satisfies the claim.* That is the very thing we are proving. Rocq allows us to
+assume it on one condition: it can only be used after the program has taken at least one step. This is
+induction for loops. It is how obligation 2 will be closed: after one turn we will be back at the top of the
+loop with the invariant true, and `"IH"` takes care of everything from there.
+
+**The test.**
 
 ```coq
 wpc_steps T known named.
@@ -304,24 +707,40 @@ wpc_vis. iApply wp_obj_get. iModIntro. iExists _, _, _, (vint i). iFrame "Hi".
 iSplit; [done |]. iIntros "!> Hi !>". cbn [pbind].
 wpc_steps T known named. wpc_op.
 destruct (i <? n)%Z eqn:Hlt.
+```
+
+Enter the loop, read `i`, compare with `n`. The read of a variable needs one extra tactic, `wpc_var`, which
+turns "read the variable" into "read field `value` of its object"; after that it is the field read of
+Chapter 2. The result of the test depends on `i` and `n`, so we split.
+
+**Obligation 2: the test succeeded.**
+
+```coq
 - wpc_steps T known named.
   wpc_steps T known named. wpc_op. wpc_var.
-  wpc_vis. iApply wp_obj_get. … cbn [pbind].
+  wpc_vis. iApply wp_obj_get. iModIntro. iExists _, _, _, (vint i). iFrame "Hi".
+  iSplit; [done |]. iIntros "!> Hi !>". cbn [pbind].
   wpc_steps T known named. wpc_op.
   apply Z.ltb_lt in Hlt. rewrite (wrap_small (i + 1)); [| lia].
   wpc_steps T known named. wpc_op.
-  wpc_vis. iApply wp_obj_mark. … cbn [pbind].
-  wpc_vis. iApply wp_obj_set. … cbn [pbind].
+  wpc_vis. iApply wp_obj_mark. iModIntro. iExists _, _. iFrame "Hi". iSplit; [done |].
+  iIntros "!> Hi !>". cbn [pbind].
+  wpc_vis. iApply wp_obj_set. iModIntro. iExists _, _. iFrame "Hi". iSplit; [done |].
+  iIntros "!> Hi !>". cbn [pbind].
   wpc_skips T known named.
   iApply ("IH" $! (i + 1)%Z with "[%] Hi"). lia.
 ```
 
-`IH` applies because the configuration at the head of a loop is the same at every turn: a frame restores the
-locals of the place it was pushed at (CODE.md section 5, rule 3). Only what the variable holds differs, and
-the invariant covers that.
+This is the body: read `i`, add 1, write `i` (mark, then store, as in Chapter 3). The line with `wrap_small`
+replaces `wrap 32 (i + 1)` by `i + 1`, which is allowed because `i < n` keeps it in range.
 
-**4. Leaving the loop.** In the other case `i < n` is false and `i ≤ n`, so `i = n`. The loop ends, `i` is
-read and returned.
+After the write, `wpc_skips` runs on and stops at the `While` again. The last line uses `"IH"` with `i + 1`
+in place of `i`. It hands over the variable, which now contains `i + 1`, and `lia` shows `0 ≤ i + 1 ≤ n`.
+
+`"IH"` applies because the goal is the same as when we stated it, except for the number in the variable. The
+configuration at the top of a loop is identical at every turn: the same locals, the same things left to do.
+
+**Obligation 3: the test failed.**
 
 ```coq
 - apply Z.ltb_ge in Hlt. assert (i = n) as -> by lia.
@@ -332,39 +751,113 @@ read and returned.
   wpc_steps T known named. iApply wpP_ret. done.
 ```
 
-## 9. Rules of the machine operations
+The test says `i < n` is false; the invariant says `i ≤ n`; so `i = n`, and the first line replaces `i` by
+`n` everywhere. The program leaves the loop, reads the variable, and returns what it read, which is `n`.
 
-Each rule is a lemma of `FrFlow/Sep/Rules.v`. The ones a unit that uses objects and variables needs:
+## Chapter 5. When you are stuck
 
-| Operation | Rule | Needs | Gives |
-|---|---|---|---|
-| `ObjNew cls fields` | `wp_obj_new` | nothing | `r ↦obj (cls, fields)` for a new `r` |
-| `ObjGet r name` | `wp_obj_get` | a share `r ↦obj{dq} (cls, fields)`; the field holds `v`; no thread is writing it | the share back; the result is `v` |
-| `ObjMark r name` | `wp_obj_mark` | `r ↦obj (cls, fields)` whole; no thread is writing the field | the object with the field marked as written by `t` |
-| `ObjSet r name v` | `wp_obj_set` | `r ↦obj (cls, fields)` whole; the field is marked by `t`, or by no thread | the object with the field holding `v` and no mark |
+Put `Show.` after the last tactic that worked and look at the goal.
 
-`Rules.v` has the rules of the other operations: objects from outside the code (locks, queues), threads
-started and joined, monitors.
+**`wpc_steps` says "No matching clauses for match".** It could not run the program forward. Look at the goal:
 
-## 10. When a tactic fails
+- If the goal does not start with `wpc` under a line of dashes, the proof has not been started. Begin with
+  `iStartProof`, or `iIntros` if the claim assumes something.
+- If the focus is `Cont (Ok (VBool …))` with an expression inside that is not `true` or `false`, the program
+  is about to branch on something unknown. Split it with `destruct`, or `replace` it using a fact you have.
+- If the goal starts with `pbind` or `Vis` instead of `Iter`, the program is at an operation. Use `wpc_op`,
+  or `wpc_vis` and the operation's rule.
 
-| Symptom | Cause | What to do |
-|---|---|---|
-| `wpc_steps`: "No matching clauses for match", at the first tactic | the goal is not in the logic yet | start with `iStartProof` or `iIntros` |
-| `wpc_steps`: "No matching clauses for match", later | the next step needs a value that is not known: an `If` on an unknown boolean, or a result that is not known to be a value | `destruct` the value, or `replace` it using a fact |
-| `wpc_steps` fails and the goal is `wpc t (pbind …) …` or `wpc t (Vis …) …` | the goal is at an operation, not at a configuration | `wpc_op`, or `wpc_vis` and the operation's rule |
-| after `wpc_op` the goal shows `Meaning.held (VObj (Ref "<var>…" r))` | a local `var` is read | `wpc_var` |
-| after `wpc_op` the goal shows a long `fix pbind` term | the operation is several machine operations in sequence | `wpc_vis`, the rule, then `cbn [pbind]` |
-| `iSplit; [done \|]` fails after a rule | the rule's side condition does not follow from the facts in the context | add the missing fact to the claim (what the field holds, that it is not being written) |
-| `iApply "IH"` fails | the goal is not back at the head of the loop, or the invariant is not re-established | `wpc_skips` first; check what the variable holds against the invariant |
-| "Syntax error" at `rewrite … by …` | Iris loads another `rewrite` | write `rewrite L; [\| tactic]` |
+**After `wpc_op` the goal mentions `Meaning.held`.** The program is reading a local `var`. Use `wpc_var`.
 
-## 11. What has no worked example yet
+**After `wpc_op` the goal contains a long expression starting with `fix pbind`.** The operation consists of
+several memory operations in a row (a write, for example). This is normal. Use `wpc_vis` and the rule for the
+first one; `cbn [pbind]` afterwards tidies it up.
 
-- **A call of another unit of the code.** `wpc_call` replaces the call by the callee's program, but the proof
-  then needs the table of classes and `known` fixed to the generated units, which the sample file does not
-  have.
-- **Exceptions.** A postcondition can say `o = Exc x`; no proof here does.
-- **Objects shared between threads.** That needs invariants (the mask argument `⊤` and the `iModIntro` step
-  of each rule are where they would be opened).
-- **A node of a model.** This logic is over runs of the machine, not over histories (CODE.md 14.2).
+**`iSplit; [done |]` fails after a rule.** The rule asks for a fact you do not have. Read what it asks (it
+is the part between `⌜ ⌝`) and add that fact to your claim's assumptions. The usual ones are what a field
+holds and that it is not being written.
+
+**`iApply "IH"` fails.** Either the program is not back at the top of the loop (use `wpc_skips` first), or
+what you hold does not match the invariant (compare `"Hi"` in the goal with what you wrote in `iAssert`).
+
+**"Syntax error" at `rewrite … by …`.** This form of `rewrite` is not available in these files. Write
+`rewrite lemma; [| tactic]` instead.
+
+## Chapter 6. Doing it for your own method
+
+**Install Iris once.** The logic is built on the Iris library:
+
+```bash
+bin/setup-iris.sh
+```
+
+**Get the unit of your method.** Add the method to one of the classes in
+`modules/project/src/test/scala/frflow/project/rocq/samples/`, then regenerate the file of units:
+
+```bash
+FRFLOW_ROCQ_WRITE=1 sbt "project/testOnly frflow.project.rocq.StagedSuite"
+```
+
+Your unit is now in `modules/project/src/test/resources/rocq/Samples.v`. Search for the method's name; the
+definition is called `m_<Class>_<method>_<number>`.
+
+**Write the lemma** in `modules/project/src/test/resources/rocq/Tutorial.v`, inside the section that is
+already there. The section begins with this, which you do not need to change:
+
+```coq
+Section tutorial.
+  Context `{!jvmGS code obj Σ}.
+  Context (T : table) (known : classes).
+  Context (named : String.string → list Value.val → option (Machine.P code obj (Machine.res code obj))).
+  Notation wpc := (wpP (Conforms.run known) named).
+```
+
+These lines introduce the three names that appear in every tactic. They stand for the rest of the program:
+`T` is the table of its classes, `known` is what runs when a method of the code is called, `named` is what
+runs when certain JDK methods are called. The methods in this tutorial call none of those, so their proofs
+hold whatever the three are, and they stay unknowns.
+
+**Check it:**
+
+```bash
+sbt "project/Rocq/testOnly frflow.project.rocq.SepLogicSuite"
+```
+
+**Write the claim** by answering four questions:
+
+1. What are the inputs? They become the lemma's parameters and the argument list of `Ir.initial`.
+2. Which objects does the method read or write? For each, the claim needs ownership before `-∗` and gives it
+   back at the end: a share if the method only reads, the whole object if it writes.
+3. What must be true of the inputs and the fields for the claim to hold? Those are the facts before `→`.
+   Include the range of any number that is added to or multiplied.
+4. What is the result, and what do the objects contain afterwards? That is the last line.
+
+## What this tutorial leaves out
+
+- **A method that calls another method of the code.** The logic has a rule for it (`wpc_call`), but using it
+  needs `T` and `known` to be the actual classes and units, and the sample file does not provide them yet.
+- **A method that throws.** A claim can say `o = Exc x`; no example here does.
+- **An object used by several threads at once.** That needs a way to share ownership, which is what the `⊤`
+  and the `iModIntro` in each rule are for.
+- **Proving a node of a FrFlow model.** Those proofs use a different logic, about the history of events of a
+  run rather than about ownership. See [EXECUTIONS.md](EXECUTIONS.md) and [CODE.md](CODE.md) section 14.2.
+
+## The tactics, in one place
+
+| Tactic | What it does |
+|---|---|
+| `iStartProof` / `iIntros (H…) "Hr"` | starts the proof; the second form names the assumed facts and the ownership |
+| `wpc_steps T known named` | runs the program to the next operation, branch, or the end |
+| `wpc_skips T known named` | runs the program but stops before doing anything; used to stop at a `While` |
+| `wpc_op` | opens an operation; if it is a computation, carries it out |
+| `wpc_var` | after `wpc_op`, turns the read of a local `var` into a field read |
+| `wpc_vis` then `iApply rule` | applies the rule of a memory operation |
+| `iModIntro. iExists …. iFrame "Hr". iSplit; [done \|]. iIntros "!> Hr !>". cbn [pbind].` | answers what the rule asks, and takes the ownership back |
+| `destruct b eqn:H` | splits into the cases `b = true` and `b = false` |
+| `iAssert (…)%I with "[Hi]" as (i) "[%Hi Hi]"` | states a loop invariant |
+| `iLöb as "IH" forall (i Hi)` | starts the induction for a loop |
+| `iApply wpP_ret` | finishes when the program has ended |
+
+The rules of the memory operations used here are `wp_obj_new` (create an object), `wp_obj_get` (read a
+field), `wp_obj_mark` and `wp_obj_set` (the two halves of a write). They are in `FrFlow/Sep/Rules.v`, with the
+rules for threads and for objects of the JDK.
