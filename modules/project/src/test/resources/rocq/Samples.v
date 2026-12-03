@@ -968,73 +968,157 @@ Definition m_MergeSort_merge_56 : func :=
                (Jump "next_5"))))
           (Jump "next_5"))))).
 
+Module Account.
+  Definition class : string := "frflow.project.rocq.samples.Account".
+  Definition withdraw : sym := Member class "withdraw" "scala.Int:scala.Boolean".
+  Definition deposit : sym := Member class "deposit" "scala.Int:scala.Unit".
+  Definition total : sym := Member class "total" ":scala.Int".
+  Definition refusals : sym := Member class "refusals" ":scala.Int".
+End Account.
+
+Module Bank.
+  Definition class : string := "frflow.project.rocq.samples.Bank".
+  Definition transfer : sym := Member class "transfer" "scala.Int:scala.Boolean".
+  Definition drain : sym := Member class "drain" "scala.Int:scala.Int".
+  Definition drainAtMost : sym := Member class "drainAtMost" "scala.Int,scala.Int:scala.Int".
+End Bank.
+
+Module Cell.
+  Definition class : string := "frflow.project.rocq.samples.Cell".
+  Definition held__ : sym := Member class "held_=" "scala.Int:scala.Unit".
+  Definition eq : sym := Member class "eq" "frflow.project.rocq.samples.Cell:scala.Boolean".
+  Definition ne : sym := Member class "ne" "frflow.project.rocq.samples.Cell:scala.Boolean".
+  Definition add : sym := Member class "add" "scala.Int:scala.Int".
+  Definition add_2 : sym := Member class "add" "scala.Int,scala.Int:scala.Int".
+End Cell.
+
+Module Counter.
+  Definition class : string := "frflow.project.rocq.samples.Counter".
+  Definition increment : sym := Member class "increment" "scala.Int:scala.Int".
+  Definition current : sym := Member class "current" ":scala.Int".
+  Definition sumTo : sym := Member class "sumTo" "scala.Int:scala.Int".
+End Counter.
+
+Module Edges.
+  Definition class : string := "frflow.project.rocq.samples.Edges".
+  Definition keep : sym := Member class "keep" "frflow.project.rocq.samples.Cell,scala.Int:frflow.project.rocq.samples.Cell".
+  Definition receiver : sym := Member class "receiver" ":scala.Int".
+  Definition looping : sym := Member class "looping" ":scala.Int".
+  Definition cells : sym := Member class "cells" ":scala.Int".
+  Definition overloads : sym := Member class "overloads" ":scala.Int".
+  Definition mark : sym := Member class "mark" "scala.Int:scala.Int".
+  Definition pick : sym := Member class "pick" "frflow.project.rocq.samples.Cell,scala.Int:frflow.project.rocq.samples.Cell".
+  Definition ordering : sym := Member class "ordering" ":scala.Int".
+End Edges.
+
+Module Numbers.
+  Definition class : string := "frflow.project.rocq.samples.Numbers".
+  Definition largest : sym := Member class "largest" "scala.Int,scala.Int,scala.Int:scala.Int".
+  Definition power : sym := Member class "power" "scala.Int,scala.Int:scala.Int".
+  Definition gcd : sym := Member class "gcd" "scala.Int,scala.Int:scala.Int".
+  Definition triangle : sym := Member class "triangle" "scala.Int:scala.Int".
+  Definition larger : sym := Member class "larger" "scala.Int,scala.Int:scala.Int".
+  Definition countUp : sym := Member class "countUp" "scala.Int:scala.Int".
+  Definition signOf : sym := Member class "signOf" "scala.Int:scala.Int".
+  Definition either : sym := Member class "either" "scala.Boolean,scala.Boolean:scala.Boolean".
+End Numbers.
+
+Module Pair.
+  Definition class : string := "frflow.project.rocq.samples.Pair".
+  Definition bump : sym := Member class "bump" ":scala.Int".
+  Definition same : sym := Member class "same" ":scala.Boolean".
+End Pair.
+
+Module Scenarios.
+  Definition class : string := "frflow.project.rocq.samples.Scenarios".
+  Definition counters : sym := Member class "counters" ":scala.Int".
+  Definition sharing : sym := Member class "sharing" ":scala.Int".
+  Definition banking : sym := Member class "banking" ":scala.Int".
+  Definition draining : sym := Member class "draining" ":scala.Int".
+  Definition computing : sym := Member class "computing" ":scala.Int".
+  Definition wrapping : sym := Member class "wrapping" ":scala.Int".
+  Definition edges : sym := Member class "edges" ":scala.Int".
+  Definition naming : sym := Member class "naming" ":scala.Int".
+  Definition ordering : sym := Member class "ordering" ":scala.Int".
+End Scenarios.
+
+Module Sorting_.
+  Definition class : string := "frflow.project.rocq.samples.Sorting$".
+  Definition writeReplace : sym := Member class "writeReplace" ":java.lang.Object".
+End Sorting_.
+
+Module Sorter.
+  Definition class : string := "frflow.project.rocq.samples.Sorting$.Sorter".
+End Sorter.
+
+Module MergeSort.
+  Definition class : string := "frflow.project.rocq.samples.Sorting$.MergeSort".
+  Definition sort : sym := Member class "sort" "scala.collection.immutable.List:scala.collection.immutable.List".
+  Definition merge : sym := Member class "merge" "scala.collection.immutable.List,scala.collection.immutable.List:scala.collection.immutable.List".
+End MergeSort.
+
+#[global] Hint Unfold Account.class Account.deposit Account.refusals Account.total Account.withdraw Bank.class Bank.drain Bank.drainAtMost Bank.transfer Cell.add Cell.add_2 Cell.class Cell.eq Cell.held__ Cell.ne Counter.class Counter.current Counter.increment Counter.sumTo Edges.cells Edges.class Edges.keep Edges.looping Edges.mark Edges.ordering Edges.overloads Edges.pick Edges.receiver MergeSort.class MergeSort.merge MergeSort.sort Numbers.class Numbers.countUp Numbers.either Numbers.gcd Numbers.larger Numbers.largest Numbers.power Numbers.signOf Numbers.triangle Pair.bump Pair.class Pair.same Scenarios.banking Scenarios.class Scenarios.computing Scenarios.counters Scenarios.draining Scenarios.edges Scenarios.naming Scenarios.ordering Scenarios.sharing Scenarios.wrapping Sorter.class Sorting_.class Sorting_.writeReplace : frflow_code.
+
 Definition Code_functions : functions := Functions
-  (fun s =>
-    if sym_eqb s (Member "frflow.project.rocq.samples.Account" "withdraw" "scala.Int:scala.Boolean") then Some m_Account_withdraw_2 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Account" "deposit" "scala.Int:scala.Unit") then Some m_Account_deposit_3 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Account" "total" ":scala.Int") then Some m_Account_total_4 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Account" "refusals" ":scala.Int") then Some m_Account_refusals_5 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Bank" "transfer" "scala.Int:scala.Boolean") then Some m_Bank_transfer_7 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Bank" "drain" "scala.Int:scala.Int") then Some m_Bank_drain_8 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Bank" "drainAtMost" "scala.Int,scala.Int:scala.Int") then Some m_Bank_drainAtMost_9 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Cell" "held_=" "scala.Int:scala.Unit") then Some m_Cell_held___11 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Cell" "eq" "frflow.project.rocq.samples.Cell:scala.Boolean") then Some m_Cell_eq_12 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Cell" "ne" "frflow.project.rocq.samples.Cell:scala.Boolean") then Some m_Cell_ne_13 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Cell" "add" "scala.Int:scala.Int") then Some m_Cell_add_14 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Cell" "add" "scala.Int,scala.Int:scala.Int") then Some m_Cell_add_15 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Counter" "increment" "scala.Int:scala.Int") then Some m_Counter_increment_17 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Counter" "current" ":scala.Int") then Some m_Counter_current_18 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Counter" "sumTo" "scala.Int:scala.Int") then Some m_Counter_sumTo_19 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "keep" "frflow.project.rocq.samples.Cell,scala.Int:frflow.project.rocq.samples.Cell") then Some m_Edges_keep_21 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "receiver" ":scala.Int") then Some m_Edges_receiver_22 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "looping" ":scala.Int") then Some m_Edges_looping_23 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "cells" ":scala.Int") then Some m_Edges_cells_24 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "overloads" ":scala.Int") then Some m_Edges_overloads_25 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "mark" "scala.Int:scala.Int") then Some m_Edges_mark_26 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "pick" "frflow.project.rocq.samples.Cell,scala.Int:frflow.project.rocq.samples.Cell") then Some m_Edges_pick_27 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Edges" "ordering" ":scala.Int") then Some m_Edges_ordering_28 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "largest" "scala.Int,scala.Int,scala.Int:scala.Int") then Some m_Numbers_largest_30 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "power" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_power_31 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "gcd" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_gcd_32 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "triangle" "scala.Int:scala.Int") then Some m_Numbers_triangle_33 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "larger" "scala.Int,scala.Int:scala.Int") then Some m_Numbers_larger_34 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "countUp" "scala.Int:scala.Int") then Some m_Numbers_countUp_35 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "signOf" "scala.Int:scala.Int") then Some m_Numbers_signOf_36 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Numbers" "either" "scala.Boolean,scala.Boolean:scala.Boolean") then Some m_Numbers_either_37 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Pair" "bump" ":scala.Int") then Some m_Pair_bump_39 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Pair" "same" ":scala.Boolean") then Some m_Pair_same_40 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "counters" ":scala.Int") then Some m_Scenarios_counters_42 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "sharing" ":scala.Int") then Some m_Scenarios_sharing_43 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "banking" ":scala.Int") then Some m_Scenarios_banking_44 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "draining" ":scala.Int") then Some m_Scenarios_draining_45 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "computing" ":scala.Int") then Some m_Scenarios_computing_46 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "wrapping" ":scala.Int") then Some m_Scenarios_wrapping_47 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "edges" ":scala.Int") then Some m_Scenarios_edges_48 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "naming" ":scala.Int") then Some m_Scenarios_naming_49 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Scenarios" "ordering" ":scala.Int") then Some m_Scenarios_ordering_50 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Sorting$" "writeReplace" ":java.lang.Object") then Some m_Sorting__writeReplace_52 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "sort" "scala.collection.immutable.List:scala.collection.immutable.List") then Some m_MergeSort_sort_55 else
-    if sym_eqb s (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "merge" "scala.collection.immutable.List,scala.collection.immutable.List:scala.collection.immutable.List") then Some m_MergeSort_merge_56 else
-    None)
-  (fun cls =>
-    if String.eqb cls "frflow.project.rocq.samples.Account" then Some init_Account_new_1 else
-    if String.eqb cls "frflow.project.rocq.samples.Bank" then Some init_Bank_new_6 else
-    if String.eqb cls "frflow.project.rocq.samples.Cell" then Some init_Cell_new_10 else
-    if String.eqb cls "frflow.project.rocq.samples.Counter" then Some init_Counter_new_16 else
-    if String.eqb cls "frflow.project.rocq.samples.Edges" then Some init_Edges_new_20 else
-    if String.eqb cls "frflow.project.rocq.samples.Numbers" then Some init_Numbers_new_29 else
-    if String.eqb cls "frflow.project.rocq.samples.Pair" then Some init_Pair_new_38 else
-    if String.eqb cls "frflow.project.rocq.samples.Scenarios" then Some init_Scenarios_new_41 else
-    if String.eqb cls "frflow.project.rocq.samples.Sorting$" then Some init_Sorting__new_51 else
-    if String.eqb cls "frflow.project.rocq.samples.Sorting$.Sorter" then Some init_Sorter_new_53 else
-    if String.eqb cls "frflow.project.rocq.samples.Sorting$.MergeSort" then Some init_MergeSort_new_54 else
-    None)
-  (fun s =>
-    None)
-  (fun s =>
-    None)
-  (fun s =>
-    None).
+  [(Account.withdraw, m_Account_withdraw_2);
+   (Account.deposit, m_Account_deposit_3);
+   (Account.total, m_Account_total_4);
+   (Account.refusals, m_Account_refusals_5);
+   (Bank.transfer, m_Bank_transfer_7);
+   (Bank.drain, m_Bank_drain_8);
+   (Bank.drainAtMost, m_Bank_drainAtMost_9);
+   (Cell.held__, m_Cell_held___11);
+   (Cell.eq, m_Cell_eq_12);
+   (Cell.ne, m_Cell_ne_13);
+   (Cell.add, m_Cell_add_14);
+   (Cell.add_2, m_Cell_add_15);
+   (Counter.increment, m_Counter_increment_17);
+   (Counter.current, m_Counter_current_18);
+   (Counter.sumTo, m_Counter_sumTo_19);
+   (Edges.keep, m_Edges_keep_21);
+   (Edges.receiver, m_Edges_receiver_22);
+   (Edges.looping, m_Edges_looping_23);
+   (Edges.cells, m_Edges_cells_24);
+   (Edges.overloads, m_Edges_overloads_25);
+   (Edges.mark, m_Edges_mark_26);
+   (Edges.pick, m_Edges_pick_27);
+   (Edges.ordering, m_Edges_ordering_28);
+   (Numbers.largest, m_Numbers_largest_30);
+   (Numbers.power, m_Numbers_power_31);
+   (Numbers.gcd, m_Numbers_gcd_32);
+   (Numbers.triangle, m_Numbers_triangle_33);
+   (Numbers.larger, m_Numbers_larger_34);
+   (Numbers.countUp, m_Numbers_countUp_35);
+   (Numbers.signOf, m_Numbers_signOf_36);
+   (Numbers.either, m_Numbers_either_37);
+   (Pair.bump, m_Pair_bump_39);
+   (Pair.same, m_Pair_same_40);
+   (Scenarios.counters, m_Scenarios_counters_42);
+   (Scenarios.sharing, m_Scenarios_sharing_43);
+   (Scenarios.banking, m_Scenarios_banking_44);
+   (Scenarios.draining, m_Scenarios_draining_45);
+   (Scenarios.computing, m_Scenarios_computing_46);
+   (Scenarios.wrapping, m_Scenarios_wrapping_47);
+   (Scenarios.edges, m_Scenarios_edges_48);
+   (Scenarios.naming, m_Scenarios_naming_49);
+   (Scenarios.ordering, m_Scenarios_ordering_50);
+   (Sorting_.writeReplace, m_Sorting__writeReplace_52);
+   (MergeSort.sort, m_MergeSort_sort_55);
+   (MergeSort.merge, m_MergeSort_merge_56)]
+  [(Account.class, init_Account_new_1);
+   (Bank.class, init_Bank_new_6);
+   (Cell.class, init_Cell_new_10);
+   (Counter.class, init_Counter_new_16);
+   (Edges.class, init_Edges_new_20);
+   (Numbers.class, init_Numbers_new_29);
+   (Pair.class, init_Pair_new_38);
+   (Scenarios.class, init_Scenarios_new_41);
+   (Sorting_.class, init_Sorting__new_51);
+   (Sorter.class, init_Sorter_new_53);
+   (MergeSort.class, init_MergeSort_new_54)]
+  []
+  []
+  [].
 
 (** The definitions from outside the code calls, each with the arguments it is given as thunks: the
     library takes the same by name. *)

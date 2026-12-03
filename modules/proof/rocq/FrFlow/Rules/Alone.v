@@ -196,6 +196,12 @@ Section Alone.
     - intros x σ' F [-> ->]. auto.
   Qed.
 
+  (** A call of the library that only computes, with what it gives: the code goes on with that value. *)
+  Lemma alone_computes {A} (call : P (outcome val)) (value : val) (rest : outcome val -> P A) σ
+      (Q : A -> state -> Prop) :
+    call = oret value -> alone (rest (Ok value)) σ Q -> alone (pbind call rest) σ Q.
+  Proof. intros -> H. exact H. Qed.
+
   (** A call among others that is no step: run in place. *)
   Lemma alone_inplace {A} (c : code) arg (k : Machine.res code obj -> P A) σ (Q : A -> state -> Prop) :
     steps c = false -> alone (pbind (Conforms.run known c arg) k) σ Q -> alone (Call c arg k) σ Q.
@@ -448,12 +454,12 @@ End Quiet.
 
 (** A method called: its function, from its first step. The method the object's class has for the call and
     its function are computed. *)
-Ltac alone_enter T known t u :=
+Ltac alone_enter_of T known t u :=
   eapply (alone_method T known t u eq_refl);
     [reflexivity | reflexivity | exact I | vm_compute; reflexivity | reflexivity |].
 
 (** A member that is a value of the object's class: what the object holds as it. *)
-Ltac alone_field T known t u :=
+Ltac alone_field_of T known t u :=
   lazymatch goal with
   | |- total _ _ (Conforms.run _ (Method (Member _ ?n _)) _) _ _ =>
       eapply (alone_value T known t u eq_refl) with (name := n);
@@ -462,9 +468,9 @@ Ltac alone_field T known t u :=
 
 (** The steps that only move data, computed (`Walk.anf_skipped`), then the step after them: the goal is left at
     the operation the function runs next, or at what it gives. *)
-Ltac alone_steps T :=
+Ltac alone_steps :=
   lazymatch goal with
-  | |- total _ _ (Iter (Anf.turn T) ?c ?k) _ _ =>
+  | |- total _ _ (Iter (Anf.turn ?T) ?c ?k) _ _ =>
       let skipped := anf_skipped T c in
       lazymatch skipped with
       | (true, ?c') =>
@@ -494,11 +500,15 @@ Ltac alone_op :=
       change (@total i t o A (pbind p' f) σ Q); cbn [pbind List.app List.rev]
   end.
 
+(** A call of the library on a value that is not known (a list a statement speaks of), given what it computes:
+    the first goal is that the library's function gives `v` (by computing it, or by a fact about lists). *)
+Ltac alone_library v := eapply alone_computes with (value := v).
+
 (** A call, by what is proven of what it runs: the goal is left at what follows it. *)
 Ltac alone_called lemma := apply alone_call, total_bind; eapply total_wand; [eapply lemma |].
 
 (** A call by the name of a method the object's class overrides, by what is proven of the class's own method. *)
-Ltac alone_called_as T known t u lemma :=
+Ltac alone_called_as_of T known t u lemma :=
   apply alone_call, total_bind; eapply total_wand;
     [eapply (alone_overridden T known t u eq_refl);
        [eapply lemma | reflexivity | exact I | vm_compute; reflexivity | vm_compute; reflexivity | reflexivity] |].
@@ -584,7 +594,7 @@ Ltac alone_untouched Hframe :=
 
 (** The call of a step, by the name of a method the object's class overrides, by what is proven of the class's
     own method: the goal is left at what is guaranteed of the step, and what follows it. *)
-Ltac among_called_as T known t u lemma :=
+Ltac among_called_as_of T known t u lemma :=
   eapply total_wand;
     [eapply (alone_overridden T known t u eq_refl);
        [eapply lemma | reflexivity | exact I | vm_compute; reflexivity | vm_compute; reflexivity | reflexivity] |].
@@ -595,12 +605,12 @@ Ltac among_guarantee := lazy beta iota delta [guarantee Among.stepping guarantee
 
 (** An object of a class of the code compared with one of another class, where the first's class has its own
     `equals`: that method, from its first step. Its end gives the truth value the comparison is. *)
-Ltac alone_compare T known t u :=
+Ltac alone_compare_of T known t u :=
   apply alone_eq; eapply (alone_equals_other T known t); [reflexivity | vm_compute; reflexivity |];
-  alone_enter T known t u.
+  alone_enter_of T known t u.
 
 (** A call of a method of the code, run in place: from its first step. Its end is taken as `alone_end`. *)
-Ltac alone_into T known t u := apply alone_call, total_bind; alone_enter T known t u.
+Ltac alone_into_of T known t u := apply alone_call, total_bind; alone_enter_of T known t u.
 
 (** A branch on a truth value that is not known: both ways. *)
 Ltac alone_branch :=
@@ -655,7 +665,7 @@ Ltac alone_carried Ho :=
     end.
 
 (** A field assigned, of an object that is known: the state after, the object in it, and its fields. *)
-Ltac alone_assign T known t :=
+Ltac alone_assign_of T known t :=
   eapply (alone_write T known t); [vm_compute; reflexivity | eassumption | first [eassumption | reflexivity] |];
   let σ' := fresh "σ" in let fs := fresh "fs" in let Hput := fresh "Hput" in let Hp := fresh "Hp" in
   let Ho := fresh "Ho" in let Hr := fresh "Hr" in
@@ -676,7 +686,7 @@ Ltac alone_fields Hr :=
 
 (** An object of a class of the code made (`new`): the place it is at, the state once it is there, and its
     initialiser from its first step. *)
-Ltac alone_make T known t u :=
+Ltac alone_make_of T known t u :=
   alone_op; apply alone_fresh;
   let r := fresh "r" in let σ' := fresh "σ" in let Hnone := fresh "Hnone" in let Hput := fresh "Hput" in
   let Hr := fresh "Hr" in
@@ -688,7 +698,7 @@ Ltac alone_made := alone_end; lazy beta iota fix; cbn [pbind].
 
 (** The initialiser of the class above, called from an initialiser: from its first step. Its end is taken as
     `alone_made`. *)
-Ltac alone_parent T known t u :=
+Ltac alone_parent_of T known t u :=
   apply alone_call, total_bind; eapply (alone_init T known t u eq_refl); [reflexivity | reflexivity |].
 
 (** A method called on an object of a known class by a name the code read does not settle (a trait's member):
@@ -721,11 +731,11 @@ Ltac alone_resolve :=
     finding what an object's class has for a method called by the name of one it overrides: the goal is left
     where a proof has something to say (a value to take apart, a call, a write, a list not known searched for a
     value). *)
-Ltac alone_run T :=
+Ltac alone_run :=
   repeat first
     [ match goal with E : Nat.eqb ?a ?b = _ |- context [Nat.eqb ?a ?b] => rewrite E end
     | progress alone_hide
-    | alone_steps T
+    | alone_steps
     | lazymatch goal with
       | |- total _ _ (pbind (Prims.eq_ _ ?a ?b) _) _ _ => alone_data a; alone_data b; progress alone_op
       | |- total _ _ (pbind (Prims.ne_ _ ?a ?b) _) _ _ => alone_data a; alone_data b; progress alone_op
@@ -758,3 +768,53 @@ Ltac alone_run T :=
             by (apply Nat.eqb_neq; intros Eab; rewrite Eab in Ha; rewrite Ha in Hb; discriminate Hb);
           rewrite E
       end ].
+
+(** ** The code, read from the goal
+
+    The tactics above that end in `_of` are given the code: its table, what is known of its classes, the thread
+    and its functions. A goal about generated code names all four: what runs each call is `Conforms.run known`,
+    and `known` gives its bodies as `Anf.bodies T u`. The tactics below read them there, so a proof names none. *)
+
+Ltac alone_code run k :=
+  lazymatch run with
+  | Conforms.run ?known =>
+      let b := eval cbv beta iota delta [known bodies] in (bodies known) in
+      lazymatch b with Anf.bodies ?T ?u => k T known u end
+  | _ => let run' := eval red in run in alone_code run' k
+  end.
+
+Ltac alone_here k :=
+  autounfold with frflow_code;
+  lazymatch goal with
+  | |- total ?run ?t _ _ _ => alone_code run ltac:(fun T known u => k T known t u)
+  end.
+
+Ltac alone_enter := alone_here ltac:(fun T known t u => alone_enter_of T known t u).
+Ltac alone_field := alone_here ltac:(fun T known t u => alone_field_of T known t u).
+Ltac alone_into := alone_here ltac:(fun T known t u => alone_into_of T known t u).
+Ltac alone_compare := alone_here ltac:(fun T known t u => alone_compare_of T known t u).
+Ltac alone_make := alone_here ltac:(fun T known t u => alone_make_of T known t u).
+Ltac alone_parent := alone_here ltac:(fun T known t u => alone_parent_of T known t u).
+Ltac alone_assign := alone_here ltac:(fun T known t u => alone_assign_of T known t).
+Ltac alone_called_as lemma := alone_here ltac:(fun T known t u => alone_called_as_of T known t u lemma).
+Ltac among_called_as lemma := alone_here ltac:(fun T known t u => among_called_as_of T known t u lemma).
+
+(** ** A call that only computes
+
+    Most methods a proof goes through start no thread and wait for none, and many change nothing. Of such a call
+    the thread that makes it and the state it is made from need not be named: whichever they are, the call ends,
+    it has returned a value, and the state is as it was. `evaluates` says what holds of the value, `evaluates_to`
+    which value it is. A call that changes the state, or that other threads act around, is stated with `total`,
+    which names both. *)
+
+Definition evaluates (run : code -> val -> Conforms.program) (method : sym) (receiver : val)
+    (arguments : list val) (holds : val -> Prop) : Prop :=
+  forall (thread : tid) (before : Machine.state code obj),
+    total run thread (run (Method method) (VList (receiver :: arguments))) before
+      (fun outcome after => exists value, outcome = inr value /\ holds value /\ after = before).
+
+Definition evaluates_to (run : code -> val -> Conforms.program) (method : sym) (receiver : val)
+    (arguments : list val) (result : val) : Prop :=
+  forall (thread : tid) (before : Machine.state code obj),
+    total run thread (run (Method method) (VList (receiver :: arguments))) before
+      (fun outcome after => outcome = inr result /\ after = before).

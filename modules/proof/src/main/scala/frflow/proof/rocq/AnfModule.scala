@@ -4,8 +4,9 @@ import frflow.core.anf.{AnfFunction, Closures, Code, FunctionKind, Normalized, O
 import frflow.core.code.Datum
 
 /** Code in A-normal form as one Rocq file of data (`FrFlow/Code/Anf.v`): the definitions closures hold in place
-  * of their trees, each function, `Code_functions`, which gives a function by what is called, and the definitions
-  * from outside the code calls, with the proof that the library takes their arguments as the code gives them.
+  * of their trees, each function, a name for each class and method (`CodeNames`), `Code_functions`, the table of
+  * which function answers a call, and the definitions from outside the code calls, with the proof that the
+  * library takes their arguments as the code gives them.
   * Each part is one interpretation of the code: `Closures`, `RocqAnf`, `OutsideCalls`.
   */
 object AnfModule:
@@ -24,7 +25,9 @@ object AnfModule:
     val printed = code(printer)
     val closures = stubs.map((d, name) => s"Definition $name : tree :=\n${PrintData(d, 2)}.").mkString("\n\n")
     val functions = printed.functions.map(function(_, printer)).mkString("\n\n")
-    List(left(printed), header, closures, functions, table(printed.functions), outside(OutsideCalls.of(code)))
+    val names = CodeNames.of(printed.functions)
+    List(left(printed), header, closures, functions, names.text, table(printed.functions, names),
+      outside(OutsideCalls.of(code)))
       .filter(_.nonEmpty).mkString("\n\n") + "\n"
 
   /** What was not normalised, and why: a call of it may do anything. */
@@ -39,19 +42,19 @@ object AnfModule:
     val body = printer.enclosed(f.body).map("    " + _)
     (s"Definition ${f.name} : func :=" :: s"  Func $params" :: body).mkString("\n") + "."
 
-  /** Which function answers a call: by the definition's name, or the class's. */
-  private def table(functions: List[AnfFunction[?]]): String =
-    def by(kind: PartialFunction[FunctionKind, String], over: String): List[String] =
-      val chosen = functions.flatMap(f => kind.lift(f.kind).map(test => s"    if $test then Some ${f.name} else"))
-      (s"  (fun $over =>" :: chosen) :+ "    None)"
-    val named = (s: Sym) => s"sym_eqb s ${RocqAnf.sym(s)}"
-    val methods = by({ case FunctionKind.Method(s) => named(s) }, "s")
-    val inits = by({ case FunctionKind.Init(c) => s"String.eqb cls \"$c\"" }, "cls")
-    val lazies = by({ case FunctionKind.Lazy(s) => named(s) }, "s")
-    val lambdas = by({ case FunctionKind.Lambda(s) => named(s) }, "s")
-    val thunks = by({ case FunctionKind.Thunk(s) => named(s) }, "s")
-    ("Definition Code_functions : functions := Functions" :: methods ::: inits ::: lazies ::: lambdas ::: thunks)
-      .mkString("\n") + "."
+  /** Which function answers a call, as data: each with the method's name or the class's (`CodeNames`), or the
+    * name the definition has where it is of no class.
+    */
+  private def table(functions: List[AnfFunction[?]], names: CodeNames): String =
+    def by(kind: PartialFunction[FunctionKind, String]): String =
+      val entries = functions.flatMap(f => kind.lift(f.kind).map(key => s"($key, ${f.name})"))
+      if entries.isEmpty then "  []" else entries.mkString("  [", ";\n   ", "]")
+    val named = (s: Sym) => names.method.getOrElse(s, RocqAnf.sym(s))
+    val lists = List(by { case FunctionKind.Method(s) => named(s) },
+      by { case FunctionKind.Init(c) => names.ofClass.getOrElse(c, RocqAnf.text(c)) },
+      by { case FunctionKind.Lazy(s) => RocqAnf.sym(s) }, by { case FunctionKind.Lambda(s) => RocqAnf.sym(s) },
+      by { case FunctionKind.Thunk(s) => RocqAnf.sym(s) })
+    ("Definition Code_functions : functions := Functions" :: lists).mkString("\n") + "."
 
   /** The definitions from outside the code calls, and that the library says the same of their arguments. */
   private def outside(calls: List[(Sym, List[Boolean])]): String =

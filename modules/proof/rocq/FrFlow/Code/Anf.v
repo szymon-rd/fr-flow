@@ -435,15 +435,32 @@ Definition program : Type := Machine.P code obj (Machine.res code obj).
 (** A function of the code: its parameters, and its body. *)
 Record func := Func { f_params : list string; f_body : stmt }.
 
-(** The functions of some code: a method by its definition, an initialiser by its class, a value of a class
-    that is computed once by its definition, a lambda and a thunk by the function's name,
-    which the value holds in the place of a body. *)
+(** The functions of some code, as a table: each method with its definition's name, each initialiser with its
+    class, each value of a class that is computed once with its definition's name, each lambda and each thunk
+    with the function's name, which the value holds in the place of a body. *)
 Record functions := Functions {
-  fn_method : sym -> option func;
-  fn_init : string -> option func;
-  fn_lazy : sym -> option func;
-  fn_lambda : sym -> option func;
-  fn_thunk : sym -> option func }.
+  code_methods : list (sym * func);
+  code_initialisers : list (string * func);
+  code_lazy_values : list (sym * func);
+  code_lambdas : list (sym * func);
+  code_thunks : list (sym * func) }.
+
+(** The function a table has under a name: the first. *)
+Fixpoint listed {K : Type} (same : K -> K -> bool) (name : K) (entries : list (K * func)) : option func :=
+  match entries with
+  | [] => None
+  | (k, f) :: rest => if same name k then Some f else listed same name rest
+  end.
+
+Definition fn_method (u : functions) (s : sym) : option func := listed sym_eqb s (code_methods u).
+Definition fn_init (u : functions) (cls : string) : option func := listed String.eqb cls (code_initialisers u).
+Definition fn_lazy (u : functions) (s : sym) : option func := listed sym_eqb s (code_lazy_values u).
+Definition fn_lambda (u : functions) (s : sym) : option func := listed sym_eqb s (code_lambdas u).
+Definition fn_thunk (u : functions) (s : sym) : option func := listed sym_eqb s (code_thunks u).
+
+(** The names a generated file gives the classes of the code and their methods (`CodeNames`), unfolded where a
+    proof enters a method (`Alone.alone_enter`). *)
+Create HintDb frflow_code.
 
 (** The initial configuration of a function: on an object, with what it captures; or with the variables a function
     value holds. Its parameters are bound to the arguments. *)

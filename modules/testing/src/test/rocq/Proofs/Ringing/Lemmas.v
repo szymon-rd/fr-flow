@@ -13,7 +13,7 @@ Lemma Lemmas_price t (σ : state) owner on vi st i :
     (fun r σ' => σ' = σ /\ r = inr (vbig (Item_net i + Pricing_tax st))).
 Proof.
   intros Ho Hs Hi. read_open Hs. read_open Hi. read_plain.
-  destruct Ho as [<- | [<- | []]]; alone_enter Code_table Code_classes t Code_functions; alone_run Code_table;
+  destruct Ho as [<- | [<- | []]]; alone_enter; alone_run;
     alone_end; split; reflexivity.
 Qed.
 
@@ -33,7 +33,7 @@ Lemma Lemmas_tax_runs :
     (Member "frflow.eval.prices.Prices$.FlatPricing" "tax" "") (fun s a => (Pricing_tax s, s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs.
-  alone_field Code_table Code_classes t Code_functions.
+  alone_field.
   eexists. split; [reflexivity |]. split; [exact Hv | exact Hst].
 Qed.
 
@@ -43,7 +43,7 @@ Lemma Lemmas_due_runs :
     (Member "frflow.eval.prices.Prices$.PricedBasket" "due" ":scala.math.BigInt") (fun s a => (Basket_total s, s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
-  alone_enter Code_table Code_classes t Code_functions. alone_run Code_table. alone_end.
+  alone_enter. alone_run. alone_end.
   eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
@@ -61,9 +61,9 @@ Lemma Lemmas_add t (σ : state) owner on vi st i :
        agree ["frflow.eval.prices.Prices$.BasketCounter"; "frflow.eval.prices.Prices$.Item"] (s_obj σ) (s_obj σ')).
 Proof.
   intros Ho Hs Hi. pose proof Hs as Hst. read_open Hs. read_plain.
-  destruct Ho as [<- | [<- | []]]; alone_enter Code_table Code_classes t Code_functions; alone_run Code_table;
+  destruct Ho as [<- | [<- | []]]; alone_enter; alone_run;
     (alone_called Lemmas_price; [right; left; reflexivity | exact Hv | exact Hi |]); intros res σ1 [-> ->];
-    alone_run Code_table; alone_assign Code_table Code_classes t; alone_run Code_table; alone_end;
+    alone_run; alone_assign; alone_run; alone_end;
     (split; [reflexivity |]); cbn [Basket_total Basket_pricing];
     (split; [read_close | eapply put_agree; [exact Hr | reflexivity | exact Hput]]);
     exact (read_put r_Pricing _ _ _ _ _ _ _ _ Hr Hput eq_refl Hv).
@@ -117,7 +117,7 @@ Lemma Lemmas_count_runs :
     (Member "frflow.eval.prices.Prices$.BasketCounter" "count" ":scala.math.BigInt") (fun s a => (Counter_rung s, s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
-  alone_enter Code_table Code_classes t Code_functions. alone_run Code_table. alone_end.
+  alone_enter. alone_run. alone_end.
   eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
@@ -133,10 +133,10 @@ Lemma Lemmas_ring_runs :
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. rename v into vi. rename Hv into Hi.
   pose proof Hs as Hst. read_open Hs. read_plain.
-  alone_enter Code_table Code_classes t Code_functions. alone_run Code_table.
+  alone_enter. alone_run.
   alone_called Lemmas_add; [right; left; reflexivity | exact Hv | exact Hi |]. intros res σ1 (-> & Hafter & Hkept).
   pose proof (Hkept _ _ _ Hr (or_introl eq_refl)) as Hr1.
-  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
+  alone_run. alone_assign. alone_run. alone_end.
   eexists. split; [reflexivity |]. cbn [fst snd Counter_basket Counter_rung]. split; [reflexivity |].
   read_close. exact (read_put r_Basket _ _ _ _ _ _ _ _ Hr1 Hput eq_refl Hafter).
 Qed.

@@ -41,7 +41,11 @@ object CodeModules:
        |    ${texts(known.functions)}
        |    ${texts(known.heirs)}
        |    ${texts(known.objects)}
-       |    (Anf.bodies Code_table Code_functions).""".stripMargin
+       |    (Anf.bodies Code_table Code_functions).
+       |
+       |(** What a call runs: the function the code has for it, step after step. *)
+       |Definition Code_run := run Code_classes.
+       |#[global] Hint Unfold Code_run : frflow_code.""".stripMargin
 
   private def requires(l: Lowering, us: List[ReadUnit]): String =
     val logical = (u: ReadUnit) => RocqProject.logical(l.layout.codeUnit(u.name))

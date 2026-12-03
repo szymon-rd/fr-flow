@@ -13,8 +13,8 @@ Lemma Lemmas_ordered_runs :
        fst a = fst (snd (snd a)), s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table. repeat (alone_branch; alone_run Code_table).
+  alone_enter.
+  alone_run. repeat (alone_branch; alone_run).
   all: alone_end; eexists; (split; [reflexivity |]); cbn [fst snd Arith_bias]; (split; [| exact Hst]).
   all: apply read_prop_of; clear Hst Hr Hp.
   all: rewrite ?Z.gtb_ltb, ?Z.geb_leb, ?negb_true_iff, ?negb_false_iff in *.

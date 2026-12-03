@@ -87,10 +87,11 @@ class AnfPrintSuite extends munit.FunSuite:
     has("Lemma Code_outside_agrees : forallb (fun taken => Prims.takes (fst taken) (snd taken)) Code_outside = true.")
   }
 
-  test("the functions are found by what is called: a definition's name, or a class's") {
+  test("the functions are a table, each under the name of its method or its class") {
     has("Definition Code_functions : functions := Functions")
-    has("    if sym_eqb s (Member \"a.Herd\" \"check\" \":scala.Unit\") then Some m_Herd_check_1 else")
-    has("    if String.eqb cls \"a.Herd\" then Some init_Herd_new_2 else")
-    has("    if sym_eqb s (Local \"a.Herd $anonfun\" 3) then Some fn_anonfun_3 else")
-    has("    if sym_eqb s (Local \"<by-name>\" 4) then Some by_name_4 else")
+    has("  Definition check : sym := Member class \"check\" \":scala.Unit\".")
+    has("  [(Herd.check, m_Herd_check_1)]")
+    has("  [(Herd.class, init_Herd_new_2)]")
+    has("  [((Local \"a.Herd $anonfun\" 3), fn_anonfun_3)]")
+    has("  [((Local \"<by-name>\" 4), by_name_4)].")
   }

@@ -97,8 +97,8 @@ Proof.
     apply yields_ret. split; [| reflexivity]. split; [| reflexivity]. intros _.
     rewrite Hr in Hr0. injection Hr0 as <-. rewrite Hp in Hp0. injection Hp0 as E. congruence.
   - eapply (alone_equals Code_table Code_classes t); [exact Esame | vm_compute; reflexivity |].
-    cbn [def_sym]. alone_enter Code_table Code_classes t Code_functions.
-    alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [| reflexivity].
+    cbn [def_sym]. alone_enter.
+    alone_run. alone_end. eexists. split; [reflexivity |]. split; [| reflexivity].
     rewrite Z.eqb_eq. split; congruence.
 Qed.
 
@@ -113,8 +113,8 @@ Proof.
     apply yields_ret. split; [| reflexivity]. split; [| reflexivity]. intros _.
     rewrite Hr in Hr0. injection Hr0 as <-. rewrite Hp in Hp0. injection Hp0 as E. congruence.
   - eapply (alone_equals Code_table Code_classes t); [exact Esame | vm_compute; reflexivity |].
-    cbn [def_sym]. alone_enter Code_table Code_classes t Code_functions.
-    alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [| reflexivity].
+    cbn [def_sym]. alone_enter.
+    alone_run. alone_end. eexists. split; [reflexivity |]. split; [| reflexivity].
     change (String.eqb s s0 = true <-> Url_mk s = Url_mk s0). rewrite String.eqb_eq. split; congruence.
 Qed.
 
@@ -133,9 +133,9 @@ Lemma Lemmas_code_is t (σ : state) g vl l vc c vi vt vu :
 Proof.
   intros Hl Hc. read_open Hl.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table.
+  alone_run.
   apply alone_eq. eapply yields_wand; [eapply Lemmas_equal_Code; eassumption |]. intros b σ' [Hb ->].
-  alone_run Code_table. alone_end. eauto.
+  alone_run. alone_end. eauto.
 Qed.
 
 (** `l => l.url`, in `Issued.leadsTo`. *)
@@ -146,7 +146,7 @@ Lemma Lemmas_url_of t (σ : state) g sc vl l :
 Proof.
   intros Hl. read_open Hl.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_end. eauto.
+  alone_run. alone_end. eauto.
 Qed.
 
 (** `Issued.leadsTo`: the URL of the first link with the code, and nothing changes. *)
@@ -160,8 +160,8 @@ Lemma Lemmas_leadsTo t (σ : state) vi vc ls c :
        read (r_option r_Url) (s_obj σ) v = Some (option_map Link_url (List_find (fun l => Link_code l = c) ls))).
 Proof.
   intros Hi Hc. apply read_list_inv in Hi as (vs & -> & Hvs). unfold List_find.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_find Code_table Code_classes t (fun σ' => σ' = σ))
     with (f := tested_as r_Link (s_obj σ)
                  (fun l => if excluded_middle_informative (Link_code l = c) then true else false));
@@ -175,11 +175,11 @@ Proof.
   - intros σ' ->. pose proof (read_all_find _ _ _ _ _ _ Hvs (tested_as_tests r_Link (s_obj σ) vs
       (fun l => if excluded_middle_informative (Link_code l = c) then true else false))) as Hf.
     match type of Hf with match ?e with _ => _ end => destruct e as [v |] end.
-    + destruct Hf as (l & Hl & ->). alone_run Code_table. alone_op.
+    + destruct Hf as (l & Hl & ->). alone_run. alone_op.
       alone_called Lemmas_url_of; [exact Hl |]. intros r σ' (u & -> & Hu & ->).
-      alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [reflexivity |].
+      alone_run. alone_end. eexists. split; [reflexivity |]. split; [reflexivity |].
       exact (read_some r_Url _ _ _ Hu).
-    + rewrite Hf. alone_run Code_table. alone_op. alone_run Code_table. alone_end.
+    + rewrite Hf. alone_run. alone_op. alone_run. alone_end.
       eexists. split; [reflexivity |]. split; reflexivity.
 Qed.
 
@@ -191,7 +191,7 @@ Lemma Lemmas_code_of t (σ : state) g sc vl l :
 Proof.
   intros Hl. read_open Hl.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_end. erewrite held_in_plain by eassumption. auto.
+  alone_run. alone_end. erewrite held_in_plain by eassumption. auto.
 Qed.
 
 (** `(top, c) => if c.number >= top then c.number + 1 else top`, in `Issued.above`. *)
@@ -202,7 +202,7 @@ Lemma Lemmas_step t (σ : state) g sc x top c :
 Proof.
   intros Hc. read_open Hc. apply read_Z_inv in Hv as ->.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_branch; alone_run Code_table; alone_end; cbn [Code_number]; rewrite E; auto.
+  alone_run. alone_branch; alone_run; alone_end; cbn [Code_number]; rewrite E; auto.
 Qed.
 
 (** `Issued.above`: the number above every code given and every code removed, and nothing changes. *)
@@ -217,13 +217,13 @@ Lemma Lemmas_above t (σ : state) vi vr ls cs :
        (fun top c => if Code_number c >=? top then Code_number c + 1 else top) (map Link_code ls ++ cs)%list 0))).
 Proof.
   intros Hi Hr. apply read_list_inv in Hi as (vs & -> & Hvs). apply read_list_inv in Hr as (ws & -> & Hws).
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_map Code_table Code_classes t (fun σ' => σ' = σ)) with (g := held_in (s_obj σ) "code");
     [reflexivity | reflexivity | |].
   - intros x σ1 Hin ->. destruct (read_all_in _ _ _ _ _ Hvs Hin) as (l & Hl & _).
     eapply total_wand; [eapply Lemmas_code_of; eassumption |]. intros r σ' [-> ->]. auto.
-  - intros σ1 ->. alone_run Code_table.
+  - intros σ1 ->. alone_run.
     assert (read_all r_Code (s_obj σ) vs1 = Some (map Link_code ls ++ cs)%list) as Hall.
     { subst vs1 vs0. apply read_all_app; [| exact Hws]. eapply read_all_map; [exact Hvs |].
       intros v x _ Hx. apply Lemmas_read_code. exact Hx. }
@@ -236,7 +236,7 @@ Proof.
       [reflexivity | reflexivity | exists 0; reflexivity | |].
     + intros acc x σ1 Hin [top ->] ->. destruct (read_all_in _ _ _ _ _ Hall Hin) as (c & Hc & _).
       eapply total_wand; [eapply Lemmas_step; exact Hc |]. intros r σ' [-> ->]. rewrite Hc. cbn. eauto.
-    + intros σ1 -> _. alone_run Code_table. alone_end. split; [reflexivity |]. f_equal. subst vs2.
+    + intros σ1 -> _. alone_run. alone_end. split; [reflexivity |]. f_equal. subst vs2.
       eapply (read_Z_inv (s_obj σ)), (read_all_fold r_Code r_Z); [exact Hall | | reflexivity].
       intros acc b v x Hacc _ Hx. rewrite Hacc, Hx. reflexivity.
 Qed.
@@ -249,11 +249,11 @@ Lemma Lemmas_new_Code t (σ : state) n :
     (fun res σ' => exists v, res = inr v /\ extends (s_obj σ) (s_obj σ') /\
        read r_Code (s_obj σ') v = Some (Code_mk n)).
 Proof.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_make Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_made. alone_run Code_table. alone_end.
+  alone_enter.
+  alone_run.
+  alone_make.
+  alone_run. alone_assign. alone_run.
+  alone_made. alone_run. alone_end.
   pose proof (put_again _ _ _ _ _ _ Hput Hput0) as Hboth.
   eexists. split; [reflexivity |]. split; [exact (put_extends _ _ _ _ Hnone Hboth) |]. read_close.
 Qed.
@@ -268,12 +268,12 @@ Lemma Lemmas_new_Link t (σ : state) vc vu c u :
        read r_Link (s_obj σ') v = Some (Link_mk c u)).
 Proof.
   intros Hc Hu.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_make Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_made. alone_run Code_table. alone_end.
+  alone_enter.
+  alone_run.
+  alone_make.
+  alone_run. alone_assign. alone_run.
+  alone_assign. alone_run.
+  alone_made. alone_run. alone_end.
   pose proof (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _ Hput Hput0) Hput1) as Hall.
   pose proof (put_extends _ _ _ _ Hnone Hall) as Hext.
   eexists. split; [reflexivity |]. split; [exact Hext |]. read_close; eapply kept_extends; eassumption.
@@ -293,20 +293,20 @@ Lemma Lemmas_leads t (σ : state) g vl l vh ls vu u vt :
 Proof.
   intros Hl Hh Hu. read_open Hl.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table.
+  alone_run.
   alone_called Lemmas_leadsTo; [eassumption | eassumption |]. intros res σ1 (v1 & -> & -> & Hv1).
-  alone_run Code_table.
+  alone_run.
   apply read_option_inv in Hv1. cbn [Link_code].
   destruct (List_find (fun k => Link_code k = c) ls) as [l' |]; cbn [option_map] in *.
   - destruct Hv1 as (x & -> & Hx). apply alone_eq.
     eapply yields_wand.
     + read_ref Hx. read_ref Hu. eapply yields_equal_some; [vm_compute; reflexivity |].
       eapply Lemmas_equal_Url; eassumption.
-    + intros b σ' [Hb ->]. alone_run Code_table. alone_end. split; [reflexivity |]. do 2 f_equal.
+    + intros b σ' [Hb ->]. alone_run. alone_end. split; [reflexivity |]. do 2 f_equal.
       destruct (excluded_middle_informative (Some (Link_url l') = Some u)) as [E | E].
       * apply Hb. congruence.
       * destruct b; [destruct E; f_equal; apply Hb; reflexivity | reflexivity].
-  - subst v1. alone_run Code_table. alone_end. split; [reflexivity |]. do 2 f_equal.
+  - subst v1. alone_run. alone_end. split; [reflexivity |]. do 2 f_equal.
     destruct (excluded_middle_informative (None = Some u)) as [E | E]; [discriminate | reflexivity].
 Qed.
 
@@ -318,7 +318,7 @@ Lemma Lemmas_known t (σ : state) g sc vl l :
 Proof.
   intros Hl. read_open Hl.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_end. erewrite held_in_plain by eassumption. auto.
+  alone_run. alone_end. erewrite held_in_plain by eassumption. auto.
 Qed.
 
 (** `Code(Issued.above(held, retired))`, the code `shorten` gives when none leads to the URL: a new object. *)
@@ -336,11 +336,11 @@ Lemma Lemmas_new_code t (σ : state) vk vt vu arg st ws :
 Proof.
   intros Hs Hws. read_open Hs. cbn [Links_issued Links_retired] in *.
   eapply (alone_thunk Code_table Code_classes t Code_functions eq_refl); [reflexivity |].
-  alone_run Code_table.
+  alone_run.
   alone_called Lemmas_above; [apply read_list_of; exact Hws | eassumption |]. intros res σ1 [-> ->].
-  alone_run Code_table.
+  alone_run.
   alone_called Lemmas_new_Code. intros res σ1 (vc & -> & Hext & Hvc).
-  alone_run Code_table. alone_end. subst. eauto.
+  alone_run. alone_end. subst. eauto.
 Qed.
 
 (** `l => l.code != code`, in `remove`. *)
@@ -355,9 +355,9 @@ Lemma Lemmas_code_is_not t (σ : state) g vl l vc c vt :
 Proof.
   intros Hl Hc. read_open Hl.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table.
+  alone_run.
   apply alone_ne. eapply yields_wand; [eapply Lemmas_equal_Code; eassumption |]. intros b σ' [Hb ->].
-  alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [| reflexivity].
+  alone_run. alone_end. eexists. split; [reflexivity |]. split; [| reflexivity].
   cbn. rewrite <- Hb. destruct b; cbn; split; congruence.
 Qed.
 
@@ -370,10 +370,10 @@ Lemma Lemmas_resolve_runs :
     (fun s a => (option_map Link_url (List_find (fun l => Link_code l = fst a) (Links_issued s)), s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   alone_called Lemmas_leadsTo; [eassumption | eassumption |].
-  intros res σ1 (w & -> & -> & Hw). alone_run Code_table. alone_end.
+  intros res σ1 (w & -> & -> & Hw). alone_run. alone_end.
   eexists. split; [reflexivity |]. split; [exact Hw | exact Hst].
 Qed.
 
@@ -387,8 +387,8 @@ Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. read_open Hs.
   apply read_list_inv in Hv0 as (ws & -> & Hws). apply read_list_inv in Hv1 as (xs & -> & Hxs).
   unfold List_filter. cbn [fst snd Links_issued Links_retired].
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_filter Code_table Code_classes t (fun σ' => σ' = σ))
     with (f := tested_as r_Link (s_obj σ)
                  (fun l => if excluded_middle_informative (~ Link_code l = c) then true else false));
@@ -399,9 +399,9 @@ Proof.
     unfold tested_as. rewrite Hl. destruct (excluded_middle_informative (~ Link_code l' = c)) as [E | E].
     + destruct b; [reflexivity | destruct E; apply Hb; reflexivity].
     + apply NNPP in E. apply Hb. exact E.
-  - intros σ1 ->. alone_run Code_table.
-    alone_assign Code_table Code_classes t. alone_run Code_table.
-    alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
+  - intros σ1 ->. alone_run.
+    alone_assign. alone_run.
+    alone_assign. alone_run. alone_end.
     pose proof (put_again _ _ _ _ _ _ Hput Hput0) as Hboth. subst vs0.
     eexists. split; [reflexivity |]. split; [reflexivity |]. read_close.
     + eapply (read_put _ _ _ _ _ _ _ _ _ Hr Hboth); [reflexivity |].
@@ -429,8 +429,8 @@ Proof.
   apply read_list_inv in Hv0 as (ws & -> & Hws).
   unfold Computes.gave. cbn [fst snd Links_issued Links_retired].
   match goal with |- context [List_find ?p l] => set (found := List_find p l) end.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   pose proof (read_all_find _ _ _ _ _ _ Hws (tested_as_tests r_Link (s_obj σ) ws (fun x => if
     excluded_middle_informative (option_map Link_url (List_find (fun k => Link_code k = Link_code x) l) = Some u)
     then true else false))) as Hf.
@@ -444,18 +444,18 @@ Proof.
     unfold tested_as. rewrite Hl. reflexivity.
   - intros σ1 ->. match type of Hf with match ?e with _ => _ end => destruct e as [vl |] end.
     + destruct Hf as (l' & Hl & Hfind). change (found = Some l') in Hfind. rewrite Hfind.
-      alone_run Code_table. alone_op.
+      alone_run. alone_op.
       alone_called Lemmas_known; [exact Hl |]. intros res σ1 [-> ->].
-      alone_run Code_table. alone_op. alone_run Code_table. alone_end.
+      alone_run. alone_op. alone_run. alone_end.
       eexists. split; [reflexivity |]. split; [apply Lemmas_read_code; exact Hl | exact Hst].
-    + change (found = None) in Hf. rewrite Hf. alone_run Code_table. alone_op. alone_run Code_table. alone_op.
+    + change (found = None) in Hf. rewrite Hf. alone_run. alone_op. alone_run. alone_op.
       alone_called Lemmas_new_code; [exact Hst | exact Hws |]. intros res σ1 (vcode & -> & Hext & Hcode).
-      alone_run Code_table.
+      alone_run.
       alone_called Lemmas_new_Link; [exact Hcode | exact (kept_extends _ _ _ _ _ Hv Hext) |].
       intros res σ2 (vlink & -> & Hext2 & Hlink).
-      alone_run Code_table.
+      alone_run.
       pose proof (Hext2 _ _ (Hext _ _ Hr)) as Hr2. pose proof (extends_trans _ _ _ Hext Hext2) as Hboth.
-      alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
+      alone_assign. alone_run. alone_end.
       eexists. split; [reflexivity |]. cbn [fst snd Links_issued Links_retired] in *. split.
       * eapply (read_put _ _ _ _ _ _ _ _ _ Hr2 Hput); [reflexivity |]. exact (kept_extends _ _ _ _ _ Hcode Hext2).
       * read_close.

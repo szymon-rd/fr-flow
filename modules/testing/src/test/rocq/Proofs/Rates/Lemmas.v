@@ -9,7 +9,7 @@ Lemma Lemmas_least_runs :
     (Member "frflow.eval.prices.Rates$.ListedRates" "least" "") (fun s a => (Rating_least s, s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs.
-  alone_field Code_table Code_classes t Code_functions.
+  alone_field.
   eexists. split; [reflexivity |]. split; [exact Hv | exact Hst].
 Qed.
 
@@ -37,14 +37,14 @@ Lemma Lemmas_fee t (σ : state) on vp st p :
                       end)) /\ σ' = σ).
 Proof.
   intros Hcased Hs Hp. read_ref Hs. read_open Hp. cased_open Hcased e_Delivery. read_enum Hv; read_plain;
-    alone_enter Code_table Code_classes t Code_functions; alone_run Code_table.
+    alone_enter; alone_run.
   - alone_end. split; reflexivity.
-  - alone_compare Code_table Code_classes t Code_functions. alone_run Code_table. alone_compared.
-    alone_run Code_table. alone_into Code_table Code_classes t Code_functions. alone_run Code_table. alone_end.
-    alone_run Code_table. alone_into Code_table Code_classes t Code_functions. alone_run Code_table. alone_end.
-    alone_run Code_table. alone_end. split; reflexivity.
-  - alone_compare Code_table Code_classes t Code_functions. alone_run Code_table. alone_compared.
-    alone_run Code_table. alone_end. split; reflexivity.
+  - alone_compare. alone_run. alone_compared.
+    alone_run. alone_into. alone_run. alone_end.
+    alone_run. alone_into. alone_run. alone_end.
+    alone_run. alone_end. split; reflexivity.
+  - alone_compare. alone_run. alone_compared.
+    alone_run. alone_end. split; reflexivity.
 Qed.
 
 Lemma Lemmas_fee_runs :
@@ -91,14 +91,14 @@ Proof.
   pose proof (Hcased e_Delivery ltac:(lazy; tauto)) as Hd. pose proof Hs as Hst. pose proof Hv as Hpar.
   read_open Hs. read_open Hv. apply read_option_inv in Hv2. destruct o as [worth |].
   - destruct Hv2 as (x & -> & Hx). read_plain.
-    alone_enter Code_table Code_classes t Code_functions. alone_run Code_table.
-    alone_called Lemmas_fee; [exact Hd | exact Hst | exact Hpar |]. intros res σ1 [-> ->]. alone_run Code_table.
-    alone_branch; alone_run Code_table.
+    alone_enter. alone_run.
+    alone_called Lemmas_fee; [exact Hd | exact Hst | exact Hpar |]. intros res σ1 [-> ->]. alone_run.
+    alone_branch; alone_run.
     + alone_end. eexists. split; [reflexivity |]. split; [| exact Hst]. cbn. rewrite E. reflexivity.
-    + alone_called Lemmas_fee; [exact Hd | exact Hst | exact Hpar |]. intros res σ1 [-> ->]. alone_run Code_table.
+    + alone_called Lemmas_fee; [exact Hd | exact Hst | exact Hpar |]. intros res σ1 [-> ->]. alone_run.
       alone_end. eexists. split; [reflexivity |]. split; [| exact Hst]. cbn. rewrite E. reflexivity.
-  - subst v1. alone_enter Code_table Code_classes t Code_functions. alone_run Code_table.
-    alone_called Lemmas_fee; [exact Hd | exact Hst | exact Hpar |]. intros res σ1 [-> ->]. alone_run Code_table.
+  - subst v1. alone_enter. alone_run.
+    alone_called Lemmas_fee; [exact Hd | exact Hst | exact Hpar |]. intros res σ1 [-> ->]. alone_run.
     alone_end. eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
@@ -139,14 +139,14 @@ Proof.
   intros t σ on args st a ((_ & Hcased) & Hs & Hargs). read_args Hargs. rename Hv into Hp.
   pose proof (Hcased e_Delivery ltac:(lazy; tauto)) as Hd. pose proof Hs as Hst.
   read_ref Hs. read_open Hp. cased_open Hd e_Delivery. read_enum Hv; read_plain;
-    alone_enter Code_table Code_classes t Code_functions; alone_run Code_table.
+    alone_enter; alone_run.
   - alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
     apply read_prop_of. cbn. split; [discriminate | intros []].
-  - alone_compare Code_table Code_classes t Code_functions. alone_run Code_table. alone_compared.
-    alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
+  - alone_compare. alone_run. alone_compared.
+    alone_run. alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
     apply read_prop_of. cbn. tauto.
-  - alone_compare Code_table Code_classes t Code_functions. alone_run Code_table. alone_compared.
-    alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
+  - alone_compare. alone_run. alone_compared.
+    alone_run. alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
     apply read_prop_of. cbn. tauto.
 Qed.
 
@@ -179,22 +179,22 @@ Proof.
     with_field [("Collected", VObj Null)] (entered init_field) (VTid t))) as Hm1.
   apply alone_call, total_bind.
   eapply (alone_init Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table.
+  alone_run.
   (* The initialiser names the module it initialises: to the thread it is as good as initialised. *)
-  eapply alone_reentered; [exact Hm1 | reflexivity | reflexivity |]. cbn [pbind]. alone_run Code_table.
+  eapply alone_reentered; [exact Hm1 | reflexivity | reflexivity |]. cbn [pbind]. alone_run.
   (* `$new` makes the case's object, of a class written in it; its initialisers run. *)
-  alone_into Code_table Code_classes t Code_functions. alone_run Code_table.
+  alone_into. alone_run.
   alone_op. apply alone_fresh. intros r σ2 Hnone Hput. pose proof (proj1 Hput) as Hr. cbn [pbind].
   assert (r <> 1%nat) as Hne by (intros ->; rewrite set_obj_same in Hnone; discriminate Hnone).
   pose proof (eq_trans (proj2 Hput 1%nat ltac:(congruence)) Hm1) as Hm2.
   apply alone_call, total_bind.
   eapply (alone_init_among Code_table Code_classes t Code_functions eq_refl);
     [reflexivity | reflexivity | exact Hr | reflexivity |].
-  alone_run Code_table. apply alone_call, total_bind.
+  alone_run. apply alone_call, total_bind.
   eapply (alone_init_among Code_table Code_classes t Code_functions eq_refl);
     [reflexivity | reflexivity | exact Hr | reflexivity |].
-  alone_run Code_table. alone_made. alone_run Code_table. alone_made. alone_run Code_table.
-  apply total_ret. cbn [pbind]. alone_run Code_table.
+  alone_run. alone_made. alone_run. alone_made. alone_run.
+  apply total_ret. cbn [pbind]. alone_run.
   (* The module's field is assigned the object, and the module is initialised. *)
   unfold Prims.set_field, Meaning.set_field.
   replace (Meaning.volatile Code_table "frflow.eval.prices.Rates$.Delivery$" "Collected") with false
@@ -202,7 +202,7 @@ Proof.
   unfold obind, oop. cbn [pbind].
   eapply alone_mark; [exact Hm2 | reflexivity |]. cbn [pbind].
   eapply alone_set; [apply set_obj_same | left; reflexivity |]. cbn [pbind].
-  alone_run Code_table. apply total_ret. cbn [pbind].
+  alone_run. apply total_ret. cbn [pbind].
   eapply alone_set; [apply set_obj_same | right; reflexivity |]. cbn [pbind].
   apply total_ret. split; [reflexivity |].
   eexists. split; [apply set_obj_same |]. split; [reflexivity |]. split.

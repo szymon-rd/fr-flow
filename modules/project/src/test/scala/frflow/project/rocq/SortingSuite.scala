@@ -50,6 +50,8 @@ class SortingSuite extends munit.FunSuite:
        |Definition Code_classes : classes :=
        |  Classes ${texts(known.identities)} ${texts(known.throwables)} ${texts(known.functions)}
        |    ${texts(known.heirs)} ${texts(known.objects)} (Anf.bodies Code_table Code_functions).
+       |Definition Code_run := run Code_classes.
+       |#[global] Hint Unfold Code_run : frflow_code.
        |""".stripMargin
 
   /** The files of FrFlow's library the texts import, and those they import in turn, each after what it imports. */

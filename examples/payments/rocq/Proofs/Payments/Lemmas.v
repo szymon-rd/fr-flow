@@ -15,7 +15,7 @@ Lemma Lemmas_committed_runs :
     (Member "payments.CommittedOffset" "committed" "") (fun s a => (ConsumerOffsets_committed s, s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs.
-  alone_field Code_table Code_classes t Code_functions.
+  alone_field.
   eexists. split; [reflexivity |]. split; [exact Hv | exact Hst].
 Qed.
 
@@ -32,9 +32,9 @@ Lemma Lemmas_commit t (σ : state) on st off :
        forall cs, existsb (String.eqb "payments.CommittedOffset") cs = false -> agree cs (s_obj σ) (s_obj σ')).
 Proof.
   intros Hs. pose proof Hs as Hst. read_open Hs. read_plain.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_branch; alone_run Code_table.
-  - alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
+  alone_enter.
+  alone_run. alone_branch; alone_run.
+  - alone_assign. alone_run. alone_end.
     apply Z.eqb_eq in E. subst z. split; [reflexivity |]. cbn [ConsumerOffsets_committed].
     rewrite ite_true by reflexivity. split; [read_close |].
     intros cs Hcs. exact (put_agree cs _ _ _ _ _ _ Hr Hcs Hput).
@@ -77,7 +77,7 @@ Lemma Lemmas_has_id t (σ : state) g vd d id vt :
 Proof.
   intros Hd. read_open Hd. read_plain.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_end.
+  alone_run. alone_end.
   exists (String.eqb s id). split; [reflexivity |]. split; [| reflexivity]. apply String.eqb_eq.
 Qed.
 
@@ -92,7 +92,7 @@ Lemma Lemmas_approves t (σ : state) g vd d id vt :
 Proof.
   intros Hd. read_open Hd. read_plain.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_branch; alone_run Code_table; alone_end.
+  alone_run. alone_branch; alone_run; alone_end.
   - apply String.eqb_eq in E. eexists. split; [reflexivity |]. split; [| reflexivity]. cbn. intuition congruence.
   - apply String.eqb_neq in E. eexists. split; [reflexivity |]. split; [| reflexivity]. cbn. intuition congruence.
 Qed.
@@ -109,7 +109,7 @@ Lemma Lemmas_counted t (σ : state) g vd d card day vt :
 Proof.
   intros Hd. read_open Hd. read_plain.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_branch; alone_run Code_table; [alone_branch; alone_run Code_table |]; alone_end.
+  alone_run. alone_branch; alone_run; [alone_branch; alone_run |]; alone_end.
   all: eexists; split; [reflexivity |]; split; [| reflexivity]; cbn.
   - apply String.eqb_eq in E0. rewrite Z.eqb_eq. intuition congruence.
   - apply String.eqb_neq in E0. intuition congruence.
@@ -124,7 +124,7 @@ Lemma Lemmas_added t (σ : state) g sc vd d sum :
 Proof.
   intros Hd. read_open Hd. read_plain.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_end. auto.
+  alone_run. alone_end. auto.
 Qed.
 
 (** `decided`: whether a decision is of the id, and nothing changes. *)
@@ -137,8 +137,8 @@ Lemma Lemmas_decided t (σ : state) on st id :
        (b = true <-> exists d, In d (CardLimits_decisions st) /\ Decision_id_ d = id)).
 Proof.
   intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv0 as (ws & -> & Hws).
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_exists Code_table Code_classes t (fun σ' => σ' = σ))
     with (f := tested_as r_Decision (s_obj σ)
                  (fun d => if excluded_middle_informative (Decision_id_ d = id) then true else false));
@@ -147,7 +147,7 @@ Proof.
     eapply total_wand; [eapply Lemmas_has_id; exact Hd |]. intros res σ' (b & -> & Hb & ->).
     exists b. split; [reflexivity |]. split; [| reflexivity]. unfold tested_as. rewrite Hd. symmetry.
     apply test_of. exact Hb.
-  - intros σ' ->. alone_run Code_table. alone_end. subst. split; [reflexivity |]. eexists. split; [reflexivity |].
+  - intros σ' ->. alone_run. alone_end. subst. split; [reflexivity |]. eexists. split; [reflexivity |].
     rewrite (read_all_existsb _ _ _ _ _ _ Hws (tested_as_tests _ _ _ _)). rewrite existsb_exists.
     cbn [CardLimits_decisions]. split; intros (d & Hin & Hd); exists d; (split; [exact Hin |]).
     + apply (proj1 (test_true _)). exact Hd.
@@ -164,8 +164,8 @@ Lemma Lemmas_approved t (σ : state) on st id :
        (b = true <-> exists d, In d (CardLimits_decisions st) /\ Decision_id_ d = id /\ Decision_approved d)).
 Proof.
   intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv0 as (ws & -> & Hws).
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_exists Code_table Code_classes t (fun σ' => σ' = σ))
     with (f := tested_as r_Decision (s_obj σ) (fun d =>
                  if excluded_middle_informative (Decision_id_ d = id /\ Decision_approved d) then true else false));
@@ -174,7 +174,7 @@ Proof.
     eapply total_wand; [eapply Lemmas_approves; exact Hd |]. intros res σ' (b & -> & Hb & ->).
     exists b. split; [reflexivity |]. split; [| reflexivity]. unfold tested_as. rewrite Hd. symmetry.
     apply test_of. exact Hb.
-  - intros σ' ->. alone_run Code_table. alone_end. subst. split; [reflexivity |]. eexists. split; [reflexivity |].
+  - intros σ' ->. alone_run. alone_end. subst. split; [reflexivity |]. eexists. split; [reflexivity |].
     rewrite (read_all_existsb _ _ _ _ _ _ Hws (tested_as_tests _ _ _ _)). rewrite existsb_exists.
     cbn [CardLimits_decisions]. split; intros (d & Hin & Hd); exists d; (split; [exact Hin |]).
     + apply (proj1 (test_true _)). exact Hd.
@@ -194,8 +194,8 @@ Lemma Lemmas_spent t (σ : state) on st card day :
 Proof.
   intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv0 as (ws & -> & Hws).
   unfold List_foldl, List_filter. cbn [CardLimits_decisions].
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_filter Code_table Code_classes t (fun σ' => σ' = σ))
     with (f := tested_as r_Decision (s_obj σ) (fun d => if excluded_middle_informative
                  (Decision_approved d /\ Decision_card d = card /\ Decision_day d = day) then true else false));
@@ -204,7 +204,7 @@ Proof.
     eapply total_wand; [eapply Lemmas_counted; exact Hd |]. intros res σ' (b & -> & Hb & ->).
     exists b. split; [reflexivity |]. split; [| reflexivity]. unfold tested_as. rewrite Hd. symmetry.
     apply test_of. exact Hb.
-  - intros σ1 ->. alone_run Code_table.
+  - intros σ1 ->. alone_run.
     pose proof (read_all_filter _ _ _ _ _ _ Hws (tested_as_tests r_Decision (s_obj σ) ws (fun d =>
       if excluded_middle_informative (Decision_approved d /\ Decision_card d = card /\ Decision_day d = day)
       then true else false))) as Hall.
@@ -217,7 +217,7 @@ Proof.
       [reflexivity | reflexivity | exists 0; reflexivity | |].
     + intros acc x σ1 Hin [sum ->] ->. subst. destruct (read_all_in _ _ _ _ _ Hall Hin) as (d & Hd & _).
       eapply total_wand; [eapply Lemmas_added; exact Hd |]. intros r0 σ' [-> ->]. rewrite Hd. cbn. eauto.
-    + intros σ1 -> _. alone_run Code_table. alone_end. split; [reflexivity |]. f_equal. subst.
+    + intros σ1 -> _. alone_run. alone_end. split; [reflexivity |]. f_equal. subst.
       eapply (read_Z_inv (s_obj σ)), (read_all_fold r_Decision r_Z); [exact Hall | | reflexivity].
       intros acc b v x Hacc _ Hx. rewrite Hacc, Hx. reflexivity.
 Qed.
@@ -228,7 +228,7 @@ Lemma Lemmas_dailyLimit_runs :
     (Member "payments.RecordedLimits" "dailyLimit" "") (fun s a => (CardLimits_dailyLimit s, s)).
 Proof.
   intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs.
-  alone_field Code_table Code_classes t Code_functions.
+  alone_field.
   eexists. split; [reflexivity |]. split; [exact Hv | exact Hst].
 Qed.
 
@@ -244,15 +244,15 @@ Lemma Lemmas_new_Decision t (σ : state) id card day amount b (P : Prop) :
        read r_Decision (s_obj σ') v = Some (Decision_mk id card day amount P)).
 Proof.
   intros HP.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_make Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_made. alone_run Code_table. alone_end.
+  alone_enter.
+  alone_run.
+  alone_make.
+  alone_run. alone_assign. alone_run.
+  alone_assign. alone_run.
+  alone_assign. alone_run.
+  alone_assign. alone_run.
+  alone_assign. alone_run.
+  alone_made. alone_run. alone_end.
   pose proof (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _
     (put_again _ _ _ _ _ _ Hput Hput0) Hput1) Hput2) Hput3) Hput4) as Hall.
   eexists. split; [reflexivity |]. split; [exact (put_extends _ _ _ _ Hnone Hall) |]. read_close.
@@ -317,38 +317,38 @@ Lemma Lemmas_authorise t (σ : state) on vp st p :
 Proof.
   intros Hs Hv. rename vp into vp0. pose proof Hs as Hst.
   read_open Hv. read_plain. read_open Hs. read_plain. apply read_list_inv in Hv0 as (ws & -> & Hws).
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   alone_called Lemmas_spent; [exact Hst |]. intros res σ1 [-> Hres].
   match type of Hres with _ = inr (vbig ?n) => remember n as spent eqn:Espent end. subst res.
-  alone_run Code_table.
+  alone_run.
   alone_called Lemmas_decided; [exact Hst |]. intros res σ1 (-> & b & -> & Hb).
-  alone_run Code_table. alone_branch.
+  alone_run. alone_branch.
   - assert (b = false) as -> by (destruct b; [discriminate | reflexivity]).
-    alone_run Code_table.
+    alone_run.
     alone_called Lemmas_new_Decision; [apply Z.leb_le |]. intros res σ1 (vd & -> & Hext & Hvd).
-    alone_run Code_table.
+    alone_run.
     pose proof (Hext _ _ Hr0) as Hlimits. pose proof (Hext _ _ Hr) as Hpayment.
-    alone_assign Code_table Code_classes t.
+    alone_assign.
     assert (s_obj σ0 r = Some ("payments.Payment", vs)) as Hpayment0.
     { rewrite (proj2 Hput r); [exact Hpayment |]. intros ->. rewrite Hr in Hr0. discriminate. }
-    alone_run Code_table.
+    alone_run.
     assert (read r_CardLimits (s_obj σ0) (VObj (Ref "payments.RecordedLimits" r0)) =
       Some (CardLimits_mk z2 (l ++ [Decision_mk s s0 z1 z0 (spent + z0 <= z2)])%list)) as Hst0.
     { read_close. subst vs1. eapply (read_put _ _ _ _ _ _ _ _ _ Hlimits Hput); [reflexivity |].
       apply read_list_of, read_all_app; [exact (kept_extends (r_list r_Decision) _ _ (VList ws) _ Hws Hext) |].
       apply read_all_cons; [exact Hvd | reflexivity]. }
     alone_called Lemmas_approved; [exact Hst0 |]. intros res σ3 (-> & b2 & -> & Hb2).
-    alone_run Code_table. alone_end. subst spent. cbv zeta.
+    alone_run. alone_end. subst spent. cbv zeta.
     cbn [CardLimits_decisions CardLimits_dailyLimit Payment_id_ Payment_card Payment_day Payment_amount].
     rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
     exists b2. split; [reflexivity |]. split; [exact Hb2 |]. split; [exact Hst0 |].
     intros cs Hcs r' c fs' Hr' Hin.
     apply (put_agree cs _ _ _ _ _ _ Hlimits Hcs Hput r' c fs'); [apply Hext; exact Hr' | exact Hin].
   - assert (b = true) as -> by (destruct b; [reflexivity | discriminate]).
-    alone_run Code_table.
+    alone_run.
     alone_called Lemmas_approved; [exact Hst |]. intros res σ3 (-> & b2 & -> & Hb2).
-    alone_run Code_table. alone_end. cbv zeta.
+    alone_run. alone_end. cbv zeta.
     cbn [CardLimits_decisions CardLimits_dailyLimit Payment_id_ Payment_card Payment_day Payment_amount].
     rewrite ite_true by (apply (proj1 Hb); reflexivity).
     exists b2. split; [reflexivity |]. split; [exact Hb2 |]. split; [exact Hst |].
@@ -470,14 +470,14 @@ Lemma Lemmas_posted t (σ : state) on st id :
 Proof.
   intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
   apply read_list_inv in Hv0 as (ms & -> & Hms).
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   remember (tested_as r_string (s_obj σ) (fun m => String.eqb m id)) as same eqn:Esame.
   eapply (alone_contains Code_table Code_classes t (fun σ' => σ' = σ)) with (f := same);
     [reflexivity | reflexivity | |].
   - intros y σ1 Hin ->. destruct (read_all_in _ _ _ _ _ Hms Hin) as (m & Hm & _). pose proof Hm as Hy.
     apply read_string_inv in Hy. subst y same. apply yields_ret. unfold tested_as. rewrite Hm. split; reflexivity.
-  - intros σ' ->. alone_run Code_table. alone_end. split; [reflexivity |]. eexists. split; [reflexivity |].
+  - intros σ' ->. alone_run. alone_end. split; [reflexivity |]. eexists. split; [reflexivity |].
     subst. rewrite (read_all_existsb _ _ _ _ _ _ Hms (tested_as_tests _ _ _ _)). rewrite existsb_exists.
     cbn [Ledger_marked]. split.
     + intros (m & Hin & E). apply String.eqb_eq in E. subst m. exact Hin.
@@ -495,7 +495,7 @@ Lemma Lemmas_of_payment t (σ : state) g vx x id vt :
 Proof.
   intros Hx. read_open Hx. read_plain.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_end.
+  alone_run. alone_end.
   exists (String.eqb s id). split; [reflexivity |]. split; [| reflexivity]. apply String.eqb_eq.
 Qed.
 
@@ -507,7 +507,7 @@ Lemma Lemmas_summed t (σ : state) g sc vx x sum :
 Proof.
   intros Hx. read_open Hx. read_plain.
   eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
-  alone_run Code_table. alone_end. auto.
+  alone_run. alone_end. auto.
 Qed.
 
 (** `postingsOf`: the postings of the payment, in their order, and nothing changes. *)
@@ -522,8 +522,8 @@ Lemma Lemmas_postingsOf t (σ : state) on st id :
 Proof.
   intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
   unfold List_filter. cbn [Ledger_postings].
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_filter Code_table Code_classes t (fun σ' => σ' = σ))
     with (f := tested_as r_Posting (s_obj σ) (fun x =>
                  if excluded_middle_informative (Posting_payment x = id) then true else false));
@@ -532,7 +532,7 @@ Proof.
     eapply total_wand; [eapply Lemmas_of_payment; exact Hx |]. intros res σ' (b & -> & Hb & ->).
     exists b. split; [reflexivity |]. split; [| reflexivity]. unfold tested_as. rewrite Hx. symmetry.
     apply test_of. exact Hb.
-  - intros σ1 ->. alone_run Code_table. alone_end. split; [reflexivity |]. eexists. split; [reflexivity |].
+  - intros σ1 ->. alone_run. alone_end. split; [reflexivity |]. eexists. split; [reflexivity |].
     subst. apply read_list_of. exact (read_all_filter _ _ _ _ _ _ Hps (tested_as_tests _ _ _ _)).
 Qed.
 
@@ -547,8 +547,8 @@ Lemma Lemmas_total t (σ : state) on st :
 Proof.
   intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
   unfold List_foldl. cbn [Ledger_postings].
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   eapply (alone_fold Code_table Code_classes t (fun σ' => σ' = σ))
     with (g := fun acc x => match read r_Z (s_obj σ) acc, read r_Posting (s_obj σ) x with
                             | Some sum, Some p => vbig (sum + Posting_amount p)
@@ -558,7 +558,7 @@ Proof.
     [reflexivity | reflexivity | exists 0; reflexivity | |].
   - intros acc y σ1 Hin [sum ->] ->. destruct (read_all_in _ _ _ _ _ Hps Hin) as (x & Hx & _).
     eapply total_wand; [eapply Lemmas_summed; exact Hx |]. intros r0 σ' [-> ->]. rewrite Hx. cbn. eauto.
-  - intros σ1 -> _. alone_run Code_table. alone_end. split; [reflexivity |]. f_equal. subst.
+  - intros σ1 -> _. alone_run. alone_end. split; [reflexivity |]. f_equal. subst.
     eapply (read_Z_inv (s_obj σ)), (read_all_fold r_Posting r_Z); [exact Hps | | reflexivity].
     intros acc b v x Hacc _ Hx. rewrite Hacc, Hx. reflexivity.
 Qed.
@@ -572,13 +572,13 @@ Lemma Lemmas_new_OfCard t (σ : state) card :
     (fun res σ' => exists v, res = inr v /\ extends (s_obj σ) (s_obj σ') /\
        read r_Account (s_obj σ') v = Some (Account_OfCard card)).
 Proof.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_make Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
+  alone_enter.
+  alone_run.
+  alone_make.
+  alone_run. alone_assign. alone_run.
   apply alone_call, total_bind; eapply (alone_init Code_table Code_classes t Code_functions eq_refl);
     [reflexivity | reflexivity |].
-  alone_run Code_table. alone_made. alone_run Code_table. alone_made. alone_run Code_table. alone_end.
+  alone_run. alone_made. alone_run. alone_made. alone_run. alone_end.
   eexists. split; [reflexivity |]. split; [exact (put_extends _ _ _ _ Hnone (put_again _ _ _ _ _ _ Hput Hput0)) |].
   unfold r_Account. apply read_iso_from. lazy beta iota. apply read_inl.
   eapply read_object_of; [eassumption |]. repeat (eapply read_field_of; [eassumption | |]); reflexivity.
@@ -593,13 +593,13 @@ Lemma Lemmas_new_OfMerchant t (σ : state) merchant :
     (fun res σ' => exists v, res = inr v /\ extends (s_obj σ) (s_obj σ') /\
        read r_Account (s_obj σ') v = Some (Account_OfMerchant merchant)).
 Proof.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_make Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
+  alone_enter.
+  alone_run.
+  alone_make.
+  alone_run. alone_assign. alone_run.
   apply alone_call, total_bind; eapply (alone_init Code_table Code_classes t Code_functions eq_refl);
     [reflexivity | reflexivity |].
-  alone_run Code_table. alone_made. alone_run Code_table. alone_made. alone_run Code_table. alone_end.
+  alone_run. alone_made. alone_run. alone_made. alone_run. alone_end.
   eexists. split; [reflexivity |]. split; [exact (put_extends _ _ _ _ Hnone (put_again _ _ _ _ _ _ Hput Hput0)) |].
   unfold r_Account. apply read_iso_from. lazy beta iota. apply read_inr.
   eapply read_object_of; [eassumption |]. repeat (eapply read_field_of; [eassumption | |]); reflexivity.
@@ -618,13 +618,13 @@ Lemma Lemmas_new_Posting t (σ : state) n payment va account amount :
        read r_Posting (s_obj σ') v = Some (Posting_mk payment account amount)).
 Proof.
   intros Ha.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_make Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_assign Code_table Code_classes t. alone_run Code_table.
-  alone_made. alone_run Code_table. alone_end.
+  alone_enter.
+  alone_run.
+  alone_make.
+  alone_run. alone_assign. alone_run.
+  alone_assign. alone_run.
+  alone_assign. alone_run.
+  alone_made. alone_run. alone_end.
   pose proof (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _ Hput Hput0) Hput1) Hput2) as Hall.
   pose proof (put_extends _ _ _ _ Hnone Hall) as Hext.
   eexists. split; [reflexivity |]. split; [exact Hext |]. read_close.
@@ -649,26 +649,26 @@ Proof.
   intros Hs Hv. pose proof Hs as Hst.
   read_open Hv. read_plain. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
   apply read_list_inv in Hv0 as (ms & -> & Hms).
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   alone_called Lemmas_posted; [exact Hst |]. intros res σ1 (-> & b & -> & Hb).
-  alone_run Code_table. alone_branch.
+  alone_run. alone_branch.
   - assert (b = false) as -> by (destruct b; [discriminate | reflexivity]).
-    alone_run Code_table.
+    alone_run.
     alone_called Lemmas_new_OfCard. intros res σ1 (va & -> & Hext1 & Hva).
-    pose proof (Hext1 _ _ Hr) as Hpay1. alone_run Code_table.
+    pose proof (Hext1 _ _ Hr) as Hpay1. alone_run.
     alone_called Lemmas_new_Posting; [exact Hva |]. intros res σ2 (vp1 & -> & Hext2 & Hside1).
-    pose proof (Hext2 _ _ Hpay1) as Hpay2. alone_run Code_table.
+    pose proof (Hext2 _ _ Hpay1) as Hpay2. alone_run.
     alone_called Lemmas_new_OfMerchant. intros res σ3 (vb & -> & Hext3 & Hvb).
-    pose proof (Hext3 _ _ Hpay2) as Hpay3. alone_run Code_table.
+    pose proof (Hext3 _ _ Hpay2) as Hpay3. alone_run.
     alone_called Lemmas_new_Posting; [exact Hvb |]. intros res σ4 (vp2 & -> & Hext4 & Hside2).
     pose proof (Hext4 _ _ Hpay3) as Hpay4.
     pose proof (extends_trans _ _ _ (extends_trans _ _ _ (extends_trans _ _ _ Hext1 Hext2) Hext3) Hext4) as Hext.
-    pose proof (Hext _ _ Hr0) as Hledger. alone_run Code_table.
-    alone_assign Code_table Code_classes t.
+    pose proof (Hext _ _ Hr0) as Hledger. alone_run.
+    alone_assign.
     assert (s_obj σ0 r = Some ("payments.Payment", vs)) as Hpay5.
     { rewrite (proj2 Hput r); [exact Hpay4 |]. intros ->. rewrite Hr in Hr0. discriminate. }
-    alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
+    alone_run. alone_assign. alone_run. alone_end.
     split; [reflexivity |].
     cbn [Ledger_postings Ledger_marked Payment_id_ Payment_card Payment_merchant Payment_amount].
     rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
@@ -684,7 +684,7 @@ Proof.
     + intros cs Hcs r' c fs' Hr' Hin.
       apply (put_agree cs _ _ _ _ _ _ Hledger Hcs Hall r' c fs'); [apply Hext; exact Hr' | exact Hin].
   - assert (b = true) as -> by (destruct b; [reflexivity | discriminate]).
-    alone_run Code_table. alone_end. split; [reflexivity |]. cbn [Ledger_postings Ledger_marked Payment_id_].
+    alone_run. alone_end. split; [reflexivity |]. cbn [Ledger_postings Ledger_marked Payment_id_].
     rewrite ite_true by (apply (proj1 Hb); reflexivity). split; [exact Hst |]. intros cs _ r' c fs' Hr' _. exact Hr'.
 Qed.
 
@@ -922,9 +922,9 @@ Proof.
   read_ref Hlim. read_ref Hled. read_ref Hoff. pose proof Hpay as Hpayment. read_open Hpayment. read_plain.
   match type of Hpay with _ = Some ?x => set (p := x) in * end.
   cbn [fst snd PaymentHandler_limits PaymentHandler_ledger PaymentHandler_offsets].
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_called_as Code_table Code_classes t Code_functions (Lemmas_authorise_called _ Cauth); [exact Hlim | exact Hpay |].
+  alone_enter.
+  alone_run.
+  alone_called_as (Lemmas_authorise_called _ Cauth); [exact Hlim | exact Hpay |].
   intros res σ1 (b & -> & Hb & Hlim1 & Hframe1).
   pose proof (Hframe1 ["payments.StreamPaymentHandler"; "payments.Payment"] eq_refl) as Hsame1.
   pose proof (Hsame1 _ _ _ Hr (or_introl eq_refl)) as Hr1.
@@ -932,32 +932,32 @@ Proof.
   pose proof (kept r_Ledger Hled (Hframe1 (touches r_Ledger) eq_refl)) as Hled1.
   pose proof (kept r_ConsumerOffsets Hoff (Hframe1 (touches r_ConsumerOffsets) eq_refl)) as Hoff1.
   pose proof (kept r_Payment Hpay (Hframe1 (touches r_Payment) eq_refl)) as Hpay1.
-  alone_run Code_table. alone_branch.
-  - alone_run Code_table.
-    alone_called_as Code_table Code_classes t Code_functions (Lemmas_post_called _ Cpost); [exact Hled1 | exact Hpay1 |].
+  alone_run. alone_branch.
+  - alone_run.
+    alone_called_as (Lemmas_post_called _ Cpost); [exact Hled1 | exact Hpay1 |].
     intros res σ2 (-> & Hled2 & Hframe2).
     pose proof (Hframe2 ["payments.StreamPaymentHandler"; "payments.Payment"] eq_refl) as Hsame2.
     pose proof (Hsame2 _ _ _ Hr1 (or_introl eq_refl)) as Hr2.
     pose proof (Hsame2 _ _ _ Hr01 (or_intror (or_introl eq_refl))) as Hr02.
     pose proof (kept r_CardLimits Hlim1 (Hframe2 (touches r_CardLimits) eq_refl)) as Hlim2.
     pose proof (kept r_ConsumerOffsets Hoff1 (Hframe2 (touches r_ConsumerOffsets) eq_refl)) as Hoff2.
-    alone_run Code_table.
-    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff2 |].
+    alone_run.
+    alone_called_as (Lemmas_commit_called _ Ccommit); [exact Hoff2 |].
     intros res σ3 (-> & Hoff3 & Hframe3).
     pose proof (Hframe3 ["payments.StreamPaymentHandler"] eq_refl _ _ _ Hr2 (or_introl eq_refl)) as Hr3.
     pose proof (kept r_CardLimits Hlim2 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
     pose proof (kept r_Ledger Hled2 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
-    alone_run Code_table. alone_end.
+    alone_run. alone_end.
     eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
     rewrite ite_true by (apply (proj1 Hb); reflexivity).
     read_close; assumption.
-  - alone_run Code_table.
-    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff1 |].
+  - alone_run.
+    alone_called_as (Lemmas_commit_called _ Ccommit); [exact Hoff1 |].
     intros res σ3 (-> & Hoff3 & Hframe3).
     pose proof (Hframe3 ["payments.StreamPaymentHandler"] eq_refl _ _ _ Hr1 (or_introl eq_refl)) as Hr3.
     pose proof (kept r_CardLimits Hlim1 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
     pose proof (kept r_Ledger Hled1 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
-    alone_run Code_table. alone_end.
+    alone_run. alone_end.
     eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
     rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
     read_close; assumption.
@@ -1013,9 +1013,9 @@ Proof.
   read_ref Hlim. read_ref Hled. read_ref Hoff. pose proof Hpay as Hpayment. read_open Hpayment. read_plain.
   match type of Hpay with _ = Some ?x => set (p := x) in * end.
   cbn [fst snd EagerHandler_limits EagerHandler_ledger EagerHandler_offsets].
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff |].
+  alone_enter.
+  alone_run.
+  alone_called_as (Lemmas_commit_called _ Ccommit); [exact Hoff |].
   intros res σ1 (-> & Hoff1 & Hframe1).
   pose proof (Hframe1 ["payments.CommitFirstHandler"; "payments.Payment"] eq_refl) as Hsame1.
   pose proof (Hsame1 _ _ _ Hr (or_introl eq_refl)) as Hr1.
@@ -1023,25 +1023,25 @@ Proof.
   pose proof (kept r_CardLimits Hlim (Hframe1 (touches r_CardLimits) eq_refl)) as Hlim1.
   pose proof (kept r_Ledger Hled (Hframe1 (touches r_Ledger) eq_refl)) as Hled1.
   pose proof (kept r_Payment Hpay (Hframe1 (touches r_Payment) eq_refl)) as Hpay1.
-  alone_run Code_table.
-  alone_called_as Code_table Code_classes t Code_functions (Lemmas_authorise_called _ Cauth); [exact Hlim1 | exact Hpay1 |].
+  alone_run.
+  alone_called_as (Lemmas_authorise_called _ Cauth); [exact Hlim1 | exact Hpay1 |].
   intros res σ2 (b & -> & Hb & Hlim2 & Hframe2).
   pose proof (Hframe2 ["payments.CommitFirstHandler"] eq_refl _ _ _ Hr1 (or_introl eq_refl)) as Hr2.
   pose proof (kept r_Ledger Hled1 (Hframe2 (touches r_Ledger) eq_refl)) as Hled2.
   pose proof (kept r_ConsumerOffsets Hoff1 (Hframe2 (touches r_ConsumerOffsets) eq_refl)) as Hoff2.
   pose proof (kept r_Payment Hpay1 (Hframe2 (touches r_Payment) eq_refl)) as Hpay2.
-  alone_run Code_table. alone_branch.
-  - alone_run Code_table.
-    alone_called_as Code_table Code_classes t Code_functions (Lemmas_post_called _ Cpost); [exact Hled2 | exact Hpay2 |].
+  alone_run. alone_branch.
+  - alone_run.
+    alone_called_as (Lemmas_post_called _ Cpost); [exact Hled2 | exact Hpay2 |].
     intros res σ3 (-> & Hled3 & Hframe3).
     pose proof (Hframe3 ["payments.CommitFirstHandler"] eq_refl _ _ _ Hr2 (or_introl eq_refl)) as Hr3.
     pose proof (kept r_CardLimits Hlim2 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
     pose proof (kept r_ConsumerOffsets Hoff2 (Hframe3 (touches r_ConsumerOffsets) eq_refl)) as Hoff3.
-    alone_run Code_table. alone_end.
+    alone_run. alone_end.
     eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
     rewrite ite_true by (apply (proj1 Hb); reflexivity).
     read_close; assumption.
-  - alone_run Code_table. alone_end.
+  - alone_run. alone_end.
     eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
     rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
     read_close; assumption.
@@ -1105,14 +1105,14 @@ Proof.
   pose proof Hlim as Hlimits. read_open Hlimits. read_plain.
   match type of Hlim with _ = Some ?x => set (lim := x) in * end.
   cbn [fst snd HastyHandler_limits HastyHandler_ledger HastyHandler_offsets].
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
-  alone_called_as Code_table Code_classes t Code_functions (Lemmas_spent_called _ Cspent); [exact Hlim |].
+  alone_enter.
+  alone_run.
+  alone_called_as (Lemmas_spent_called _ Cspent); [exact Hlim |].
   intros res σ1 [-> ->].
   match goal with H : s_obj _ _ = Some ("payments.CheckThenActHandler", _) |- _ => rename H into Hthis end.
   match goal with H : s_obj _ _ = Some ("payments.Payment", _) |- _ => rename H into Hpaid end.
-  alone_run Code_table.
-  alone_called_as Code_table Code_classes t Code_functions (Lemmas_authorise_called _ Cauth); [exact Hlim | exact Hpay |].
+  alone_run.
+  alone_called_as (Lemmas_authorise_called _ Cauth); [exact Hlim | exact Hpay |].
   intros res σ1 (b & -> & Hb & Hlim1 & Hframe1).
   pose proof (Hframe1 ["payments.CheckThenActHandler"; "payments.Payment"] eq_refl) as Hsame1.
   pose proof (Hsame1 _ _ _ Hthis (or_introl eq_refl)) as Hthis1.
@@ -1120,33 +1120,33 @@ Proof.
   pose proof (kept r_Ledger Hled (Hframe1 (touches r_Ledger) eq_refl)) as Hled1.
   pose proof (kept r_ConsumerOffsets Hoff (Hframe1 (touches r_ConsumerOffsets) eq_refl)) as Hoff1.
   pose proof (kept r_Payment Hpay (Hframe1 (touches r_Payment) eq_refl)) as Hpay1.
-  alone_run Code_table. alone_branch.
-  - alone_run Code_table.
-    alone_called_as Code_table Code_classes t Code_functions (Lemmas_post_called _ Cpost); [exact Hled1 | exact Hpay1 |].
+  alone_run. alone_branch.
+  - alone_run.
+    alone_called_as (Lemmas_post_called _ Cpost); [exact Hled1 | exact Hpay1 |].
     intros res σ2 (-> & Hled2 & Hframe2).
     pose proof (Hframe2 ["payments.CheckThenActHandler"; "payments.Payment"] eq_refl) as Hsame2.
     pose proof (Hsame2 _ _ _ Hthis1 (or_introl eq_refl)) as Hthis2.
     pose proof (Hsame2 _ _ _ Hpaid1 (or_intror (or_introl eq_refl))) as Hpaid2.
     pose proof (kept r_CardLimits Hlim1 (Hframe2 (touches r_CardLimits) eq_refl)) as Hlim2.
     pose proof (kept r_ConsumerOffsets Hoff1 (Hframe2 (touches r_ConsumerOffsets) eq_refl)) as Hoff2.
-    alone_run Code_table.
-    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff2 |].
+    alone_run.
+    alone_called_as (Lemmas_commit_called _ Ccommit); [exact Hoff2 |].
     intros res σ3 (-> & Hoff3 & Hframe3).
     pose proof (Hframe3 ["payments.CheckThenActHandler"] eq_refl _ _ _ Hthis2 (or_introl eq_refl)) as Hthis3.
     pose proof (kept r_CardLimits Hlim2 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
     pose proof (kept r_Ledger Hled2 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
-    alone_run Code_table. alone_end.
+    alone_run. alone_end.
     eexists. split; [reflexivity |].
     split; [apply read_prop_of; split; [intros _; apply Z.leb_le; exact E | reflexivity] |].
     rewrite ite_true by (apply Z.leb_le; exact E).
     read_close; assumption.
-  - alone_run Code_table.
-    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff1 |].
+  - alone_run.
+    alone_called_as (Lemmas_commit_called _ Ccommit); [exact Hoff1 |].
     intros res σ3 (-> & Hoff3 & Hframe3).
     pose proof (Hframe3 ["payments.CheckThenActHandler"] eq_refl _ _ _ Hthis1 (or_introl eq_refl)) as Hthis3.
     pose proof (kept r_CardLimits Hlim1 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
     pose proof (kept r_Ledger Hled1 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
-    alone_run Code_table. alone_end.
+    alone_run. alone_end.
     eexists. split; [reflexivity |].
     split; [apply read_prop_of; split; [discriminate | intros H; exfalso; revert H; apply Z.lt_nge, Z.leb_gt; exact E] |].
     rewrite ite_false by (apply Z.lt_nge, Z.leb_gt; exact E).
@@ -1238,14 +1238,14 @@ Proof.
   pose proof Hargs as Hargs0. read_args Hargs. rename v into vp.
   read_open Hs. rename Hv0 into Hlim, Hv1 into Hled, Hv2 into Hoff, Hv into Hpay.
   read_ref Hlim. read_ref Hled. read_ref Hoff. pose proof Hpay as Hpayment. read_open Hpayment. read_plain.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table.
+  alone_enter.
+  alone_run.
   match type of Hpay with _ = Some ?x => set (p := x) in * end.
   among_moved Hs0.
   match type of Hleft with _ = Some (PaymentHandler_mk ?a ?b ?c) => rename a into lim1, b into led1, c into off1 end.
   destruct (VC _ Hrelied) as (HG1 & VCyes & VCno). clear VC.
   cbn [PaymentHandler_limits PaymentHandler_ledger PaymentHandler_offsets] in *.
-  among_called_as Code_table Code_classes t Code_functions (Lemmas_authorise_called _ Cauth);
+  among_called_as (Lemmas_authorise_called _ Cauth);
     [eassumption | eassumption |].
   intros res σ1 (b & -> & Hb & Hlim1 & Hframe1).
   match goal with H : read r_Ledger (s_obj σ0) _ = _ |- _ =>
@@ -1259,13 +1259,13 @@ Proof.
     assert (read r_PaymentHandler (s_obj σ1) this = Some (PaymentHandler_mk (snd (authorise lim1 p)) led1 off1))
       as Hafter1 by (read_close; eassumption) end.
   split; [among_guarantee; eauto 8 |].
-  alone_run Code_table. alone_branch.
-  - alone_run Code_table.
+  alone_run. alone_branch.
+  - alone_run.
     among_moved Hafter1.
     match type of Hleft0 with _ = Some (PaymentHandler_mk ?a ?b ?c) => rename a into lim2, b into led2, c into off2 end.
     destruct (VCyes (proj1 Hb eq_refl) _ Hrelied0) as (HG2 & VC3). clear VCyes VCno.
     cbn [PaymentHandler_limits PaymentHandler_ledger PaymentHandler_offsets] in *.
-    among_called_as Code_table Code_classes t Code_functions (Lemmas_post_called _ Cpost);
+    among_called_as (Lemmas_post_called _ Cpost);
       [eassumption | eassumption |].
     intros res σ3 (-> & Hled3 & Hframe3).
     match goal with H : read r_CardLimits (s_obj σ2) _ = _ |- _ =>
@@ -1277,12 +1277,12 @@ Proof.
       assert (read r_PaymentHandler (s_obj σ3) this = Some (PaymentHandler_mk lim2 (snd (post led2 p)) off2))
         as Hafter2 by (read_close; eassumption) end.
     split; [among_guarantee; eauto 8 |].
-    alone_run Code_table.
+    alone_run.
     among_moved Hafter2.
     match type of Hleft1 with _ = Some (PaymentHandler_mk ?a ?b ?c) => rename a into lim3, b into led3, c into off3 end.
     pose proof (VC3 _ Hrelied1) as HG3. clear VC3.
     cbn [PaymentHandler_limits PaymentHandler_ledger PaymentHandler_offsets] in *.
-    among_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [eassumption |].
+    among_called_as (Lemmas_commit_called _ Ccommit); [eassumption |].
     intros res σ5 (-> & Hoff5 & Hframe5).
     match goal with H : read r_CardLimits (s_obj σ4) _ = _ |- _ =>
       pose proof (kept r_CardLimits H (Hframe5 (touches r_CardLimits) eq_refl)) as Hlim5 end.
@@ -1294,16 +1294,16 @@ Proof.
         Some (PaymentHandler_mk lim3 led3 (snd (commit off3 (Payment_offset p))))) as Hafter3
         by (read_close; eassumption) end.
     split; [among_guarantee; eauto 8 |].
-    alone_run Code_table. alone_end.
+    alone_run. alone_end.
     eexists _, _, _. split; [reflexivity |]. split; [apply read_prop_of; exact Hb | exact Hafter3].
-  - alone_run Code_table.
+  - alone_run.
     assert (~ fst (authorise lim1 p)) as Hno by (intros D; apply (proj2 Hb) in D; discriminate).
     pose proof (VCno Hno) as VC3. clear VCyes VCno.
     among_moved Hafter1.
     match type of Hleft0 with _ = Some (PaymentHandler_mk ?a ?b ?c) => rename a into lim3, b into led3, c into off3 end.
     pose proof (VC3 _ Hrelied0) as HG3. clear VC3.
     cbn [PaymentHandler_limits PaymentHandler_ledger PaymentHandler_offsets] in *.
-    among_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [eassumption |].
+    among_called_as (Lemmas_commit_called _ Ccommit); [eassumption |].
     intros res σ3 (-> & Hoff5 & Hframe5).
     match goal with H : read r_CardLimits (s_obj σ2) _ = _ |- _ =>
       pose proof (kept r_CardLimits H (Hframe5 (touches r_CardLimits) eq_refl)) as Hlim5 end.
@@ -1315,7 +1315,7 @@ Proof.
         Some (PaymentHandler_mk lim3 led3 (snd (commit off3 (Payment_offset p))))) as Hafter3
         by (read_close; eassumption) end.
     split; [among_guarantee; eauto 8 |].
-    alone_run Code_table. alone_end.
+    alone_run. alone_end.
     eexists _, _, _. split; [reflexivity |]. split; [apply read_prop_of; exact Hb | exact Hafter3].
 Qed.
 
