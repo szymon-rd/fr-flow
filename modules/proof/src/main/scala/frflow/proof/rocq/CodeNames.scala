@@ -24,10 +24,14 @@ object CodeNames:
       (s"Module $module." :: s"  Definition class : string := ${RocqAnf.text(name)}." :: each)
         .mkString("\n") + s"\nEnd $module."
 
-  /** Names a module or a definition cannot take: Rocq's own words, and the modules of its library a proof names. */
-  private val taken = Set("class", "as", "at", "by", "cofix", "else", "end", "exists", "fix", "for", "forall", "fun",
-    "if", "in", "let", "match", "return", "then", "using", "where", "with", "Prop", "Set", "Type", "SProp", "List",
-    "String", "Ascii", "Nat", "Z", "N", "Pos", "Bool", "Option", "Lia", "Anf", "Prims", "Tree", "Value", "Table")
+  /** Names a module or a definition cannot take: Rocq's own words and those its library's notations reserve, what
+    * the modules themselves are written with, and the modules of the library a proof names.
+    */
+  private val taken = Set("class", "sym", "string", "Member", "_", "as", "at", "by", "cofix", "else", "end",
+    "exists", "exists2", "fix", "for", "forall", "fun", "if", "in", "is", "let", "match", "mod", "of", "return",
+    "then", "using", "where", "with", "Prop", "Set", "Type", "SProp", "Axiom", "CoFixpoint", "Definition",
+    "Fixpoint", "Hypothesis", "Parameter", "Theorem", "Variable", "List", "String", "Ascii", "Nat", "Z", "N",
+    "Pos", "Bool", "Option", "Lia", "Anf", "Prims", "Tree", "Value", "Table")
 
   def of(functions: List[AnfFunction[?]]): CodeNames =
     val owners = functions.map(_.kind).collect {
