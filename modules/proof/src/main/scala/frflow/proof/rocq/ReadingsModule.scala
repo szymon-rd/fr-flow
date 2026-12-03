@@ -1,5 +1,6 @@
 package frflow.proof.rocq
 
+import frflow.core.anf.Sym
 import frflow.core.ty.{DataType, Field}
 import frflow.proof.layout.{Layout, Lowering}
 import frflow.proof.prover.ast.*
@@ -17,19 +18,43 @@ import frflow.proof.terms.{Computes, ReadAs}
 object ReadingsModule:
   def of(l: Lowering): Option[ProverModule] =
     val t = l.resolved.theory
-    val read = Computes.all(t).flatMap(c => c.holds :: c.gives :: c.takes)
+    val computed = Computes.all(t)
+    val read = computed.flatMap(c => c.holds :: c.gives :: c.takes)
     val types = read.flatMap(ReadAs.data(t, _)).distinct.flatMap(t.vocabulary.dataType)
     val readings = types.map {
       case p: DataType.Product => record(l, p)
       case s: DataType.Sum     => EnumReadings.of(l, s)
     }
-    val code = Option.when(types.exists { case s: DataType.Sum => EnumReadings.ofModule(s); case _ => false })(
-      l.layout.code)
-    Option.when(readings.nonEmpty)(ProverModule(l.layout.readings, l.layout.types :: code.toList ++ library,
-      Preamble.generated, Names.path(l.kb.value), Nil, List(Decl.Rocq(readings.mkString("\n\n")))))
+    val methods = if computed.isEmpty then Nil else computed.map(method(l, CodeModules.names(l), _))
+    val code = Option.when(computed.nonEmpty)(List(l.layout.code, CodeModules.functions(l))).toList.flatten
+    Option.when(readings.nonEmpty)(ProverModule(l.layout.readings, l.layout.types :: code ++ library,
+      Preamble.generated, Names.path(l.kb.value), Nil, List(Decl.Rocq((readings ++ methods).mkString("\n\n")))))
 
-  /** The library's module of readings, named by its name. */
-  private val library: List[ModuleName] = Layout.ofCode.filter(_.dotted.endsWith(".Reading"))
+  /** The library's modules of readings and of what a method computes, named by their names. */
+  private val library: List[ModuleName] =
+    Layout.ofCode.filter(m => m.dotted.endsWith(".Reading") || m.dotted.endsWith(".Computes"))
+
+  /** The name of the description of a member's method, as a statement names it (`LowerComputes`). */
+  private def described(c: Computes): String =
+    "Code_" + RocqNames.identifier(LowerComputes.described(c.member).text)
+
+  /** A member's method as the library takes one (`Computes.method`): what runs a call, how the object, the
+    * arguments and the result are read, and the method by the name the code's module gives it.
+    */
+  private def method(l: Lowering, names: CodeNames, c: Computes): String =
+    val symbol = Sym.Member(c.method.owner, c.method.name, c.method.signature)
+    val taken = c.takes.foldRight("Computes.p_nil")((r, rest) => s"(Computes.p_cons ${text(l, r)} $rest)")
+    s"""(** `${c.member.value}` as the code computes it: the method, and how its object, its arguments and its result
+       |    are read. *)
+       |Definition ${described(c)} :=
+       |  Computes.Method_of Code_run ${text(l, c.holds)} $taken ${text(l, c.gives)}
+       |    ${names.method.getOrElse(symbol, member(c))}.
+       |#[global] Hint Unfold ${described(c)} : frflow_methods.""".stripMargin
+
+  /** A method the code's module gives no name: one a trait declares and its classes define. */
+  private def member(c: Computes): String =
+    List(c.method.owner, c.method.name, c.method.signature).map(RocqAnf.text(_) + "%string")
+      .mkString("(FrFlow.Scala.Tree.Member ", " ", ")")
 
   private def typeName(d: DataType): String = RocqNames.identifier(Names.ident(d.typeName.value).text)
   private def tuple(xs: List[String]): String = xs.foldRight("tt")((x, rest) => s"($x, $rest)")

@@ -4,13 +4,13 @@ Require Import FrFlowGen.Prices.Code.Functions.
 Require Import FrFlow.Rules.Sequential.
 
 (** `price`, called on a flat price list as the list it is or as a price list: the item's net price and the tax. *)
-Lemma Lemmas_price t (σ : state) owner on vi st i :
-  In owner ["frflow.eval.prices.Prices$.FlatPricing"; "frflow.eval.prices.Prices$.Pricing"] ->
-  read r_Pricing (s_obj σ) on = Some st -> read r_Item (s_obj σ) vi = Some i ->
-  total (Conforms.run Code_classes) t
-    (Conforms.run Code_classes
-       (Method (Member owner "price" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")) (VList [on; vi])) σ
-    (fun r σ' => σ' = σ /\ r = inr (vbig (Item_net i + Pricing_tax st))).
+Lemma Lemmas_price thread (before : state) owner receiver vi st i :
+  In owner [FlatPricing.class; Pricing.class] ->
+  read r_Pricing (s_obj before) receiver = Some st -> read r_Item (s_obj before) vi = Some i ->
+  total Code_run thread
+    (Code_run
+       (Method (Member owner "price" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")) (VList [receiver; vi])) before
+    (fun r after => after = before /\ r = inr (vbig (Item_net i + Pricing_tax st))).
 Proof.
   intros Ho Hs Hi. read_open Hs. read_open Hi. read_plain.
   destruct Ho as [<- | [<- | []]]; alone_enter; alone_run;
@@ -18,51 +18,48 @@ Proof.
 Qed.
 
 Lemma Lemmas_price_runs :
-  Computes.models (Conforms.run Code_classes) r_Pricing (p_cons r_Item p_nil) r_Z
-    (Member "frflow.eval.prices.Prices$.FlatPricing" "price" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")
-    (fun s a => (Item_net (fst a) + Pricing_tax s, s)).
+  Computes.models Code_pricing_price
+    (fun state arguments => (Item_net (fst arguments) + Pricing_tax state, state)).
 Proof.
-  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs.
+  intros thread before receiver arguments st a (_ & Hs & Hargs). read_args Hargs.
   eapply total_wand; [eapply Lemmas_price; [left; reflexivity | exact Hs | exact Hv] |].
-  intros r σ' [-> ->]. eexists. split; [reflexivity |]. split; [reflexivity | exact Hs].
+  intros r after [-> ->]. eexists. split; [reflexivity |]. split; [reflexivity | exact Hs].
 Qed.
 
 (** `tax` is what the object holds as it. *)
 Lemma Lemmas_tax_runs :
-  Computes.models (Conforms.run Code_classes) r_Pricing p_nil r_Z
-    (Member "frflow.eval.prices.Prices$.FlatPricing" "tax" "") (fun s a => (Pricing_tax s, s)).
+  Computes.models Code_pricing_tax (fun state arguments => (Pricing_tax state, state)).
 Proof.
-  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs.
+  intros thread before receiver arguments st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs.
   alone_field.
   eexists. split; [reflexivity |]. split; [exact Hv | exact Hst].
 Qed.
 
 (** `due`: the total the basket holds. *)
 Lemma Lemmas_due_runs :
-  Computes.models (Conforms.run Code_classes) r_Basket p_nil r_Z
-    (Member "frflow.eval.prices.Prices$.PricedBasket" "due" ":scala.math.BigInt") (fun s a => (Basket_total s, s)).
+  Computes.models Code_basket_due (fun state arguments => (Basket_total state, state)).
 Proof.
-  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
+  intros thread before receiver arguments st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
   alone_enter. alone_run. alone_end.
   eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
 (** `add`, called on a priced basket as the basket it is or as a basket: the item's price by the price list the
     basket holds is added to its total, which is given. *)
-Lemma Lemmas_add t (σ : state) owner on vi st i :
-  In owner ["frflow.eval.prices.Prices$.PricedBasket"; "frflow.eval.prices.Prices$.Basket"] ->
-  read r_Basket (s_obj σ) on = Some st -> read r_Item (s_obj σ) vi = Some i ->
-  total (Conforms.run Code_classes) t
-    (Conforms.run Code_classes
-       (Method (Member owner "add" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")) (VList [on; vi])) σ
-    (fun r σ' => r = inr (vbig (Basket_total st + (Item_net i + Pricing_tax (Basket_pricing st)))) /\
-       read r_Basket (s_obj σ') on =
+Lemma Lemmas_add thread (before : state) owner receiver vi st i :
+  In owner [PricedBasket.class; Basket.class] ->
+  read r_Basket (s_obj before) receiver = Some st -> read r_Item (s_obj before) vi = Some i ->
+  total Code_run thread
+    (Code_run
+       (Method (Member owner "add" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")) (VList [receiver; vi])) before
+    (fun r after => r = inr (vbig (Basket_total st + (Item_net i + Pricing_tax (Basket_pricing st)))) /\
+       read r_Basket (s_obj after) receiver =
          Some (Basket_mk (Basket_pricing st) (Basket_total st + (Item_net i + Pricing_tax (Basket_pricing st)))) /\
-       read r_Item (s_obj σ') vi = Some i).
+       read r_Item (s_obj after) vi = Some i).
 Proof.
   intros Ho Hs Hi. pose proof Hs as Hst. read_open Hs. read_plain.
   destruct Ho as [<- | [<- | []]]; alone_enter; alone_run;
-    (alone_called Lemmas_price; [right; left; reflexivity | exact Hv | exact Hi |]); intros res σ1 [-> ->];
+    (alone_called Lemmas_price; [right; left; reflexivity | exact Hv | exact Hi |]); intros outcome state1 [-> ->];
     alone_run; alone_assign; alone_run; alone_end;
     (split; [reflexivity |]); cbn [Basket_total Basket_pricing];
     (split; [read_close | exact (read_put r_Item _ _ _ _ _ _ _ _ Hr Hput eq_refl Hi)]);
@@ -70,41 +67,36 @@ Proof.
 Qed.
 
 Lemma Lemmas_add_runs :
-  Computes.models (Conforms.run Code_classes) r_Basket (p_cons r_Item p_nil) r_Z
-    (Member "frflow.eval.prices.Prices$.PricedBasket" "add" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")
-    (fun s a => (Basket_total s + (Item_net (fst a) + Pricing_tax (Basket_pricing s)),
-       Basket_mk (Basket_pricing s) (Basket_total s + (Item_net (fst a) + Pricing_tax (Basket_pricing s))))).
+  Computes.models Code_basket_add
+    (fun state arguments => (Basket_total state + (Item_net (fst arguments) + Pricing_tax (Basket_pricing state)),
+       Basket_mk (Basket_pricing state) (Basket_total state + (Item_net (fst arguments) + Pricing_tax (Basket_pricing state))))).
 Proof.
-  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs.
+  intros thread before receiver arguments st a (_ & Hs & Hargs). read_args Hargs.
   eapply total_wand; [eapply Lemmas_add; [left; reflexivity | exact Hs | exact Hv] |].
-  intros r σ' (-> & Hafter & _). eexists. split; [reflexivity |]. split; [reflexivity | exact Hafter].
+  intros r after (-> & Hafter & _). eexists. split; [reflexivity |]. split; [reflexivity | exact Hafter].
 Qed.
 
 (** ** What each member is *)
 
 Lemma Lemmas_Model_pricing_price (price : Pricing -> Item -> Z) :
-  Computes.computed (Conforms.run Code_classes) r_Pricing (p_cons r_Item p_nil) r_Z
-    (Member "frflow.eval.prices.Prices$.FlatPricing" "price" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")
-    (fun st a => (price st (fst a), st)) ->
+  Computes.computed Code_pricing_price
+    (fun state arguments => (price state (fst arguments), state)) ->
   forall s i, price s i = Item_net i + Pricing_tax s.
-Proof. intros H s i. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_price_runs H eq_refl s (i, tt))). Qed.
+Proof. intros H s i. exact (f_equal fst (computed_model _ _ _ Lemmas_price_runs H eq_refl s (i, tt))). Qed.
 
 Lemma Lemmas_Model_pricing_tax (tax : Pricing -> Z) :
-  Computes.computed (Conforms.run Code_classes) r_Pricing p_nil r_Z
-    (Member "frflow.eval.prices.Prices$.FlatPricing" "tax" "") (fun st a => (tax st, st)) ->
+  Computes.computed Code_pricing_tax (fun state arguments => (tax state, state)) ->
   forall s, tax s = Pricing_tax s.
-Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_tax_runs H eq_refl s tt)). Qed.
+Proof. intros H s. exact (f_equal fst (computed_model _ _ _ Lemmas_tax_runs H eq_refl s tt)). Qed.
 
 Lemma Lemmas_Model_basket_due (due : Basket -> Z) :
-  Computes.computed (Conforms.run Code_classes) r_Basket p_nil r_Z
-    (Member "frflow.eval.prices.Prices$.PricedBasket" "due" ":scala.math.BigInt") (fun st a => (due st, st)) ->
+  Computes.computed Code_basket_due (fun state arguments => (due state, state)) ->
   forall s, due s = Basket_total s.
-Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_due_runs H eq_refl s tt)). Qed.
+Proof. intros H s. exact (f_equal fst (computed_model _ _ _ Lemmas_due_runs H eq_refl s tt)). Qed.
 
 Lemma Lemmas_Model_basket_add (add : Basket -> Item -> Z * Basket) :
-  Computes.computed (Conforms.run Code_classes) r_Basket (p_cons r_Item p_nil) r_Z
-    (Member "frflow.eval.prices.Prices$.PricedBasket" "add" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")
-    (fun st a => add st (fst a)) ->
+  Computes.computed Code_basket_add
+    (fun state arguments => add state (fst arguments)) ->
   forall s i, add s i = (Basket_total s + (Item_net i + Pricing_tax (Basket_pricing s)),
     Basket_mk (Basket_pricing s) (Basket_total s + (Item_net i + Pricing_tax (Basket_pricing s)))).
-Proof. intros H s i. exact (computed_model _ _ _ _ _ _ _ Lemmas_add_runs H eq_refl s (i, tt)). Qed.
+Proof. intros H s i. exact (computed_model _ _ _ Lemmas_add_runs H eq_refl s (i, tt)). Qed.

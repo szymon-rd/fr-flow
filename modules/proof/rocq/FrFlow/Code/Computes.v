@@ -82,8 +82,51 @@ Qed.
 Lemma read_params_nil h vs x : read_params p_nil h vs = Some x -> vs = [].
 Proof. cbn. destruct vs; [reflexivity | discriminate]. Qed.
 
-(** The arguments read, taken apart: each with what it is read as. *)
+(** ** A method of the code, with how it is read
+
+    What a statement about a method names: what runs each call of the code, the method, and how the object it
+    is called on, its arguments and its result are read as typed values. A model's generated files define one
+    for each member of a structure that a method of the code computes. *)
+Record method (S A R : Type) := Method_of {
+  method_runs : code -> val -> program;
+  method_object : reading S;
+  method_arguments : params A;
+  method_result : reading R;
+  method_symbol : sym }.
+Arguments Method_of {S A R}.
+Arguments method_runs {S A R}.
+Arguments method_object {S A R}.
+Arguments method_arguments {S A R}.
+Arguments method_result {S A R}.
+Arguments method_symbol {S A R}.
+
+(** The descriptions the generated files define, each unfolded by `method_unfold`. *)
+Create HintDb frflow_methods.
+
+(** A method named by a generated file, as what the file defines it to be, in the goal and in what is known:
+    each part of it is written as the reading, the code or the method it is. Nothing else is rewritten. *)
+Ltac method_part part given :=
+  repeat match goal with
+  | |- context [part ?S ?A ?R (@Method_of ?S ?A ?R ?i ?h ?g ?r ?s)] =>
+      let whole := constr:(part S A R (@Method_of S A R i h g r s)) in
+      let it := given i h g r s in change whole with it
+  | H : context [part ?S ?A ?R (@Method_of ?S ?A ?R ?i ?h ?g ?r ?s)] |- _ =>
+      let whole := constr:(part S A R (@Method_of S A R i h g r s)) in
+      let it := given i h g r s in change whole with it in H
+  end.
+Ltac method_unfold :=
+  autounfold with frflow_methods in *;
+  method_part (@method_runs) ltac:(fun i h g r s => i);
+  method_part (@method_object) ltac:(fun i h g r s => h);
+  method_part (@method_arguments) ltac:(fun i h g r s => g);
+  method_part (@method_result) ltac:(fun i h g r s => r);
+  method_part (@method_symbol) ltac:(fun i h g r s => s).
+Ltac read_described ::= method_unfold.
+
+(** The arguments read, taken apart: each with what it is read as. The method is first read as what its
+    generated file defines it to be. *)
 Ltac read_args H :=
+  method_unfold;
   repeat lazymatch type of H with
     | read_params (p_cons _ _) _ ?vs = Some ?a =>
         (tryif is_var a then destruct a as [? a] else idtac);
@@ -93,7 +136,7 @@ Ltac read_args H :=
     end;
   apply read_params_nil in H; subst.
 
-Section Computes.
+Section Runs.
 
   (** What each call runs: the machine's. *)
   Variable interp : code -> val -> program.
@@ -111,11 +154,18 @@ Section Computes.
   Definition callable (t : tid) (σ : state) : Prop :=
     finite σ /\ s_wrong σ = None /\ exists c i, s_th σ t = Some (Thread c TStarted i).
 
+End Runs.
+
+Section Computes.
+
   Context {S A R : Type}.
-  Variable holds : reading S.     (* the object, read *)
-  Variable given : params A.      (* the arguments, read *)
-  Variable gives : reading R.     (* the result, read *)
-  Variable s : sym.
+  Variable this_method : method S A R.
+
+  Local Abbreviation interp := (method_runs this_method).
+  Local Abbreviation holds := (method_object this_method).     (* the object, read *)
+  Local Abbreviation given := (method_arguments this_method).  (* the arguments, read *)
+  Local Abbreviation gives := (method_result this_method).     (* the result, read *)
+  Local Abbreviation s := (method_symbol this_method).
 
   (** The enums whose cases the object, the arguments and the result are read of. *)
   Definition read_enums : list enum := enums holds ++ param_enums given ++ enums gives.
@@ -133,7 +183,7 @@ Section Computes.
     read gives (s_obj σ') v = Some r /\ read holds (s_obj σ') on = Some st'.
 
   Definition calls (st : S) (a : A) (r : R) (st' : S) : Prop :=
-    exists t σ on args v σ', called t σ on args st a /\ returned t s on args σ v σ' /\ gave σ' on v r st'.
+    exists t σ on args v σ', called t σ on args st a /\ returned interp t s on args σ v σ' /\ gave σ' on v r st'.
 
   Definition computed (m : S -> A -> R * S) : Prop :=
     forall st a r st', calls st a r st' -> calls st a (fst (m st a)) (snd (m st a)).
@@ -203,6 +253,40 @@ Section Computes.
     injection Ev as <-. rewrite terminate_objects in Hr1, Hs1.
     rewrite Hr1 in Hr'. rewrite Hs1 in Hs'. injection Hr' as Er. injection Hs' as Es.
     destruct (m st a), (model st a). cbn in Er, Es. congruence.
+  Qed.
+
+  (** ** A contract, proven of every call
+
+      The other way to a claim: no function is named. What is asked of the method is said of its calls, a
+      precondition on the object and the arguments as read and a postcondition on the result and the object
+      after, and proven of the code as it runs. *)
+
+  (** Every call of the method from a readable state that meets `requires` ends, with a result and an object
+      after it that meet `ensures`. *)
+  Definition meets (requires : S -> A -> Prop) (ensures : S -> A -> R -> S -> Prop) : Prop :=
+    forall t σ on args st a, called t σ on args st a -> requires st a ->
+      total interp t (interp (Method s) (VList (on :: args))) σ
+        (fun r σ' => exists v x st', r = inr v /\ gave σ' on v x st' /\ ensures st a x st').
+
+  (** What a function the method computes gives meets the contract the method's calls meet. *)
+  Theorem computed_meets (requires : S -> A -> Prop) (ensures : S -> A -> R -> S -> Prop) (m : S -> A -> R * S) :
+    meets requires ensures -> computed m -> enums_ok read_enums = true ->
+    forall st a, requires st a -> ensures st a (fst (m st a)) (snd (m st a)).
+  Proof.
+    intros Hm Hc Hok st a Hpre. destruct (some_called st a Hok) as (t & σ & on & args & Hcalled).
+    assert (forall t σ on args, called t σ on args st a -> ends interp t (call s on args) σ
+      (fun r σ' => exists v x st', r = inr v /\ gave σ' on v x st' /\ ensures st a x st')) as Hends.
+    { intros t1 σ1 on1 args1 Hc1. apply ends_call; [reflexivity |]. apply ends_bind.
+      eapply ends_wand; [exact (Hm _ _ _ _ _ _ Hc1 Hpre (proj1 (proj1 (proj1 Hc1)))) |].
+      intros r σ' [_ H]. apply ends_ret. exact H. }
+    destruct (ends_some _ _ _ _ _ (Hends _ _ _ _ Hcalled)) as (r & σq & (v & x & st' & -> & [Hr Hs] & _) & Hrun).
+    assert (calls st a x st') as Hone.
+    { exists t, σ, on, args, v, (terminate σq t). unfold gave. rewrite terminate_objects. auto. }
+    destruct (Hc _ _ _ _ Hone) as (t' & σ1 & on1 & args1 & v1 & σ1' & Hcalled1 & Hrun1 & Hr1 & Hs1).
+    destruct (ends_all _ _ _ _ _ (Hends _ _ _ _ Hcalled1) _ _ Hrun1)
+      as (σq1 & (v' & x' & st'' & Ev & [Hr' Hs'] & Hpost) & ->).
+    injection Ev as <-. rewrite terminate_objects in Hr1, Hs1.
+    rewrite Hr1 in Hr'. rewrite Hs1 in Hs'. injection Hr' as <-. injection Hs' as <-. exact Hpost.
   Qed.
 
   (** ** A call among others
@@ -410,11 +494,11 @@ Ltac modelled_by lemma :=
   let E := fresh "E" in
   pose proof lemma as E;
   repeat lazymatch type of E with
-    | computed _ _ _ _ _ _ -> _ => fail
+    | computed _ _ -> _ => fail
     | forall x : ?A, _ => let e := open_constr:(_ : A) in specialize (E e)
     end;
   repeat lazymatch type of E with
-    | computed _ _ _ _ _ _ -> _ => specialize (E ltac:(eassumption))
+    | computed _ _ -> _ => specialize (E ltac:(eassumption))
     end;
   let Ef := fresh "E" in
   lazymatch type of E with
@@ -442,4 +526,4 @@ Ltac frflow_modelled models :=
   lazymatch goal with
   | |- ?g => let f := Base.frflow_head g in tryif Base.frflow_is_def f then cbv beta delta [f] else idtac
   end;
-  intros; models; repeat match goal with H : computed _ _ _ _ _ _ |- _ => clear H end; cbv beta.
+  intros; models; repeat match goal with H : computed _ _ |- _ => clear H end; cbv beta.

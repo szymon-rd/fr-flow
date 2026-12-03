@@ -4,19 +4,20 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.startThread`'s tree: the thread it adds to the set is the one its factory returned
     to it. *)
 Lemma startThreadAddsWhatItsFactoryMade_Proofs_complete : startThreadAddsWhatItsFactoryMade_Obl_complete.
 Proof.
   intros heldIn history [N C] Hmade h code c t from w [Hcalled Hadds].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   refine (method_meets
     (fun w => forall s t, itselfMakes history (Invocation_mk
       L.KeySetView_add [s; t]) c from w ->
       madeFor history t c from w)
-    C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl _ w
+    C ThreadHerd.startThread Hcall Hh eq_refl _ w
     (makes_direct Hadds) _ t Hadds).
   intros args k Hargs _. apply vals_one in Hargs as (vcode & -> & _).
   (* the two checks; the factory is read *)

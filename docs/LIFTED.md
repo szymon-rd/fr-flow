@@ -221,8 +221,9 @@ FrModel("Shortener")(…, shortener.define(lifted[RetiringLinks]))
   dependency), walks each member's tree, and builds the member's term: one operation of the term language for
   each Scala construct it reads. No macro runs where the class is lifted, no Scala is generated or compiled, and
   nothing must be kept by the compiler; a class in a library's jar is compiled the same way. A type's `FrSpec` is the one its companion gives, found on the class's class loader
-  (`Specs`). Each body is compiled once, while the file is open (`Once`); Scala the compiler does not read is a
-  `NotRead` there, naming the file and line. It reads what the table above lists, a `match` on an enum or an
+  (`Specs`). Each body is compiled once, while the file is open (`Once`); Scala the compiler does not read in
+  a type is a `NotRead` there, naming the file and line, and a member whose body it does not read is known by
+  the code read alone (below). It reads what the table above lists, a `match` on an enum or an
   option included (`CompileMatch`).
 - The class is read member by member. Its state is a record named as the trait, a field for
   each of the constructor's; each member's body is read into a function of that record. `limits.define(…)`
@@ -317,11 +318,19 @@ a method of the code computes:
 ```coq
 Definition commitMovesPast_Obl_impl : Prop :=
   forall (committed : ConsumerOffsets -> Z) (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets),
-  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets p_nil r_Z
-    (Member "payments.CommittedOffset" "committed" "") (fun st a => (committed st, st)) ->
-  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
-    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  Computes.computed Code_offsets_committed (fun state arguments => (committed state, state)) ->
+  Computes.computed Code_offsets_commit (fun state arguments => commit state (fst arguments)) ->
   commitMovesPast_claim committed commit.
+```
+
+`Code_offsets_commit` is the method as the model's generated file of readings describes it
+(`FrFlowGen/<Model>/Readings.v`, a `Computes.method`): what runs a call of the code, the method by the name the
+code's module gives it, and how the object, the arguments and the result are read as typed values.
+
+```coq
+Definition Code_offsets_commit :=
+  Computes.Method_of Code_run r_ConsumerOffsets (Computes.p_cons Reading.r_Z Computes.p_nil) Reading.r_unit
+    CommittedOffset.commit.
 ```
 
 `Computes.computed` (`FrFlow/Code/Computes.v`) is said over the machine's runs alone. A *call* of a method is a
@@ -335,8 +344,14 @@ gave and left.
 **The proof** is written by hand, in the node's proof file. A statement over the code that has no proof is left
 open at once (`frflow_by_hand`); no search is run on it. A proof may use either of the following, or both.
 
-1. *Go through the code.* The rules of `FrFlow/Rules/Alone.v` take a function of the code step by step, from a
-   state in which its arguments are read: `alone_enter` (a method, from its first step), `alone_run` (as far as
+1. *Go through the code.* A lemma about a call names the code as `Code_run`, a method and a class by the names
+   the code's module gives them (`CommittedOffset.commit`, `CommittedOffset.class`), and no more than it needs:
+   `evaluates Code_run method receiver arguments property` and `evaluates_to … value` say what a call that only
+   computes gives, whichever thread makes it and whatever the state, which it leaves as it was; a receiver of a
+   class without fields is any `object Class.class`. A call that reads or changes the state is stated with
+   `total Code_run thread (Code_run (Method method) (VList (receiver :: arguments))) state post`, which names
+   the thread and the state. The rules of `FrFlow/Rules/Alone.v` take a function of the code step by step, from
+   a state in which its arguments are read; each reads the code from the goal: `alone_enter` (a method, from its first step), `alone_run` (as far as
    the code goes by itself), `alone_branch`, `alone_called` and `alone_called_as` (a call, by a lemma proven of
    what it runs; the second where the call names a trait's member), `alone_into` (a call, run in place),
    `alone_compare` and `alone_compared` (two objects of different classes compared, by the first's `equals`),
@@ -353,8 +368,20 @@ open at once (`frflow_by_hand`); no search is run on it. A proof may use either 
    that it is modelled (`Lemmas_<member>_runs`) and the equation that follows, its model lemma
    (`Lemmas_Model_<member>`, the member named as statements bind it: `Lemmas_Model_limits_authorise`).
 
-The second is a tool, not a requirement: the statement does not mention the named function, and a proof that
-never names one is as good.
+   A function with a recursion is written in `Lemmas.v` itself (`Definition`, `Fixpoint`), the one file of
+   proofs that may hold one; no generated statement mentions it.
+3. *State a contract and prove it of every call.* `Computes.meets M requires ensures` says that every call of
+   the method from a readable state that meets `requires` ends, with a result and an object after it that meet
+   `ensures`. What any function the method computes gives then meets it (`Computes.computed_meets`). No
+   function is named.
+
+The second and the third are tools, not requirements: the statement mentions neither a named function nor a
+contract. `modules/testing/src/test/rocq/Proofs/Sorting/sortedAscends.v` proves one claim both ways.
+
+A member whose body is Scala no define holds (a method that calls itself, a list taken apart, an `Int`) is
+known by the method of the code read alone: its claims are asked of that code, as above, and an example about
+it is evaluated in Scala by the class itself, called on the JVM. Its types are still read, and Scala they do not
+hold is a `NotRead`.
 
 **Examples and conditions.** An example, and a condition shown possible, about such a member are asked the same
 way: of every function the code computes for it (`Whole/Spec.v`, `forall member…, Computes.computed … ->`). No
@@ -368,8 +395,8 @@ computed by its method:
 
 ```coq
 Lemma Lemmas_Model_handler_handle handle authorise post commit :
-  Computes.computed … (Member "payments.StreamPaymentHandler" "handle" …) (fun st a => handle st (fst a)) ->
-  Computes.computed … (fun st a => authorise st (fst a)) -> … ->
+  Computes.computed Code_handler_handle (fun state arguments => handle state (fst arguments)) ->
+  Computes.computed Code_limits_authorise (fun state arguments => authorise state (fst arguments)) -> … ->
   forall s p, handle s p = ….
 ```
 
@@ -405,10 +432,9 @@ an obligation asked of the code the word stands as what the code's runs say (`Co
 
 ```coq
 noStepMakesMoney_claim
-  (fun st a0 => Computes.among_all (Conforms.run Code_classes) r_PaymentHandler (p_cons r_Payment p_nil) r_prop
-     (Member "payments.StreamPaymentHandler" "handle" "payments.Payment:scala.Boolean")
+  (fun state argument0 => Computes.among_all Code_handler_handle
      (Computes.calls_of Code_table [Member "payments.RecordedLimits" "authorise" …; …])
-     (Computes.vals Code_table) st (a0, tt))
+     (Computes.vals Code_table) state (argument0, tt))
   ledger_total streamPaymentHandler_ledger_held
 ```
 

@@ -1,7 +1,9 @@
-package frflow.project.rocq.samples
+package frflow.eval.sorting
+
+import scala.annotation.experimental
 
 /** Numbers put in order by merge sort: methods that call themselves, and take lists and a pair apart. */
-object Sorting:
+@experimental object Sorting:
   /** Puts numbers in order. */
   trait Sorter:
     /** The numbers given, least first. */

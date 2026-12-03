@@ -223,7 +223,8 @@ prove is "open", with what Rocq said; one refuted is "failed", with the case Roc
 
 A proof FrFlow's tactics do not find is written by hand in `rocq/Proofs/<Model>/<node>.v`: a lemma
 `<node>_Proofs_<obligation>` stating `<node>_Obl_<obligation>` proves that obligation. `scaffold NODE` writes a stub
-for each obligation the last check left open. Lemmas shared between proofs go in `rocq/Proofs/<Model>/Lemmas.v`. A
+for each obligation the last check left open. Lemmas shared between proofs go in `rocq/Proofs/<Model>/Lemmas.v`, which
+may also hold functions written by hand that its lemmas speak of (`Definition`, `Fixpoint`: a model of a method). A
 proof file holds imports and lemmas with their proofs, nothing else (no `Axiom`, no `Admitted`), and what each proof
 rests on is audited (`Print Assumptions`): classical logic and extensionality only. Generated Rocq is never edited;
 `rocq/_CoqProject` lets an editor open a proof file against what the last check compiled.

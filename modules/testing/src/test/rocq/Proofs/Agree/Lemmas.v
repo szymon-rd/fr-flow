@@ -5,14 +5,12 @@ Require Import FrFlow.Rules.Sequential.
 
 (** `ordered`: the three numbers ascend, or descend, or the first is the bias, or the first is the last. *)
 Lemma Lemmas_ordered_runs :
-  Computes.models (Conforms.run Code_classes) r_Arith (p_cons r_Z (p_cons r_Z (p_cons r_Z p_nil))) r_prop
-    (Member "frflow.eval.agree.Pure$.PlainArith" "ordered"
-       "scala.math.BigInt,scala.math.BigInt,scala.math.BigInt:scala.Boolean")
-    (fun s a => ((fst a < fst (snd a) /\ fst (snd a) <= fst (snd (snd a))) \/
-       (fst a > fst (snd a) /\ fst (snd a) >= fst (snd (snd a))) \/ ~ fst a <> Arith_bias s \/
-       fst a = fst (snd (snd a)), s)).
+  Computes.models Code_arith_ordered
+    (fun state arguments => ((fst arguments < fst (snd arguments) /\ fst (snd arguments) <= fst (snd (snd arguments))) \/
+       (fst arguments > fst (snd arguments) /\ fst (snd arguments) >= fst (snd (snd arguments))) \/ ~ fst arguments <> Arith_bias state \/
+       fst arguments = fst (snd (snd arguments)), state)).
 Proof.
-  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
+  intros thread before receiver arguments st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
   alone_enter.
   alone_run. repeat (alone_branch; alone_run).
   all: alone_end; eexists; (split; [reflexivity |]); cbn [fst snd Arith_bias]; (split; [| exact Hst]).
@@ -24,11 +22,9 @@ Proof.
 Qed.
 
 Lemma Lemmas_Model_arith_ordered (ordered : Arith -> Z -> Z -> Z -> Prop) :
-  Computes.computed (Conforms.run Code_classes) r_Arith (p_cons r_Z (p_cons r_Z (p_cons r_Z p_nil))) r_prop
-    (Member "frflow.eval.agree.Pure$.PlainArith" "ordered"
-       "scala.math.BigInt,scala.math.BigInt,scala.math.BigInt:scala.Boolean")
-    (fun st a => (ordered st (fst a) (fst (snd a)) (fst (snd (snd a))), st)) ->
+  Computes.computed Code_arith_ordered
+    (fun state arguments => (ordered state (fst arguments) (fst (snd arguments)) (fst (snd (snd arguments))), state)) ->
   forall s x y z, ordered s x y z = ((x < y /\ y <= z) \/ (x > y /\ y >= z) \/ ~ x <> Arith_bias s \/ x = z).
 Proof.
-  intros H s x y z. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_ordered_runs H eq_refl s (x, (y, (z, tt))))).
+  intros H s x y z. exact (f_equal fst (computed_model _ _ _ Lemmas_ordered_runs H eq_refl s (x, (y, (z, tt))))).
 Qed.

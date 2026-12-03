@@ -518,8 +518,13 @@ Proof. cbn. unfold read_prop. intros H. read_cases H. injection H as <-. eauto. 
 Lemma read_prop_of h b (P : Prop) : (b = true <-> P) -> read r_prop h (VBool b) = Some P.
 Proof. intros H. cbn. f_equal. apply propositional_extensionality. exact H. Qed.
 
+(** What the tactics below do first: a reading named through the description of a method (`Computes.method`) is
+    written as the reading itself. `Computes` says how; here it is nothing. *)
+Ltac read_described := idtac.
+
 (** The values read as numbers, texts and truth values, each named as the value it is. *)
 Ltac read_plain :=
+  read_described;
   repeat match goal with
     | H : read r_string _ ?v = Some _ |- _ => is_var v; apply read_string_inv in H; subst v
     | H : read r_Z _ ?v = Some _ |- _ => is_var v; apply read_Z_inv in H; subst v
@@ -1068,6 +1073,7 @@ Qed.
 (** A value read as a record is an object of the record's class: the value is named as that object. What is
     known of it stays. *)
 Ltac read_ref H :=
+  read_described;
   lazymatch type of H with
   | read ?r _ _ = Some _ =>
       let H' := fresh in let p := fresh "r" in
@@ -1088,6 +1094,7 @@ Ltac read_fields_open H :=
     and each of its fields with what it is read as. The record is the one made of those. The value may be
     named as an object already (`read_ref`). *)
 Ltac read_open H :=
+  read_described;
   lazymatch type of H with
   | read ?r _ _ = Some ?y =>
       unfold r in H;
@@ -1138,6 +1145,7 @@ Ltac read_alt H :=
     that holds nothing, the value is the object the enum's module holds in the field of the case's name; where
     the module and what it holds there are known already (`cased_open`), the value is named as that object. *)
 Ltac read_enum H :=
+  read_described;
   lazymatch type of H with
   | read ?r _ _ = Some ?y =>
       unfold r in H; let x := fresh "x" in let E := fresh "E" in
@@ -1181,6 +1189,7 @@ Ltac cased_open H e :=
     order, what its value is read as. The object and its fields as they are (`plain`) are taken from what is
     known. *)
 Ltac read_close :=
+  read_described;
   lazymatch goal with
   | |- read ?r _ _ = Some _ =>
       unfold r; apply read_iso_from; lazy beta;

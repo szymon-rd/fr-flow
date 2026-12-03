@@ -5,6 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
 Require FrFlow.Scala.Jdk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of the code of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
     in time. Given its turn, the call makes a herd in place: it asks for the current thread, and makes a flag
@@ -15,12 +16,12 @@ Proof.
   intros history [N C] Hproceeds Hflag Hset Href Hmade6 Hcurresp Hcurrent supervisor errorMode parent locals c
     from Hcalled.
   destruct Hcalled as [[inside Hcall] | (a0 & ins & sp & Hat)].
-  2: { exfalso. exact (module_not_atomic C "ox.OxError$" "apply"
+  2: { exfalso. exact (module_not_atomic C OxError_.class "apply"
       "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hat ltac:(vm_compute; reflexivity)
       eq_refl ltac:(vm_compute; reflexivity)). }
   pose proof (proceeds_moves _ _ _ (Hproceeds supervisor errorMode parent locals c from
     (or_introl (ex_intro _ inside Hcall)))) as Hmoves.
-  refine (module_leads _ C "ox.OxError$" "apply"
+  refine (module_leads _ C OxError_.class "apply"
     "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hcall ltac:(vm_compute; reflexivity)
     eq_refl eq_refl ltac:(vm_compute; reflexivity) Hmoves _).
   intros args Hargs Hpassed.

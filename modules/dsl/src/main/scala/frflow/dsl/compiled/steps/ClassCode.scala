@@ -7,7 +7,7 @@ import frflow.dsl.build.Source
 import frflow.dsl.compiled.{Compiler, Known}
 import frflow.dsl.compiled.source.{MemberName, ReadCode}
 import frflow.dsl.lifted.{FrSpec, NotRead}
-import frflow.dsl.lifted.steps.{StructureCode, StructureType}
+import frflow.dsl.lifted.steps.{OnJvm, StructureCode, StructureType}
 import frflow.dsl.structure.{Lifted, StructureDeclaration, StructureMacros}
 import frflow.dsl.term.RocqType
 import frflow.dsl.vocab.Definition as Defined
@@ -36,19 +36,21 @@ object ClassCode:
     val state = record(Compiler(q, Known(Map.empty, Map.empty, traits, loader)))(cls, trt.name)
     val members = Members(Steps(Compiler(q, Known(Map(trt.fullName -> state), wiring, traits, loader))), state)
     val (all, parts) = codes(members)(cls, trt, wiring)
+    val onJvm = OnJvm(lifted.cls, trt.name, plain.stateFields(cls).map(_.name)).call
     new StructureCode[Any](cls.name, state, all, parts,
-      StructureCode.Ran(ReadCode.reaching(lifted.cls, traits), methods(members)(cls, trt)))
+      StructureCode.Ran(ReadCode.reaching(lifted.cls, traits), methods(members)(cls, trt), onJvm))
 
   /** Each member's code, by the member's name, and what the class holds: of each field given a word, that
-    * word's part of the class's state.
+    * word's part of the class's state. A member whose body no define holds has no code here: it is known by the
+    * method of the code read alone (`methods`).
     */
   private def codes(members: Members)(implementing: Any, structure: Any,
       wiring: Map[String, StructureDeclaration[?]]): (Map[String, Defined[?]], List[StructureCode.Held]) =
     import members.steps.c.q.reflect.*
     val (cls, trt) = (implementing.asInstanceOf[Symbol], structure.asInstanceOf[Symbol])
     val all = StructureMacros.members(using members.steps.c.q)(trt.typeRef).flatMap((m, _, result) =>
-      (m.name -> members.of(cls, m, result)) ::
-        members.among(cls, m, result).toList.map(StructureCode.among(m.name) -> _))
+      members.of(cls, m, result).toList.flatMap(code => (m.name -> code) ::
+        members.among(cls, m, result).toList.map(StructureCode.among(m.name) -> _)))
     val parts = wiring.toList.map((field, word) => StructureCode.Held(word.name, word.words,
       StructureDeclaration.held(members.state, word.name, word.rocqType),
       members.held(cls, cls.fieldMember(field))))

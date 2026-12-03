@@ -5,6 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 Require FrFlow.Scala.Jdk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of the code of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
     whole. It makes a herd, and what keeps the scope's finalizers; then it makes the scope of them, by the `apply`
@@ -14,12 +15,12 @@ Lemma aScopeMadeIsAnObject_Proofs_complete : aScopeMadeIsAnObject_Obl_complete.
 Proof.
   intros history [N C] Hmade Hconstructed supervisor errorMode parent locals s from to [c Hdone].
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-  { exfalso. exact (module_not_atomic C "ox.OxError$" "apply"
+  { exfalso. exact (module_not_atomic C OxError_.class "apply"
       "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hat ltac:(vm_compute; reflexivity)
       eq_refl ltac:(vm_compute; reflexivity)). }
   assert (forall k, direct c from (history k) ->
     forall sp, history k = Event_Respond c from (Response_Returned s) sp -> scopeMade history s) as Hall.
-  { refine (module_meets _ C "ox.OxError$" "apply"
+  { refine (module_meets _ C OxError_.class "apply"
       "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hcall ltac:(vm_compute; reflexivity)
       eq_refl eq_refl ltac:(vm_compute; reflexivity) _).
     intros args k Hargs Hpassed.

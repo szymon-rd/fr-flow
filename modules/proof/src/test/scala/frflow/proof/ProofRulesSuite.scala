@@ -48,6 +48,16 @@ class ProofRulesSuite extends munit.FunSuite:
 
   cases.foreach((line, rule) => test(s"refused: $line")(assert(refused(line).contains(rule), refused(line))))
 
+  test("the shared lemmas may hold functions written by hand; a proof file may not") {
+    val model = "Fixpoint twice (n : nat) : nat :=\n  match n with O => O | S m => S (S (twice m)) end.\n" +
+      "Definition four : nat := twice 2.\nLemma t : four = 4.\nProof.\n  reflexivity.\nQed.\n"
+    assertEquals(ProofRules.notAllowedInLemmas(ProofFile(NodeId("Lemmas"), model)), Nil)
+    assertEquals(ProofRules.notAllowed(ProofFile(NodeId("free"), model)).map(_._2),
+      List(NotAllowed.Command("Fixpoint"), NotAllowed.Command("Definition")))
+    assertEquals(ProofRules.notAllowedInLemmas(ProofFile(NodeId("Lemmas"), "Ltac t := auto.\n")).map(_._2),
+      List(NotAllowed.Command("Ltac")))
+  }
+
   test("the shared lemmas import no lemmas") {
     val lemmas = ProofFile(NodeId("Lemmas"),
       "Require Export Proofs.Crm.Lemmas.\nLemma t : True.\nProof.\n  auto.\nQed.\n")

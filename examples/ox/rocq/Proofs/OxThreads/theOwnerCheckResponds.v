@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.assertOnOwnerThread`'s tree: given its turn, it asks for the current thread, which is
     responded to, reads the herd's owner, and returns or throws. *)
@@ -12,10 +13,10 @@ Proof.
   intros history [N C] Hproceeds Hcurrent Hmade h who from [Hbegun _].
   assert (calledBy history (Invocation_mk L.ThreadHerd_assertOnOwnerThread [h]) who from)
     as Hcalled by (left; exact Hbegun).
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "assertOnOwnerThread" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.assertOnOwnerThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   pose proof (proceeds_moves _ _ _ (Hproceeds h who from (or_intror Hbegun))) as Hmoves.
-  refine (method_leads _ C (Member "ox.internal.ThreadHerd" "assertOnOwnerThread" ":scala.Unit") Hcall Hh eq_refl
+  refine (method_leads _ C ThreadHerd.assertOnOwnerThread Hcall Hh eq_refl
     Hmoves _).
   intros args Hargs Hpassed. apply vals_none in Hargs as ->.
   lstep. intros wc ys Hwc Hqc Hys Hmk. apply args_none in Hys as ->.

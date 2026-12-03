@@ -68,7 +68,6 @@ object RocqNames:
   /** What a statement of the code read names of the library, each by the module it is in (`Computes.computed`):
     * the modules are loaded, not imported (`RocqProject`).
     */
-  private def ofCode: List[String] = List("Code.Computes.computed", "Code.Computes.p_nil", "Code.Computes.p_cons",
-    "Code.Computes.among_all", "Code.Computes.calls_of", "Code.Computes.vals", "Code.Conforms.run",
-    "Scala.Tree.Member") ++ List("Z", "string", "prop", "unit", "list", "option", "pair").map(r =>
-    s"Code.Reading.r_$r")
+  private def ofCode: List[String] = List("Code.Computes.computed", "Code.Computes.among_all",
+    "Code.Computes.calls_of", "Code.Computes.vals", "Scala.Tree.Member") ++
+    List("Z", "string", "prop", "unit", "list", "option", "pair").map(r => s"Code.Reading.r_$r")

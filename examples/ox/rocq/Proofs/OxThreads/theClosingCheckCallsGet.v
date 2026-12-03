@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.assertNotShuttingDown`'s tree, gone through whole: it reads the herd's flag, asks it
     with `get`, and returns or throws. *)
@@ -11,10 +12,10 @@ Lemma theClosingCheckCallsGet_Proofs_complete : theClosingCheckCallsGet_Obl_comp
 Proof.
   intros history [N C] Hmade h from inner w (who & Hbegun & Hmakes).
   pose proof (begun_is_called _ _ _ _ Hbegun) as Hcalled.
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "assertNotShuttingDown" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.assertNotShuttingDown C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   pose proof (makes_direct Hmakes) as Hdirect. revert inner Hmakes. revert w Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "assertNotShuttingDown" ":scala.Unit") Hcall Hh
+  refine (method_meets _ C ThreadHerd.assertNotShuttingDown Hcall Hh
     eq_refl _).
   intros args k Hargs _. apply vals_none in Hargs as ->.
   (* the flag is read, and asked *)

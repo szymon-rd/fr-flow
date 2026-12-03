@@ -17,7 +17,12 @@ object CodeModules:
       raw(l, l.layout.code, together(l, us))
 
   /** The module of the code's functions, in A-normal form (`core.anf.Normalize`). */
-  private def functions(l: Lowering): ModuleName = l.layout.codeUnit("Functions")
+  def functions(l: Lowering): ModuleName = l.layout.codeUnit("Functions")
+
+  /** The names that module gives the classes and the methods of the code read. */
+  def names(l: Lowering): CodeNames = l.resolved.theory.code.read match
+    case Nil => CodeNames(Nil)
+    case us  => CodeNames.ofCode(Normalize(us.map(_.tree)))
 
   private def raw(l: Lowering, name: ModuleName, text: String): ProverModule =
     ProverModule(name, Nil, Preamble.generated, Names.path(l.kb.value), Nil, List(Decl.Rocq(text)))

@@ -72,7 +72,7 @@ object Required:
       val (c, computed) = ofCode(r, n, all, among.nonEmpty)
       val fixed = Fixed.of(r, (n :: hyps).flatMap(Constrained.of(r.theory, _)) ++ c.standsFor.keys) ++
         among.map(_ -> Substitute.Among)
-      val code = (c.standsFor -- computed).view.mapValues(Substitute.Code(_)).toMap ++ fixed
+      val code = (c.standsFor -- computed).collect { case (s, Some(d)) => s -> Substitute.Code(d) } ++ fixed
       val parts = r.theory.refinement.parts(n).toSet
       val assumed = hyps.map(h => if !parts(h) then Hyp.of(h)
         else Hyp(Hyp.of(h).name, Prop.ClaimOf(h, code.filter((s, _) => fixed.contains(s) || mentions(r, h, s)))))
@@ -96,7 +96,8 @@ object Required:
 
   /** Whose results meet the node, in words: each define's, and of a member the code read computes, that code's. */
   private def met(n: NodeId, c: Callees, computed: List[SymbolName]): String =
-    c.standsFor.toList.map((s, d) => if computed.contains(s) then s"the code read for ${s.value}" else d.value) match
+    c.standsFor.toList.map((s, d) =>
+      d.filterNot(_ => computed.contains(s)).fold(s"the code read for ${s.value}")(_.value)) match
       case Nil => s"${n.value} holds"
       case of  => s"Every result of ${of.mkString(" and ")} meets ${n.value}"
 

@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `forkCancellable`'s code. It makes a future, a flag and a semaphore, asks the scope for its herd,
     which gives the herd the scope holds, and calls `startThread` on that herd. If one of the three throws, so does
@@ -12,7 +13,7 @@ Lemma forkCancellableStartsAThread_Proofs_complete : forkCancellableStartsAThrea
 Proof.
   intros heldIn history [N C] Hherd code s c from fork to Hdone.
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-  { exfalso. exact (module_not_atomic C "ox.fork$package$" "forkCancellable"
+  { exfalso. exact (module_not_atomic C fork_package_.class "forkCancellable"
       "1,scala.Function0,ox.OxUnsupervised:ox.CancellableFork" Hat ltac:(vm_compute; reflexivity) eq_refl
       ltac:(vm_compute; reflexivity)). }
   assert (forall k, direct c from (history k) ->
@@ -21,7 +22,7 @@ Proof.
       L.ThreadHerd_startThread [heldIn L.OxError_herd s; run]) c from a) /\
       completedBy history (Invocation_mk L.ThreadHerd_startThread
         [heldIn L.OxError_herd s; run]) c a (Response_Returned Value_Unit_) b) as Hall.
-  { refine (module_meets _ C "ox.fork$package$" "forkCancellable"
+  { refine (module_meets _ C fork_package_.class "forkCancellable"
       "1,scala.Function0,ox.OxUnsupervised:ox.CancellableFork" Hcall ltac:(vm_compute; reflexivity) eq_refl eq_refl
       ltac:(vm_compute; reflexivity) _).
     intros args k Hargs Hpassed.

@@ -5,6 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 Require FrFlow.Scala.Jdk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of the two things that make a herd. A call of the constructor first makes the object, and what it
     returns at the end is that object. The scope's `apply` makes a herd in place, and the scope it returns holds
@@ -15,11 +16,11 @@ Proof.
   destruct (Hconstructed h w Hcalled) as [(taking & c & from & to & Hto & Hdone) |
     (supervisor & errorMode & parent & locals & s & from & to & [[Hto [c Hdone]] <-])].
   - destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hbegun] [sp Hend]]].
-    { destruct (constructor_not_atomic C "ox.internal.ThreadHerd"
+    { destruct (constructor_not_atomic C ThreadHerd.class
         "java.util.concurrent.ThreadFactory:ox.internal.ThreadHerd" Hat ltac:(vm_compute; reflexivity) eq_refl). }
     assert (forall k, direct c from (history k) -> forall sp, history k = Event_Respond c from (Response_Returned h) sp ->
-      exists m b ins hs, m < k /\ history m = Event_Make b ins h "ox.internal.ThreadHerd" hs) as Hall.
-    { refine (constructor_meets _ C "ox.internal.ThreadHerd"
+      exists m b ins hs, m < k /\ history m = Event_Make b ins h ThreadHerd.class hs) as Hall.
+    { refine (constructor_meets _ C ThreadHerd.class
         "java.util.concurrent.ThreadFactory:ox.internal.ThreadHerd" Hbegun ltac:(vm_compute; reflexivity) eq_refl _).
       intros args k Hargs Hpassed.
       inversion Hpassed as [| pf vfactory psf vsf Hfactory Hrest]; subst. inversion Hrest; subst. typed Hfactory.
@@ -35,14 +36,14 @@ Proof.
     destruct (Hall (to - 1) ltac:(rewrite Hend; cbn; auto) sp Hend) as (m & b & ins & hs & Hm & Hmade).
     exists m, b, ins, hs. split; [lia | exact Hmade].
   - destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-    { exfalso. exact (module_not_atomic C "ox.OxError$" "apply"
+    { exfalso. exact (module_not_atomic C OxError_.class "apply"
         "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hat ltac:(vm_compute; reflexivity)
         eq_refl ltac:(vm_compute; reflexivity)). }
     assert (forall k, direct c from (history k) ->
       forall sp, history k = Event_Respond c from (Response_Returned s) sp ->
       exists m b ins hs, m < k /\
-        history m = Event_Make b ins (heldIn L.OxError_herd s) "ox.internal.ThreadHerd" hs) as Hall.
-    { refine (module_meets _ C "ox.OxError$" "apply"
+        history m = Event_Make b ins (heldIn L.OxError_herd s) ThreadHerd.class hs) as Hall.
+    { refine (module_meets _ C OxError_.class "apply"
         "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hcall ltac:(vm_compute; reflexivity)
         eq_refl eq_refl ltac:(vm_compute; reflexivity) _).
       intros args k Hargs Hpassed.

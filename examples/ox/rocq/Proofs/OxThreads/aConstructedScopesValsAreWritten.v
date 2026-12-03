@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of what making a scope runs, gone through to its end: the call of the constructor makes the object
     itself, and writes each field it marks before it marks the next; what it returns at the end is that object.
@@ -14,15 +15,15 @@ Proof.
     field by_ inside later [Hfield Hlater].
   revert by_ inside later Hlater.
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside0 Hbegun] [sp Hend]]].
-  { destruct (constructor_not_atomic C "ox.OxError"
+  { destruct (constructor_not_atomic C OxError.class
       "2,ox.internal.ThreadHerd,java.util.concurrent.atomic.AtomicReference,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError"
       Hat ltac:(vm_compute; reflexivity) eq_refl). }
   assert (forall k, direct c from (history k) ->
     forall sp, history k = Event_Respond c from (Response_Returned s) sp ->
-    (exists m hs, history m = Event_Make c (Some from) s "ox.OxError" hs) /\
+    (exists m hs, history m = Event_Make c (Some from) s OxError.class hs) /\
     forall m f, m < k -> history m = Event_Mark c (Some from) s f ->
       exists k' v, m < k' /\ k' < k /\ history k' = Event_Write c (Some from) s f v) as Hall.
-  { refine (constructor_meets _ C "ox.OxError"
+  { refine (constructor_meets _ C OxError.class
       "2,ox.internal.ThreadHerd,java.util.concurrent.atomic.AtomicReference,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError"
       Hbegun ltac:(vm_compute; reflexivity) eq_refl _).
     intros args k Hargs Hpassed.
@@ -51,8 +52,8 @@ Proof.
         exists k', v; split; [lia | split; [lia | exact W]] end ]. }
   destruct (Hall (to - 1) ltac:(rewrite Hend; cbn; auto) sp Hend) as [Hmade Hmarks].
   intros by_ inside later Hlater. assert (to - 1 < later) as Hlt by lia.
-  exact (made_then_settled history N s "ox.OxError" c from (to - 1) _ sp field C Hmade Hend
-    (fun x Hx => constructor_over C "ox.OxError"
+  exact (made_then_settled history N s OxError.class c from (to - 1) _ sp field C Hmade Hend
+    (fun x Hx => constructor_over C OxError.class
       "2,ox.internal.ThreadHerd,java.util.concurrent.atomic.AtomicReference,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError"
       Hbegun ltac:(vm_compute; reflexivity) eq_refl Hend Hx)
     Hmarks (fun b i x Ha => Hassigned s field b i x (conj Hfield Ha)) by_ inside later Hlt).

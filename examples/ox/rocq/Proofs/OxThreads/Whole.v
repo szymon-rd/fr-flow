@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia Classical PropExtensionality.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Code.Witness.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** An execution of the code in which things happen: one thread (reference 0) makes a herd (2) with a factory (1),
     and closes it. The herd's constructor (the call made at the moment 0) writes its four fields: the factory,
@@ -15,7 +16,7 @@ Lemma made_and_closed_runs :
     [ Event_Invoke (Value_Reference 0) None (Invocation_mk
         L.ThreadHerd_new
         [Value_Reference 1]);
-      Event_Make (Value_Reference 0) (Some 0) (Value_Reference 2) "ox.internal.ThreadHerd"
+      Event_Make (Value_Reference 0) (Some 0) (Value_Reference 2) ThreadHerd.class
         [Held_mk L.ThreadHerd_threadFactory Value_Null;
          Held_mk L.ThreadHerd_herdOwner Value_Null;
          Held_mk L.ThreadHerd_shutdownInProgress Value_Null;
@@ -71,7 +72,7 @@ Lemma made_and_closed_runs :
 Proof.
   match goal with |- Code_runs (history_of ?l) => set (events := l) end.
   pose (N := naming_of
-    [(0, VTid 0%nat); (1, vext "java.util.concurrent.ThreadFactory" 0); (2, vref "ox.internal.ThreadHerd" 0);
+    [(0, VTid 0%nat); (1, vext "java.util.concurrent.ThreadFactory" 0); (2, vref ThreadHerd.class 0);
      (3, vext "java.util.concurrent.atomic.AtomicBoolean" 1);
      (4, vext "java.util.concurrent.ConcurrentHashMap$KeySetView" 2);
      (5, vref "<var>:scala.collection.immutable.Set" 1); (6, vref "<var>:java.lang.InterruptedException" 2);

@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `unsupervised`'s code, and of the code of the function it writes. Where the call hands a function
     to `scopedWithCapability`, that function is one written there: applied to the scope, given its turn, it
@@ -14,11 +15,11 @@ Proof.
   pose proof (Hproceeds locals code c from s g k m (conj (conj Hcalled Hmakes) Happ)) as Hmoves.
   apply proceeds_moves in Hmoves.
   destruct Hcalled as [[inside Hcall] | (a0 & ins & sp & Hat)].
-  2: { exfalso. exact (module_not_atomic C "ox.unsupervised$package$" "unsupervised"
+  2: { exfalso. exact (module_not_atomic C unsupervised_package_.class "unsupervised"
       "1,ox.ForkLocalMap,scala.Function1:java.lang.Object" Hat ltac:(vm_compute; reflexivity) eq_refl
       ltac:(vm_compute; reflexivity)). }
   destruct Hmakes as [Hinvk | (rk & spk & Hatk)].
-  2: { exfalso. exact (module_not_atomic C "ox.unsupervised$package$" "scopedWithCapability"
+  2: { exfalso. exact (module_not_atomic C unsupervised_package_.class "scopedWithCapability"
       "1,ox.Ox,scala.Function1:java.lang.Object" Hatk ltac:(vm_compute; reflexivity) eq_refl
       ltac:(vm_compute; reflexivity)). }
   assert (forall w, direct c from (history w) ->
@@ -27,7 +28,7 @@ Proof.
     forall m, from < m -> calledBy history (Invocation_mk L.Function_apply [g; s]) c m ->
     moves history c m -> codeEndsIn history code s c from ->
     begun history (Invocation_mk L.Function_apply [g; s]) c m /\ exists to, overBy history c m to) as Hall.
-  { refine (module_meets _ C "ox.unsupervised$package$" "unsupervised"
+  { refine (module_meets _ C unsupervised_package_.class "unsupervised"
       "1,ox.ForkLocalMap,scala.Function1:java.lang.Object" Hcall ltac:(vm_compute; reflexivity) eq_refl eq_refl
       ltac:(vm_compute; reflexivity) _).
     intros args w Hargs Hpassed.

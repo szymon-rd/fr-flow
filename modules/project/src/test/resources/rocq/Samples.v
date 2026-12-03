@@ -1,4 +1,4 @@
-(** Functions: 56. Not normalised: 0. *)
+(** Functions: 50. Not normalised: 0. *)
 
 From Stdlib Require Import String List ZArith.
 Require Import FrFlow.Jvm.Machine.
@@ -844,130 +844,6 @@ Definition m_Scenarios_ordering_50 : func :=
        (Op (PNew "frflow.project.rocq.samples.Edges" [] false []))
      (Op (PCallMethod (Member "frflow.project.rocq.samples.Edges" "ordering" ":scala.Int") (AVar "on_1") []))).
 
-Definition init_Sorting__new_51 : func :=
-  Func []
-    (Return (AVal VUnit)).
-
-Definition m_Sorting__writeReplace_52 : func :=
-  Func []
-    (Op (PCallExtern (Member "scala.runtime.ModuleSerializationProxy" "<init>" "java.lang.Class:scala.runtime.ModuleSerializationProxy") (AVal VUnit) [] [(AVal (VObj (ClassOf "frflow.project.rocq.samples.Sorting")))])).
-
-Definition init_Sorter_new_53 : func :=
-  Func []
-    (Return (AVal VUnit)).
-
-Definition init_MergeSort_new_54 : func :=
-  Func []
-    (Bind "_"
-       (Op (PInit "frflow.project.rocq.samples.Sorting$.Sorter" (AVar "this") []))
-     (Return (AVal VUnit))).
-
-Definition m_MergeSort_sort_55 : func :=
-  Func ["numbers_1"]
-    (Bind "test_3"
-       (Bind "on_2"
-          (Op (PCallExtern (Member "scala.collection.immutable.List" "length" ":scala.Int") (AVar "numbers_1") [] []))
-        (Op (PCallExtern (Member "scala.Int" "<" "scala.Int:scala.Boolean") (AVar "on_2") [] [(AVal (vint (2)%Z))])))
-     (If (AVar "test_3")
-        (Return (AVar "numbers_1"))
-        (Bind "_2__12"
-           (Bind "matched_6"
-              (Bind "arg_5"
-                 (Bind "on_4"
-                    (Op (PCallExtern (Member "scala.collection.immutable.List" "length" ":scala.Int") (AVar "numbers_1") [] []))
-                  (Op (PCallExtern (Member "scala.Int" "/" "scala.Int:scala.Int") (AVar "on_4") [] [(AVal (vint (2)%Z))])))
-               (Op (PCallExtern (Member "scala.collection.immutable.List" "splitAt" "scala.Int:scala.Tuple2") (AVar "numbers_1") [] [(AVar "arg_5")])))
-            (Join "next_7"
-               (Op (PMatchError))
-             (Bind "extracted_9"
-                (Bind "on_8"
-                   (Op (PCallExtern (Member "scala" "Tuple2" "") (AVal VUnit) [] []))
-                 (Op (PCallExtern (Member "scala.Tuple2$" "unapply" "2,scala.Tuple2:scala.Option") (AVar "on_8") [(TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))]); (TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))])] [(AVar "matched_6")])))
-              (Unapply 2 (AVar "extracted_9") ["part_10"; "part_11"]
-                 (Return (AVar "matched_6"))
-                 (Jump "next_7")))))
-         (Bind "left_13"
-            (Op (PCallExtern (Member "scala.Tuple2" "_1" "") (AVar "_2__12") [] []))
-          (Bind "right_14"
-             (Op (PCallExtern (Member "scala.Tuple2" "_2" "") (AVar "_2__12") [] []))
-           (Bind "arg_15"
-              (Op (PCallMethod (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "sort" "scala.collection.immutable.List:scala.collection.immutable.List") (AVar "this") [(AVar "left_13")]))
-            (Bind "arg_16"
-               (Op (PCallMethod (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "sort" "scala.collection.immutable.List:scala.collection.immutable.List") (AVar "this") [(AVar "right_14")]))
-             (Op (PCallMethod (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "merge" "scala.collection.immutable.List,scala.collection.immutable.List:scala.collection.immutable.List") (AVar "this") [(AVar "arg_15"); (AVar "arg_16")]))))))))).
-
-Definition m_MergeSort_merge_56 : func :=
-  Func ["left_1"; "right_2"]
-    (Bind "matched_4"
-       (Bind "on_3"
-          (Op (PCallExtern (Member "scala" "Tuple2" "") (AVal VUnit) [] []))
-        (Op (PCallExtern (Member "scala.Tuple2$" "apply" "2,java.lang.Object,java.lang.Object:scala.Tuple2") (AVar "on_3") [(TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))]); (TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))])] [(AVar "left_1"); (AVar "right_2")])))
-     (Join "next_5"
-        (Join "next_6"
-           (Join "next_7"
-              (Op (PMatchError))
-            (Bind "extracted_9"
-               (Bind "on_8"
-                  (Op (PCallExtern (Member "scala" "Tuple2" "") (AVal VUnit) [] []))
-                (Op (PCallExtern (Member "scala.Tuple2$" "unapply" "2,scala.Tuple2:scala.Option") (AVar "on_8") [(TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))]); (TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))])] [(AVar "matched_4")])))
-             (Unapply 2 (AVar "extracted_9") ["part_10"; "part_11"]
-                (Bind "is_12"
-                   (Op (PInstanceOf (AVar "part_10") (TyApp (TyRef "scala.collection.immutable.::") [(TyRef "scala.math.BigInt")])))
-                 (If (AVar "is_12")
-                    (Bind "extracted_14"
-                       (Bind "on_13"
-                          (Op (PCallExtern (Member "scala.package$" "::" "") (AVal VUnit) [] []))
-                        (Op (PCallExtern (Member "scala.collection.immutable.::$" "unapply" "1,scala.collection.immutable.:::scala.Option") (AVar "on_13") [(TyRef "scala.math.BigInt")] [(AVar "part_10")])))
-                     (Unapply 2 (AVar "extracted_14") ["part_15"; "part_16"]
-                        (Bind "is_17"
-                           (Op (PInstanceOf (AVar "part_11") (TyApp (TyRef "scala.collection.immutable.::") [(TyRef "scala.math.BigInt")])))
-                         (If (AVar "is_17")
-                            (Bind "extracted_19"
-                               (Bind "on_18"
-                                  (Op (PCallExtern (Member "scala.package$" "::" "") (AVal VUnit) [] []))
-                                (Op (PCallExtern (Member "scala.collection.immutable.::$" "unapply" "1,scala.collection.immutable.:::scala.Option") (AVar "on_18") [(TyRef "scala.math.BigInt")] [(AVar "part_11")])))
-                             (Unapply 2 (AVar "extracted_19") ["part_20"; "part_21"]
-                                (Bind "test_22"
-                                   (Op (PCallExtern (Member "scala.math.Ordered" "<=" "java.lang.Object:scala.Boolean") (AVar "part_15") [] [(AVar "part_20")]))
-                                 (If (AVar "test_22")
-                                    (Bind "on_23"
-                                       (Op (PCallMethod (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "merge" "scala.collection.immutable.List,scala.collection.immutable.List:scala.collection.immutable.List") (AVar "this") [(AVar "part_16"); (AVar "right_2")]))
-                                     (Op (PCallExtern (Member "scala.collection.immutable.List" "::" "1,java.lang.Object:scala.collection.immutable.List") (AVar "on_23") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))] [(AVar "part_15")])))
-                                    (Bind "on_24"
-                                       (Op (PCallMethod (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "merge" "scala.collection.immutable.List,scala.collection.immutable.List:scala.collection.immutable.List") (AVar "this") [(AVar "left_1"); (AVar "part_21")]))
-                                     (Op (PCallExtern (Member "scala.collection.immutable.List" "::" "1,java.lang.Object:scala.collection.immutable.List") (AVar "on_24") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))] [(AVar "part_20")])))))
-                                (Jump "next_7")))
-                            (Jump "next_7")))
-                        (Jump "next_7")))
-                    (Jump "next_7")))
-                (Jump "next_7"))))
-         (Bind "extracted_26"
-            (Bind "on_25"
-               (Op (PCallExtern (Member "scala" "Tuple2" "") (AVal VUnit) [] []))
-             (Op (PCallExtern (Member "scala.Tuple2$" "unapply" "2,scala.Tuple2:scala.Option") (AVar "on_25") [(TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))]); (TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))])] [(AVar "matched_4")])))
-          (Unapply 2 (AVar "extracted_26") ["part_27"; "part_28"]
-             (Bind "same_29"
-                (Op (PCallExtern (Member "scala.package$" "Nil" "") (AVal VUnit) [] []))
-              (Bind "is_30"
-                 (Op (PEq (AVar "part_28") (AVar "same_29")))
-               (If (AVar "is_30")
-                  (Return (AVar "left_1"))
-                  (Jump "next_6"))))
-             (Jump "next_6"))))
-      (Bind "extracted_32"
-         (Bind "on_31"
-            (Op (PCallExtern (Member "scala" "Tuple2" "") (AVal VUnit) [] []))
-          (Op (PCallExtern (Member "scala.Tuple2$" "unapply" "2,scala.Tuple2:scala.Option") (AVar "on_31") [(TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))]); (TyApp (TyRef "scala.collection.immutable.List") [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))])] [(AVar "matched_4")])))
-       (Unapply 2 (AVar "extracted_32") ["part_33"; "part_34"]
-          (Bind "same_35"
-             (Op (PCallExtern (Member "scala.package$" "Nil" "") (AVal VUnit) [] []))
-           (Bind "is_36"
-              (Op (PEq (AVar "part_33") (AVar "same_35")))
-            (If (AVar "is_36")
-               (Return (AVar "right_2"))
-               (Jump "next_5"))))
-          (Jump "next_5"))))).
-
 Module Account.
   Definition class : string := "frflow.project.rocq.samples.Account".
   Definition withdraw : sym := Member class "withdraw" "scala.Int:scala.Boolean".
@@ -1042,22 +918,7 @@ Module Scenarios.
   Definition ordering : sym := Member class "ordering" ":scala.Int".
 End Scenarios.
 
-Module Sorting_.
-  Definition class : string := "frflow.project.rocq.samples.Sorting$".
-  Definition writeReplace : sym := Member class "writeReplace" ":java.lang.Object".
-End Sorting_.
-
-Module Sorter.
-  Definition class : string := "frflow.project.rocq.samples.Sorting$.Sorter".
-End Sorter.
-
-Module MergeSort.
-  Definition class : string := "frflow.project.rocq.samples.Sorting$.MergeSort".
-  Definition sort : sym := Member class "sort" "scala.collection.immutable.List:scala.collection.immutable.List".
-  Definition merge : sym := Member class "merge" "scala.collection.immutable.List,scala.collection.immutable.List:scala.collection.immutable.List".
-End MergeSort.
-
-#[global] Hint Unfold Account.class Account.deposit Account.refusals Account.total Account.withdraw Bank.class Bank.drain Bank.drainAtMost Bank.transfer Cell.add Cell.add_2 Cell.class Cell.eq Cell.held__ Cell.ne Counter.class Counter.current Counter.increment Counter.sumTo Edges.cells Edges.class Edges.keep Edges.looping Edges.mark Edges.ordering Edges.overloads Edges.pick Edges.receiver MergeSort.class MergeSort.merge MergeSort.sort Numbers.class Numbers.countUp Numbers.either Numbers.gcd Numbers.larger Numbers.largest Numbers.power Numbers.signOf Numbers.triangle Pair.bump Pair.class Pair.same Scenarios.banking Scenarios.class Scenarios.computing Scenarios.counters Scenarios.draining Scenarios.edges Scenarios.naming Scenarios.ordering Scenarios.sharing Scenarios.wrapping Sorter.class Sorting_.class Sorting_.writeReplace : frflow_code.
+#[global] Hint Unfold Account.class Account.deposit Account.refusals Account.total Account.withdraw Bank.class Bank.drain Bank.drainAtMost Bank.transfer Cell.add Cell.add_2 Cell.class Cell.eq Cell.held__ Cell.ne Counter.class Counter.current Counter.increment Counter.sumTo Edges.cells Edges.class Edges.keep Edges.looping Edges.mark Edges.ordering Edges.overloads Edges.pick Edges.receiver Numbers.class Numbers.countUp Numbers.either Numbers.gcd Numbers.larger Numbers.largest Numbers.power Numbers.signOf Numbers.triangle Pair.bump Pair.class Pair.same Scenarios.banking Scenarios.class Scenarios.computing Scenarios.counters Scenarios.draining Scenarios.edges Scenarios.naming Scenarios.ordering Scenarios.sharing Scenarios.wrapping : frflow_code.
 
 Definition Code_functions : functions := Functions
   [(Account.withdraw, m_Account_withdraw_2);
@@ -1101,10 +962,7 @@ Definition Code_functions : functions := Functions
    (Scenarios.wrapping, m_Scenarios_wrapping_47);
    (Scenarios.edges, m_Scenarios_edges_48);
    (Scenarios.naming, m_Scenarios_naming_49);
-   (Scenarios.ordering, m_Scenarios_ordering_50);
-   (Sorting_.writeReplace, m_Sorting__writeReplace_52);
-   (MergeSort.sort, m_MergeSort_sort_55);
-   (MergeSort.merge, m_MergeSort_merge_56)]
+   (Scenarios.ordering, m_Scenarios_ordering_50)]
   [(Account.class, init_Account_new_1);
    (Bank.class, init_Bank_new_6);
    (Cell.class, init_Cell_new_10);
@@ -1112,10 +970,7 @@ Definition Code_functions : functions := Functions
    (Edges.class, init_Edges_new_20);
    (Numbers.class, init_Numbers_new_29);
    (Pair.class, init_Pair_new_38);
-   (Scenarios.class, init_Scenarios_new_41);
-   (Sorting_.class, init_Sorting__new_51);
-   (Sorter.class, init_Sorter_new_53);
-   (MergeSort.class, init_MergeSort_new_54)]
+   (Scenarios.class, init_Scenarios_new_41)]
   []
   []
   [].
@@ -1132,21 +987,7 @@ Definition Code_outside : list (sym * list bool) :=
    ((Member "scala.Int" "*" "scala.Int:scala.Int"), []);
    ((Member "scala.Int" "!=" "scala.Int:scala.Boolean"), []);
    ((Member "scala.Int" "<=" "scala.Int:scala.Boolean"), []);
-   ((Member "scala.Boolean" "unary_!" ":scala.Boolean"), []);
-   ((Member "scala.runtime.ModuleSerializationProxy" "<init>" "java.lang.Class:scala.runtime.ModuleSerializationProxy"), []);
-   ((Member "scala.collection.immutable.List" "length" ":scala.Int"), []);
-   ((Member "scala.Int" "/" "scala.Int:scala.Int"), []);
-   ((Member "scala.collection.immutable.List" "splitAt" "scala.Int:scala.Tuple2"), []);
-   ((Member "scala" "Tuple2" ""), []);
-   ((Member "scala.Tuple2$" "unapply" "2,scala.Tuple2:scala.Option"), []);
-   ((Member "scala.Tuple2" "_1" ""), []);
-   ((Member "scala.Tuple2" "_2" ""), []);
-   ((Member "scala.Tuple2$" "apply" "2,java.lang.Object,java.lang.Object:scala.Tuple2"), []);
-   ((Member "scala.package$" "::" ""), []);
-   ((Member "scala.collection.immutable.::$" "unapply" "1,scala.collection.immutable.:::scala.Option"), []);
-   ((Member "scala.math.Ordered" "<=" "java.lang.Object:scala.Boolean"), []);
-   ((Member "scala.collection.immutable.List" "::" "1,java.lang.Object:scala.collection.immutable.List"), []);
-   ((Member "scala.package$" "Nil" ""), [])].
+   ((Member "scala.Boolean" "unary_!" ":scala.Boolean"), [])].
 
 Lemma Code_outside_agrees : forallb (fun taken => Prims.takes (fst taken) (snd taken)) Code_outside = true.
 Proof. vm_compute. reflexivity. Qed.

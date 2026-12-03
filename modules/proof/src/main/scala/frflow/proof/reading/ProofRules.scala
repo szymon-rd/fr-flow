@@ -14,6 +14,11 @@ object ProofRules:
   val AllowedAxioms: Set[String] = Set("classic", "constructive_definite_description",
     "propositional_extensionality", "functional_extensionality_dep")
   val AllowedCommands: Set[String] = Set("Require", "From", "Lemma", "Theorem", "Proof.", "Proof", "Qed.")
+  /** What the shared lemmas may hold beside: functions written by hand that lemmas speak of (a model of a
+    * method, proven there to be what the code read computes). No generated statement mentions one, so none is
+    * taken on trust.
+    */
+  val AllowedInLemmas: Set[String] = Set("Definition", "Fixpoint")
   /** Only what states things: the domain, the nodes' specs, what is asked of the theory as a whole, FrFlow's
     * library, Rocq's own, the shared lemmas; and, for a claim of code read from its TASTy, the code's trees and
     * FrFlow's library of what they mean and of what an execution of them is.
@@ -31,20 +36,25 @@ object ProofRules:
 
   private def prefix(f: ProofFile): String = s"${f.node.value}_Proofs_"
 
-  def notAllowed(f: ProofFile): List[(Int, NotAllowed)] =
-    RocqSource.code(f.source).linesIterator.zipWithIndex.toList.flatMap((l, i) => onLine(l).map(i + 1 -> _))
+  def notAllowed(f: ProofFile): List[(Int, NotAllowed)] = notAllowed(f, AllowedCommands)
 
-  /** The shared lemmas (`Proofs/<Model>/Lemmas.v`): a proof file's rules, and no import of lemmas. */
+  private def notAllowed(f: ProofFile, commands: Set[String]): List[(Int, NotAllowed)] =
+    RocqSource.code(f.source).linesIterator.zipWithIndex.toList.flatMap((l, i) =>
+      onLine(l, commands).map(i + 1 -> _))
+
+  /** The shared lemmas (`Proofs/<Model>/Lemmas.v`): a proof file's rules, with functions written by hand, and
+    * no import of lemmas.
+    */
   def notAllowedInLemmas(f: ProofFile): List[(Int, NotAllowed)] =
-    notAllowed(f).filterNot(_._2.isInstanceOf[NotAllowed.Import]) ++
+    notAllowed(f, AllowedCommands ++ AllowedInLemmas).filterNot(_._2.isInstanceOf[NotAllowed.Import]) ++
       RocqSource.code(f.source).linesIterator.zipWithIndex.toList.flatMap((l, i) => imports(l).flatMap(m =>
         if Lemmas.matches(m) then Some(i + 1 -> NotAllowed.LemmaImport(m))
         else Option.unless(AllowedImports.matches(m))(i + 1 -> NotAllowed.Import(m))))
 
   private val Lemmas: Regex = """Proofs\.\w+\.Lemmas""".r
 
-  private def onLine(l: String): List[NotAllowed] =
-    command(l).toList ++ Words.collect { case (re, na) if re.findFirstIn(l).isDefined => na } ++
+  private def onLine(l: String, commands: Set[String]): List[NotAllowed] =
+    command(l, commands).toList ++ Words.collect { case (re, na) if re.findFirstIn(l).isDefined => na } ++
       imports(l).filterNot(AllowedImports.matches).map(NotAllowed.Import(_))
 
   private val Words: List[(Regex, NotAllowed)] = List(
@@ -58,7 +68,7 @@ object ProofRules:
         Option(m.group(1)).fold(n)(from => s"$from.$n")))
 
   /** An unindented line starts an allowed sentence, a bullet or a brace. */
-  private def command(l: String): Option[NotAllowed] =
+  private def command(l: String, commands: Set[String]): Option[NotAllowed] =
     val word = l.takeWhile(!_.isWhitespace)
     val starts = l.nonEmpty && !l.head.isWhitespace && !"-+*{}".contains(l.head)
-    Option.when(starts && !AllowedCommands(word))(NotAllowed.Command(word))
+    Option.when(starts && !commands(word))(NotAllowed.Command(word))

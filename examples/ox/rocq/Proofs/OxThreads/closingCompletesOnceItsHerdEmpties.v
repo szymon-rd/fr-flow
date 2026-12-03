@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.interruptAllAndJoinUntilCompleted`'s tree. Given its turn, the call checks its caller,
     sets the flag and loops; each call it makes is responded to. Once the flag is set adding stops, so each
@@ -16,7 +17,7 @@ Lemma closingCompletesOnceItsHerdEmpties_Proofs_complete : closingCompletesOnceI
 Proof.
   intros heldIn history elements flag [N C] Htraversals Hstops Hends Hcheck Hsetresp Hemptyresp Hfinds Hproceeds Hatomic
     Hconstructed Hmade Hfields h from [Hcalled Hempties].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r0 & inside & Hh & Hcall).
   split; [exists inside; exact Hcall |].
   assert (moves history (heldIn L.ThreadHerd_herdOwner h) from) as Hmoves.
@@ -24,7 +25,7 @@ Proof.
   assert (calledOn history h L.ThreadHerd_interruptAllAndJoinUntilCompleted from) as Hon
     by (unfold calledOn; eauto 14).
   pose proof (Hconstructed h from ltac:(do 4 left; right; exact Hon)) as Hcons.
-  refine (method_leads _ C (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit")
+  refine (method_leads _ C ThreadHerd.interruptAllAndJoinUntilCompleted
     Hcall Hh eq_refl Hmoves _).
   intros args Hargs Hpassed. apply vals_none in Hargs as ->.
   (* the owner check is responded to *)

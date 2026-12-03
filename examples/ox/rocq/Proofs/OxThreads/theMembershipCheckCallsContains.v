@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.isOwnerOrHerdThread`'s tree, gone through whole: it reads the herd's owner and
     compares it with the thread; if they differ it reads the herd's set and asks whether it contains the thread. *)
@@ -11,10 +12,10 @@ Lemma theMembershipCheckCallsContains_Proofs_complete : theMembershipCheckCallsC
 Proof.
   intros history [N C] Hmade h t from inner w (who & Hbegun & Hmakes).
   pose proof (begun_is_called _ _ _ _ Hbegun) as Hcalled.
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "isOwnerOrHerdThread" "java.lang.Thread:scala.Boolean") C
+  destruct (method_begun ThreadHerd.isOwnerOrHerdThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   pose proof (makes_direct Hmakes) as Hdirect. revert inner Hmakes. revert w Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "isOwnerOrHerdThread" "java.lang.Thread:scala.Boolean")
+  refine (method_meets _ C ThreadHerd.isOwnerOrHerdThread
     Hcall Hh eq_refl _).
   intros args k Hargs Hpassed. apply vals_one in Hargs as (vt & -> & _).
   inversion Hpassed as [| pt vt' pst vst Hthread _]; subst. typed Hthread.

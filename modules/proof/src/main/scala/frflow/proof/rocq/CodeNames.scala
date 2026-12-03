@@ -1,6 +1,6 @@
 package frflow.proof.rocq
 
-import frflow.core.anf.{AnfFunction, FunctionKind, Plain, Sym}
+import frflow.core.anf.{AnfFunction, Code, FunctionKind, OutsideCalls, Plain, Sym}
 
 /** A name for each class of the code and each of its methods, so that a statement and the table of functions name
   * them as the Scala does, not by the texts the JVM knows them by: a Rocq module by the class, holding `class`
@@ -32,6 +32,9 @@ object CodeNames:
     "then", "using", "where", "with", "Prop", "Set", "Type", "SProp", "Axiom", "CoFixpoint", "Definition",
     "Fixpoint", "Hypothesis", "Parameter", "Theorem", "Variable", "List", "String", "Ascii", "Nat", "Z", "N",
     "Pos", "Bool", "Option", "Lia", "Anf", "Prims", "Tree", "Value", "Table")
+
+  /** The names of a code's classes and methods, as its module of functions gives them. */
+  def ofCode(code: Code): CodeNames = of(code(OutsideCalls).functions)
 
   def of(functions: List[AnfFunction[?]]): CodeNames =
     val owners = functions.map(_.kind).collect {

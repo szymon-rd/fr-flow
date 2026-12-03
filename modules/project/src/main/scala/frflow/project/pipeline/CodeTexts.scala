@@ -21,7 +21,7 @@ object CodeTexts:
 
   private def coded(t: Theory, c: Code): String = c match
     case Code.Proven(d)       => proven(t, d)
-    case Code.Computed(_, _, d) => proven(t, d)
+    case c @ Code.Computed(m, _, _) => c.proven.fold(s"proven, the code read for ${m.owner}.${m.name}")(proven(t, _))
     case Code.Tested(runs, _) => s"Scala, ${runs.written.value}"
     case Code.Valued(v)       => s"the value ${Rows.shown(v)}"
     case Code.Provided        => "provided where the code runs"

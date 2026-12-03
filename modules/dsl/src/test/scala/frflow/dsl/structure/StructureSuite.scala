@@ -1,9 +1,10 @@
 package frflow.dsl.structure
 
-import frflow.core.code.Code
+import frflow.core.code.{Code, Effect}
 import frflow.core.name.SymbolName
 import frflow.core.ty.Ty
 import frflow.dsl.lifted.NotRead
+import frflow.dsl.lifted.steps.StructureType
 import frflow.dsl.compiled.steps.ClassSyntax
 import frflow.dsl.compiled.steps.ClassSyntax.lifted
 import scala.annotation.experimental
@@ -55,10 +56,18 @@ import scala.annotation.experimental
     assert(made.nonEmpty, "a class made where it is lifted is no longer read")
   }
 
-  test("a class is read from its TASTy as the model is built: Scala the reader does not read is said with its place") {
-    val refused = intercept[NotRead](ClassSyntax.compiled(lifted[Unread.Looping]))
+  test("a class is read from its TASTy as the model is built: a type the reader does not read is said with its place") {
+    val refused = intercept[NotRead](ClassSyntax.compiled(lifted[Unread.Dated]))
     assert(refused.getMessage.contains("Unread.scala:"), refused.getMessage)
-    assert(refused.getMessage.contains("lifted code cannot hold"), refused.getMessage)
+  }
+
+  test("a member whose body no define holds has no code: it is its method of the code read, run by the class") {
+    val read = ClassSyntax.compiled(lifted[Unread.Looping])
+    assertEquals(read.code.keySet, Set.empty[String])
+    val upTo = read.ran.methods("upTo")
+    assertEquals((upTo.name, upTo.effect), ("upTo", Effect.Changes))
+    assertEquals(read.ran.onJvm(upTo)(List(StructureType.Held("Counter", List(BigInt(1))), BigInt(3))),
+      (BigInt(3), StructureType.Held("Counter", List(BigInt(3)))))
   }
 
   test("a trait no member changes, no `caps.Mutable`, is declared, lifted and held as any structure") {

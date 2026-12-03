@@ -67,6 +67,6 @@ object RootImplModule:
   private def code(l: Lowering): Map[SymbolName, Substitute] =
     val t = l.resolved.theory
     t.code.attached.keys.toList.filterNot(computed(l).contains).flatMap(s =>
-      Callees.ofDefinition(t, s).flatMap(_.standsFor.get(s)).map(s -> Substitute.Code(_))).toMap ++
+      Callees.ofDefinition(t, s).flatMap(_.standsFor.get(s).flatten).map(s -> Substitute.Code(_))).toMap ++
       Fixed.of(l.resolved, t.code.attached.keys) ++
       Among.among(t, t.code.attached.keys.toList).map(_ -> Substitute.Among)

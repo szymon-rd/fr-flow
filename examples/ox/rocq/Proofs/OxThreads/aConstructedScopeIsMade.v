@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of what making a scope runs: the call of the constructor first makes the object, and what it returns
     at the end is that object. *)
@@ -11,12 +12,12 @@ Lemma aConstructedScopeIsMade_Proofs_complete : aConstructedScopeIsMade_Obl_comp
 Proof.
   intros history [N C] s w (x & x1 & x2 & x3 & x4 & x5 & c & from & to & Hto & Hdone).
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hbegun] [sp Hend]]].
-  { destruct (constructor_not_atomic C "ox.OxError"
+  { destruct (constructor_not_atomic C OxError.class
       "2,ox.internal.ThreadHerd,java.util.concurrent.atomic.AtomicReference,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError"
       Hat ltac:(vm_compute; reflexivity) eq_refl). }
   assert (forall k, direct c from (history k) -> forall sp, history k = Event_Respond c from (Response_Returned s) sp ->
-    exists m b ins hs, m < k /\ history m = Event_Make b ins s "ox.OxError" hs) as Hall.
-  { refine (constructor_meets _ C "ox.OxError"
+    exists m b ins hs, m < k /\ history m = Event_Make b ins s OxError.class hs) as Hall.
+  { refine (constructor_meets _ C OxError.class
       "2,ox.internal.ThreadHerd,java.util.concurrent.atomic.AtomicReference,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError"
       Hbegun ltac:(vm_compute; reflexivity) eq_refl _).
     intros args k Hargs Hpassed.

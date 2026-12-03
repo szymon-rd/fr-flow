@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `unsupervised`'s code, gone through whole: it reads the thread's scope, makes a scope with it as
     parent, and calls `scopedWithCapability` with the scope made; what that gives, it gives. The call that made
@@ -13,7 +14,7 @@ Proof.
   intros history [N C] c s from to (supervisor & errorMode & parent & locals & code & ended & a & b &
     [[Hdone Hmakes] Hmade]).
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-  { exfalso. exact (module_not_atomic C "ox.unsupervised$package$" "unsupervised"
+  { exfalso. exact (module_not_atomic C unsupervised_package_.class "unsupervised"
       "1,ox.ForkLocalMap,scala.Function1:java.lang.Object" Hat ltac:(vm_compute; reflexivity) eq_refl
       ltac:(vm_compute; reflexivity)). }
   assert (forall k, direct c from (history k) ->
@@ -29,10 +30,10 @@ Proof.
       destruct (Z_lt_le_dec a k) as [Hlt | Hge]; [exact Hlt | exfalso].
       assert (a = k \/ k < a) as [-> | Hlater] by lia.
       - destruct Hmakes as [E | (? & ? & E)]; rewrite Hrr in E; discriminate E.
-      - exact (module_over C "ox.unsupervised$package$" "unsupervised"
+      - exact (module_over C unsupervised_package_.class "unsupervised"
           "1,ox.ForkLocalMap,scala.Function1:java.lang.Object" Hcall ltac:(vm_compute; reflexivity) eq_refl eq_refl
           ltac:(vm_compute; reflexivity) Hrr Hlater (makes_direct Hmakes)). }
-    refine (module_meets _ C "ox.unsupervised$package$" "unsupervised"
+    refine (module_meets _ C unsupervised_package_.class "unsupervised"
       "1,ox.ForkLocalMap,scala.Function1:java.lang.Object" Hcall ltac:(vm_compute; reflexivity) eq_refl eq_refl
       ltac:(vm_compute; reflexivity) _).
     intros args k Hargs Hpassed.

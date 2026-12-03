@@ -2,6 +2,7 @@ Require Export FrFlowGen.OxThreads.Domain.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** ** Calls of the herd's methods in an execution of the code *)
 
@@ -43,14 +44,14 @@ Lemma assertOnOwnerThread_returns {heldIn} {history : Z -> Event} {N h r inside 
   (forall c from response to, completedBy history
     (Invocation_mk L.Thread_currentThread []) c from response to ->
     response = Response_Returned c) ->
-  names N h (vref "ox.internal.ThreadHerd" r) ->
+  names N h (vref ThreadHerd.class r) ->
   history w1 = Event_Invoke (heldIn L.ThreadHerd_herdOwner h) inside
     (Invocation_mk L.ThreadHerd_assertOnOwnerThread [h]) ->
   forall w, direct (heldIn L.ThreadHerd_herdOwner h) w1 (history w) -> forall y sp,
     history w = Event_Respond (heldIn L.ThreadHerd_herdOwner h) w1 (Response_Threw y) sp -> False.
 Proof.
   intros C Howner Hcurrent Hh Hcall.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "assertOnOwnerThread" ":scala.Unit") Hcall Hh
+  refine (method_meets _ C ThreadHerd.assertOnOwnerThread Hcall Hh
     eq_refl _).
   intros args k Hargs _. apply vals_none in Hargs as ->.
   (* Thread.currentThread(): the owner *)
@@ -67,14 +68,14 @@ Qed.
 (** Proven of `ThreadHerd.isOwnerOrHerdThread`'s tree: what a call of it returns is a truth value. *)
 Lemma isOwnerOrHerdThread_returns {history : Z -> Event} {N h r t c inside w1} :
   conforms Code_table Code_classes N history ->
-  names N h (vref "ox.internal.ThreadHerd" r) ->
+  names N h (vref ThreadHerd.class r) ->
   history w1 = Event_Invoke c inside
     (Invocation_mk L.ThreadHerd_isOwnerOrHerdThread [h; t]) ->
   forall w, direct c w1 (history w) -> forall resp sp x,
     history w = Event_Respond c w1 resp sp -> gives N resp (inr x) -> exists b, x = VBool b.
 Proof.
   intros C Hh Hcall.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "isOwnerOrHerdThread" "java.lang.Thread:scala.Boolean")
+  refine (method_meets _ C ThreadHerd.isOwnerOrHerdThread
     Hcall Hh eq_refl _).
   intros args k Hargs Hpassed. apply vals_one in Hargs as (vt & -> & _).
   inversion Hpassed as [| pt vt' pst vst Hthread _]; subst. typed Hthread.

@@ -4,12 +4,13 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.assertNotShuttingDown`'s tree: it reads the herd's flag and throws if it is set, so a
     call of it that returns has read the flag unset. *)
 Lemma assertNotShuttingDown_returns {heldIn} {history : Z -> Event} {N h r c inside w1} :
   conforms Code_table Code_classes N history -> aHerdKeepsItsFields_claim heldIn history ->
-  names N h (vref "ox.internal.ThreadHerd" r) ->
+  names N h (vref ThreadHerd.class r) ->
   history w1 = Event_Invoke c inside (Invocation_mk L.ThreadHerd_assertNotShuttingDown [h]) ->
   forall w, direct c w1 (history w) -> forall v sp, history w = Event_Respond c w1 (Response_Returned v) sp ->
     exists a b, (w1 <= a /\ b <= w) /\ exists who, completedBy history
@@ -17,7 +18,7 @@ Lemma assertNotShuttingDown_returns {heldIn} {history : Z -> Event} {N h r c ins
         [heldIn L.ThreadHerd_shutdownInProgress h]) who a (Response_Returned (Value_Bool_ False)) b.
 Proof.
   intros C Hfields Hh Hcall.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "assertNotShuttingDown" ":scala.Unit") Hcall Hh
+  refine (method_meets _ C ThreadHerd.assertNotShuttingDown Hcall Hh
     eq_refl _).
   intros args k Hargs _. apply vals_none in Hargs as ->.
   (* the flag is read *)
@@ -36,7 +37,7 @@ Qed.
 Lemma startThreadReadsTheFlagUnset_Proofs_complete : startThreadReadsTheFlagUnset_Obl_complete.
 Proof.
   intros heldIn history [N C] Hmade Hfields h code c t from w [Hcalled Hthen].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   assert (forall k, direct c from (history k) ->
     (exists s t, itselfMakes history (Invocation_mk
@@ -46,7 +47,7 @@ Proof.
       (Invocation_mk L.AtomicBoolean_get
         [heldIn L.ThreadHerd_shutdownInProgress h]) who a (Response_Returned (Value_Bool_ False)) b)
     as Hall.
-  { refine (method_meets _ C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh
+  { refine (method_meets _ C ThreadHerd.startThread Hcall Hh
       eq_refl _).
     intros args k Hargs _. apply vals_one in Hargs as (vcode & -> & _).
     (* assertNotShuttingDown is called *)

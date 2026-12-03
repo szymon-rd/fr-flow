@@ -5,6 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 Require FrFlow.Scala.Jdk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of the two things that make a herd, each gone through to its end: a call of the constructor, and the
     scope's `apply`, which makes a herd in place. Each makes the herd itself, and writes each field it marks
@@ -17,14 +18,14 @@ Proof.
   destruct Hready as [(taking & c & from & to & Hto & Hdone) |
     (supervisor & errorMode & parent & locals & s & from & to & [[Hto [c Hdone]] <-])].
   - destruct Hdone as [[(ins & sp & Hat) _] | [[inside0 Hbegun] [sp Hend]]].
-    { destruct (constructor_not_atomic C "ox.internal.ThreadHerd"
+    { destruct (constructor_not_atomic C ThreadHerd.class
         "java.util.concurrent.ThreadFactory:ox.internal.ThreadHerd" Hat ltac:(vm_compute; reflexivity) eq_refl). }
     assert (forall k, direct c from (history k) ->
       forall sp, history k = Event_Respond c from (Response_Returned h) sp ->
-      (exists m hs, history m = Event_Make c (Some from) h "ox.internal.ThreadHerd" hs) /\
+      (exists m hs, history m = Event_Make c (Some from) h ThreadHerd.class hs) /\
       forall m f, m < k -> history m = Event_Mark c (Some from) h f ->
         exists k' v, m < k' /\ k' < k /\ history k' = Event_Write c (Some from) h f v) as Hall.
-    { refine (constructor_meets _ C "ox.internal.ThreadHerd"
+    { refine (constructor_meets _ C ThreadHerd.class
         "java.util.concurrent.ThreadFactory:ox.internal.ThreadHerd" Hbegun ltac:(vm_compute; reflexivity) eq_refl _).
       intros args k Hargs Hpassed.
       inversion Hpassed as [| pf vfactory psf vsf Hfactory Hrest]; subst. inversion Hrest; subst. typed Hfactory.
@@ -52,22 +53,22 @@ Proof.
           exists k', v; split; [lia | split; [lia | exact W]] end ]. }
     destruct (Hall (to - 1) ltac:(rewrite Hend; cbn; auto) sp Hend) as [Hmade Hmarks].
     intros by_ inside later Hlater. assert (to - 1 < later) as Hlt by lia.
-    exact (made_then_settled history N h "ox.internal.ThreadHerd" c from (to - 1) _ sp field C Hmade Hend
-      (fun x Hx => constructor_over C "ox.internal.ThreadHerd"
+    exact (made_then_settled history N h ThreadHerd.class c from (to - 1) _ sp field C Hmade Hend
+      (fun x Hx => constructor_over C ThreadHerd.class
         "java.util.concurrent.ThreadFactory:ox.internal.ThreadHerd" Hbegun ltac:(vm_compute; reflexivity) eq_refl
         Hend Hx)
       Hmarks (fun b i x Ha => Hassigned h field b i x (conj Hfield Ha)) by_ inside later Hlt).
   - destruct Hdone as [[(ins & sp & Hat) _] | [[inside0 Hcall] [sp Hend]]].
-    { exfalso. exact (module_not_atomic C "ox.OxError$" "apply"
+    { exfalso. exact (module_not_atomic C OxError_.class "apply"
         "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hat ltac:(vm_compute; reflexivity)
         eq_refl ltac:(vm_compute; reflexivity)). }
     set (h := heldIn L.OxError_herd s) in *.
     assert (forall k, direct c from (history k) ->
       forall sp, history k = Event_Respond c from (Response_Returned s) sp ->
-      (exists m hs, history m = Event_Make c (Some from) h "ox.internal.ThreadHerd" hs) /\
+      (exists m hs, history m = Event_Make c (Some from) h ThreadHerd.class hs) /\
       forall m f, m < k -> history m = Event_Mark c (Some from) h f ->
         exists k' v, m < k' /\ k' < k /\ history k' = Event_Write c (Some from) h f v) as Hall.
-    { refine (module_meets _ C "ox.OxError$" "apply"
+    { refine (module_meets _ C OxError_.class "apply"
         "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hcall ltac:(vm_compute; reflexivity)
         eq_refl eq_refl ltac:(vm_compute; reflexivity) _).
       intros args k Hargs Hpassed.
@@ -119,8 +120,8 @@ Proof.
           exists k', v; split; [lia | split; [lia | exact W]] end ]. }
     destruct (Hall (to - 1) ltac:(rewrite Hend; cbn; auto) sp Hend) as [Hmade Hmarks].
     intros by_ inside later Hlater. assert (to - 1 < later) as Hlt by lia.
-    exact (made_then_settled history N h "ox.internal.ThreadHerd" c from (to - 1) _ sp field C Hmade Hend
-      (fun x Hx => module_over C "ox.OxError$" "apply"
+    exact (made_then_settled history N h ThreadHerd.class c from (to - 1) _ sp field C Hmade Hend
+      (fun x Hx => module_over C OxError_.class "apply"
         "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hcall ltac:(vm_compute; reflexivity)
         eq_refl eq_refl ltac:(vm_compute; reflexivity) Hend Hx)
       Hmarks (fun b i x Ha => Hassigned h field b i x (conj Hfield Ha)) by_ inside later Hlt).

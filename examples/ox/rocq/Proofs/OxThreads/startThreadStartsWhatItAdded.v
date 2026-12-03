@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.startThread`'s tree. A call that is seen to add a thread has got there: each call it
     made before was responded to. The call that adds is responded to in time, and the thread that runs
@@ -11,15 +12,15 @@ Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow
 Lemma startThreadStartsWhatItAdded_Proofs_complete : startThreadStartsWhatItAdded_Obl_complete.
 Proof.
   intros heldIn history [N C] Honce Hproceeds Hmade h code c t from a added b [[Hcalled Hadds] Hadded].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   assert (moves history c from) as Hmoves.
   { apply proceeds_moves. apply (Hproceeds h c from). do 5 left. exists code, inside. exact Hcall. }
   pose proof (makes_direct Hadds) as Hdir.
   assert (from + 1 <= a) as Hahead.
-  { destruct (method_steps C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl) as (_ & _ & _ & _ & Hlater & _).
+  { destruct (method_steps C ThreadHerd.startThread Hcall Hh eq_refl) as (_ & _ & _ & _ & Hlater & _).
     pose proof (Hlater a Hdir). lia. }
-  refine (method_leads _ C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl Hmoves _).
+  refine (method_leads _ C ThreadHerd.startThread Hcall Hh eq_refl Hmoves _).
   intros args Hargs Hpassed. apply vals_one in Hargs as (vcode & -> & _).
   inversion Hpassed as [| p v ps vs Hp _]; subst. lazy in Hp. destruct Hp as (body & sc0 & ->).
   leads_head.
@@ -35,7 +36,7 @@ Proof.
   all: try (lstep_rule; intros w9 r9 Hw9 Hq9 He9 Hg9; exfalso;
     pose proof (ahead_quiet Hq9 Hahead Hdir) as Hle9;
     assert (a <> w9) as Hne9 by (intros ->; destruct Hadds as [E | (? & ? & E)]; rewrite He9 in E; discriminate E);
-    exact (method_over C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl He9 (w := a) ltac:(lia) Hdir)).
+    exact (method_over C ThreadHerd.startThread Hcall Hh eq_refl He9 (w := a) ltac:(lia) Hdir)).
   (* the check of the tree of scopes, the same *)
   lstep_rule. intros w2 ys2 Hw2 Hq2 Hys2 Hinv2.
   assert (w2 + 1 <= a) as Ha2.
@@ -48,7 +49,7 @@ Proof.
   all: try (lstep_rule; intros w9 r9 Hw9 Hq9 He9 Hg9; exfalso;
     pose proof (ahead_quiet Hq9 Hahead Hdir) as Hle9;
     assert (a <> w9) as Hne9 by (intros ->; destruct Hadds as [E | (? & ? & E)]; rewrite He9 in E; discriminate E);
-    exact (method_over C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl He9 (w := a) ltac:(lia) Hdir)).
+    exact (method_over C ThreadHerd.startThread Hcall Hh eq_refl He9 (w := a) ltac:(lia) Hdir)).
   (* the factory is read *)
   lstep_rule. intros w3 v3 y3 Hw3 Hq3 Hy3 Hty3 Hread3.
   assert (w3 + 1 <= a) as Ha3.
@@ -67,7 +68,7 @@ Proof.
   all: try (lstep_rule; intros w9 r9 Hw9 Hq9 He9 Hg9; exfalso;
     pose proof (ahead_quiet Hq9 Hahead Hdir) as Hle9;
     assert (a <> w9) as Hne9 by (intros ->; destruct Hadds as [E | (? & ? & E)]; rewrite He9 in E; discriminate E);
-    exact (method_over C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl He9 (w := a) ltac:(lia) Hdir)).
+    exact (method_over C ThreadHerd.startThread Hcall Hh eq_refl He9 (w := a) ltac:(lia) Hdir)).
   (* the set is read *)
   lstep_rule. intros w5 v5 y5 Hw5 Hq5 Hy5 Hty5 Hread5.
   assert (w5 + 1 <= a) as Ha5.

@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.verifyCurrentThreadInScopeTree`'s tree, gone through whole: it asks for the current
     thread and for the scope of the thread; with no scope it asks the thread's name and throws; with one it
@@ -12,10 +13,10 @@ Lemma theTreeCheckCallsFour_Proofs_complete : theTreeCheckCallsFour_Obl_complete
 Proof.
   intros history [N C] Hmade h from inner w (who & Hbegun & Hmakes).
   pose proof (begun_is_called _ _ _ _ Hbegun) as Hcalled.
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "verifyCurrentThreadInScopeTree" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.verifyCurrentThreadInScopeTree C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   pose proof (makes_direct Hmakes) as Hdirect. revert inner Hmakes. revert w Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "verifyCurrentThreadInScopeTree" ":scala.Unit")
+  refine (method_meets _ C ThreadHerd.verifyCurrentThreadInScopeTree
     Hcall Hh eq_refl _).
   intros args k Hargs _. apply vals_none in Hargs as ->.
   (* Thread.currentThread() *)

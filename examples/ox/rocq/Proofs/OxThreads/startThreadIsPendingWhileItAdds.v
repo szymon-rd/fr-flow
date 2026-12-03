@@ -4,15 +4,16 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.startThread`'s tree: its response comes after the response to the add it made. So
     while that add is pending, the call has not responded. *)
 Lemma startThreadIsPendingWhileItAdds_Proofs_complete : startThreadIsPendingWhileItAdds_Obl_complete.
 Proof.
   intros heldIn history [N C] Hmade h code c t from a w [[Hcalled Hadds] (Haw & [ins Hbegun] & Hnotover)].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
-  destruct (method_steps C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh
+  destruct (method_steps C ThreadHerd.startThread Hcall Hh
     eq_refl) as (args0 & at_ & _ & _ & Hlater & _ & _).
   pose proof (Hlater a (makes_direct Hadds)) as Hfa.
   assert (ins = Some from) as -> by (destruct Hadds as [E | (? & ? & E)]; rewrite E in Hbegun; congruence).
@@ -22,7 +23,7 @@ Proof.
   { destruct (Z_lt_le_dec a k) as [H | H]; [exact H | exfalso]. destruct (Z.eq_dec a k) as [-> | Hne].
     - rewrite Hbegun in Hresp. discriminate Hresp.
     - assert (k < a) as Hka by lia.
-      exact (method_over C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh
+      exact (method_over C ThreadHerd.startThread Hcall Hh
         eq_refl Hresp Hka (makes_direct Hadds)). }
   apply (over_later history c a k w); [lia |].
   refine (method_meets
@@ -30,7 +31,7 @@ Proof.
       history a = Event_Invoke c (Some from) (Invocation_mk
         L.KeySetView_add [s; t]) ->
       overBy history c a k)
-    C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl _ k
+    C ThreadHerd.startThread Hcall Hh eq_refl _ k
     ltac:(rewrite Hresp; cbn; auto) resp sp Hresp _ t a Hak Hbegun).
   intros args k' Hargs _. apply vals_one in Hargs as (vcode & -> & _).
   (* the two checks; the factory is read, and asked for a thread; the set is read *)

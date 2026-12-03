@@ -19,7 +19,8 @@ object Stands:
       case Code.Valued(v) => s -> Substitute.Fixed(Constant(v, typeOf(r, s)))
       case Code.Among(_, _) if Among.of(r.theory, s).nonEmpty => s -> Substitute.Among
       case Code.Proven(_) | Code.Computed(_, _, _) =>
-        s -> Callees.ofDefinition(r.theory, s).flatMap(_.standsFor.get(s)).fold(Substitute.Nothing)(Substitute.Code(_))
+        s -> Callees.ofDefinition(r.theory, s).flatMap(_.standsFor.get(s).flatten)
+          .fold(Substitute.Nothing)(Substitute.Code(_))
     }).toMap
 
   private def typeOf(r: Resolved, s: SymbolName): Ty = r.theory.vocabulary.symbol(s).map(_.ty).collect {

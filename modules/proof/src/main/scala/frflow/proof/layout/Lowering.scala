@@ -42,7 +42,7 @@ final class Lowering(val resolved: Resolved, val table: TermTable, canonical: Bo
   /** The values provided where the code runs a statement mentions: what always holds of each is a hypothesis. */
   def provided(n: NodeId): List[(SymbolName, Ty)] = Reads.provided(resolved.theory, n)
   val props: LowerProp[LExpr] = LowerProp[LExpr](table, env, naming, LowerProp.Values(fromOutside,
-    s => resolved.theory.code.attached.get(s).exists(a => a.code.proven.nonEmpty || (a.code match
+    s => resolved.theory.code.attached.get(s).exists(a => a.code.coded || (a.code match
       case Code.Valued(_) | Code.Provided | Code.Among(_, _) => true
       case _                                                 => false)),
     s => Computes.of(resolved.theory, s).map(LowerComputes[LExpr](kb, naming)(_)).toList,

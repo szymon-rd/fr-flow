@@ -4,16 +4,17 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.interruptAllAndJoinUntilCompleted`'s tree: each of the two traversals a turn of its
     loop makes is given a function written there, which is no null. *)
 Lemma closingTraversesWithAFunction_Proofs_complete : closingTraversesWithAFunction_Obl_complete.
 Proof.
   intros heldIn history [N C] Hmade h f w (from & a & [[_ Hcalled] Hmakes]).
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   pose proof (makes_direct Hmakes) as Hdirect. revert f Hmakes. revert a Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit")
+  refine (method_meets _ C ThreadHerd.interruptAllAndJoinUntilCompleted
     Hcall Hh eq_refl _).
   intros args k Hargs _. apply vals_none in Hargs as ->.
   (* the check that the caller is the owner; the flag is read, and set; the two variables are made *)

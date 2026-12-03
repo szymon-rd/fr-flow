@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `forkUnsupervised`'s code. It makes a future, asks the scope for its herd, which gives the herd the
     scope holds, and calls `startThread` on that herd. If one of the three throws, so does the call. So a call
@@ -12,7 +13,7 @@ Lemma forkUnsupervisedStartsAThread_Proofs_complete : forkUnsupervisedStartsAThr
 Proof.
   intros heldIn history [N C] Hherd code s c from fork to Hdone.
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-  { exfalso. exact (module_not_atomic C "ox.fork$package$" "forkUnsupervised"
+  { exfalso. exact (module_not_atomic C fork_package_.class "forkUnsupervised"
       "1,scala.Function0,ox.OxUnsupervised:ox.UnsupervisedFork" Hat ltac:(vm_compute; reflexivity) eq_refl
       ltac:(vm_compute; reflexivity)). }
   assert (forall k, direct c from (history k) ->
@@ -21,7 +22,7 @@ Proof.
       L.ThreadHerd_startThread [heldIn L.OxError_herd s; run]) c from a) /\
       completedBy history (Invocation_mk L.ThreadHerd_startThread
         [heldIn L.OxError_herd s; run]) c a (Response_Returned Value_Unit_) b) as Hall.
-  { refine (module_meets _ C "ox.fork$package$" "forkUnsupervised"
+  { refine (module_meets _ C fork_package_.class "forkUnsupervised"
       "1,scala.Function0,ox.OxUnsupervised:ox.UnsupervisedFork" Hcall ltac:(vm_compute; reflexivity) eq_refl eq_refl
       ltac:(vm_compute; reflexivity) _).
     intros args k Hargs Hpassed.

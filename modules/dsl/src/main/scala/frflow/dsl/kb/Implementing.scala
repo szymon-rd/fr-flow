@@ -1,7 +1,7 @@
 package frflow.dsl.kb
 
 import cats.syntax.all.*
-import frflow.core.code.{Attachment, Code, Method}
+import frflow.core.code.{Attachment, Code, Evaluated, Method}
 import frflow.core.name.{RelPath, SymbolName}
 import frflow.core.ty.Ty
 import frflow.dsl.build.{Declarations, Deferred, Fault, Site}
@@ -24,15 +24,13 @@ object Implementing:
       val members = structure.members.map(m => structure.member(m.name) -> given_.code.get(m.name))
       val methods = structure.members.flatMap(m =>
         given_.ran.methods.get(m.name).map(structure.member(m.name).name -> _)).toMap
-      val among = structure.members.filter(_.changes).map(m =>
+      val among = structure.members.filter(m => m.changes && given_.code.contains(m.name)).map(m =>
         structure.among(m.name) -> given_.code.get(StructureCode.among(m.name)))
       val held = given_.held.map(h => h.word.asInstanceOf[Definition[Any]] -> Option(h.code))
       val holding = kb.holding(given_.held.map(h =>
         FrModel.Holding(structure.name, h.part, h.word.name, h.members)(h.word)))
       val coded = (members ++ among ++ held).foldLeft(holding) { case (k, (symbol, read)) =>
-        k.attachMember(symbol.name, declared(symbol, code(symbol, read, at).andThen(a =>
-          Deferred((given_.state.declares |+| symbol.notes.declares,
-            a.copy(code = computed(given_.ran, methods.get(symbol.name))(a.code))).validNec))))
+        k.attachMember(symbol.name, declared(symbol, member(given_, symbol -> read, methods.get(symbol.name), at)))
       }
       amongOthers(coded, structure, given_.held.flatMap(_.members), at)
     case _                                                                   =>
@@ -50,11 +48,25 @@ object Implementing:
         Attachment(Code.Among(member, if held.isEmpty then List(member) else held), at)).validNec)))
     }
 
+  /** What a word of the class is given: its define, as the method of the code read where it is a member's; of a
+    * member no define says (its body is beyond what a define holds), the method of the code read alone.
+    */
+  private def member(given_ : StructureCode[?], word: (Definition[?], Option[Definition[?]]),
+      method: Option[Method], at: RelPath): Deferred[Attachment] =
+    val (symbol, read) = word
+    val notes = given_.state.declares |+| symbol.notes.declares
+    (read, method) match
+      case (None, Some(m)) =>
+        val called = Evaluated.ByClass(given_.ran.onJvm(m))
+        Deferred((notes, Attachment(Code.Computed(m, given_.ran.units, called), at)).validNec)
+      case _               => code(symbol, read, at).andThen(a =>
+          Deferred((notes, a.copy(code = computed(given_.ran, method)(a.code))).validNec))
+
   /** A member's code as a method of the class's code read, evaluated by its define: of a word that is a member's,
     * not of one among other calls, nor of what the class holds.
     */
   private def computed(ran: StructureCode.Ran, method: Option[Method])(code: Code): Code = (code, method) match
-    case (Code.Proven(define), Some(m)) => Code.Computed(m, ran.units, define)
+    case (Code.Proven(define), Some(m)) => Code.Computed(m, ran.units, Evaluated.ByDefine(define))
     case _                              => code
 
   /** A structure provided where the code runs: each member's word provided, as a value is (`Code.Provided`). */

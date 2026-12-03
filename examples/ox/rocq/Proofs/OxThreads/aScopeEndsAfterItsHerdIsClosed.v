@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `scopedWithCapability`'s code. It reads the thread's scope, sets it to the scope it was given, and
     applies a function of its own; that function applies the code to the scope, and then, whatever the code
@@ -13,7 +14,7 @@ Lemma aScopeEndsAfterItsHerdIsClosed_Proofs_complete : aScopeEndsAfterItsHerdIsC
 Proof.
   intros heldIn history [N C] Hherd Hscope s code c from ended to Hdone.
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-  { exfalso. exact (module_not_atomic C "ox.unsupervised$package$" "scopedWithCapability"
+  { exfalso. exact (module_not_atomic C unsupervised_package_.class "scopedWithCapability"
       "1,ox.Ox,scala.Function1:java.lang.Object" Hat ltac:(vm_compute; reflexivity) eq_refl
       ltac:(vm_compute; reflexivity)). }
   assert (forall k, direct c from (history k) ->
@@ -21,7 +22,7 @@ Proof.
     exists a closed b, (from < a /\ b <= k) /\ completedBy history (Invocation_mk
       L.ThreadHerd_interruptAllAndJoinUntilCompleted [heldIn L.OxError_herd s])
       c a closed b) as Hall.
-  { refine (module_meets _ C "ox.unsupervised$package$" "scopedWithCapability"
+  { refine (module_meets _ C unsupervised_package_.class "scopedWithCapability"
       "1,ox.Ox,scala.Function1:java.lang.Object" Hcall ltac:(vm_compute; reflexivity) eq_refl eq_refl
       ltac:(vm_compute; reflexivity) _).
     intros args k Hargs Hpassed.

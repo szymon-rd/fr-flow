@@ -1,7 +1,7 @@
 package frflow.eval.run
 
 import frflow.core.analysis.resolution.Resolve
-import frflow.core.code.{Code, Impl, Values}
+import frflow.core.code.{Code, Evaluated, Impl, Values}
 import frflow.core.example.Given
 import frflow.core.expr.{Exprs, Lambda}
 import frflow.core.name.{DefName, NodeId, SymbolName}
@@ -9,7 +9,7 @@ import frflow.core.spec.Written
 import frflow.core.Theory
 import frflow.core.ty.Ty
 import frflow.core.vocab.SymbolType
-import frflow.eval.Fn
+import frflow.eval.{Fn, ScalaValue}
 import frflow.eval.term.Semantics
 
 /** The values code reads, made explicitly for the examples and the generated tests (there is no ambient scope): the
@@ -51,8 +51,14 @@ final class Wiring(semantics: Semantics, t: Theory):
   private def runs(d: SymbolName, code: Code): Option[Impl] = code match
     case Code.Valued(v) => typeOf(d).map(ty => Impl(0, _ => Fn.ref(semantics.literal(v, ty))))
     case Code.Provided | Code.Executing(_) | Code.Among(_, _) => None
+    case Code.Computed(_, _, Evaluated.ByClass(call))         =>
+      typeOf(d).collect { case Ty.FnOf(ins, _) => called(ins.size, call) }
     case other          =>
       other.scala.map(_.impl).orElse(other.proven.flatMap(t.vocabulary.define).map(x => proven(x.written)))
+
+  /** A member run by its class on the JVM, as a function of the state and the inputs. */
+  private def called(arity: Int, call: List[Any] => Any): Impl =
+    Impl(arity, _ => Fn.of[AnyRef](arity)(given_ => ScalaValue(call(given_.map(_.unwrap)))))
 
   private def held(g: Given): () => Any =
     val v = semantics.literal(g.value, typeOf(g.symbol).getOrElse(Ty.Unit)).unwrap

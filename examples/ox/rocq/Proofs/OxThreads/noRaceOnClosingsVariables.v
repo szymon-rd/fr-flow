@@ -2,6 +2,7 @@ Require Export FrFlowGen.OxThreads.noRaceOnClosingsVariables.Spec.
 Require Export Proofs.OxThreads.Lemmas.
 From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Scala.Tree FrFlow.Code.Conforms FrFlow.Rules.Walk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** What a call of closing itself makes, only the thread that called closing reads, marks and writes. So the
     thread that is writing such a variable, having marked it, is closing's caller, and so is a thread that reads,
@@ -11,7 +12,7 @@ Proof.
   intros history [N C] Hkeeps Hmade h c from made field [Hcalled Hcreates] by_ other inside w [Hwriting Haccess].
   assert (calledOn history h L.ThreadHerd_interruptAllAndJoinUntilCompleted from) as Hon
     by (unfold calledOn; eauto).
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
     (Hmade h from ltac:(do 4 left; right; exact Hon)) eq_refl Hcalled) as (r0 & inside0 & _ & Hcall0).
   assert (forall b m, touches history made b m -> b = c) as Honly.
   { intros b m Ht. apply (Hkeeps h c from made b m).

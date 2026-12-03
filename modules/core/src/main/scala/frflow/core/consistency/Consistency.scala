@@ -59,7 +59,7 @@ object Consistency:
     Callees.reaching(t, List(s)).filter(x => x != s && isOpen(t, x))
 
   private def isOpen(t: Theory, s: SymbolName): Boolean = t.vocabulary.symbol(s).nonEmpty &&
-    (Constrained.isDeclaration(t, s) || t.code.attached.get(s).forall(a => a.code.proven.isEmpty && !fixed(a.code)))
+    (Constrained.isDeclaration(t, s) || t.code.attached.get(s).forall(a => !a.code.coded && !fixed(a.code)))
 
   /** What a statement takes for every value code is given: the Definitions provided where the code runs, its own and
     * those the proven code standing in it reaches, through the code that code calls.
@@ -170,4 +170,4 @@ object Consistency:
   def opens(t: Theory, c: Written[Expr]): List[SymbolName] =
     val own = Exprs.mentions(c.value)
     (own |+| t.vocabulary.closure(own.defines).foldMap(d => Exprs.mentions(d.lambda.body))).symbols
-      .filter(s => t.vocabulary.symbol(s).nonEmpty && t.code.attached.get(s).forall(_.code.proven.isEmpty))
+      .filter(s => t.vocabulary.symbol(s).nonEmpty && t.code.attached.get(s).forall(!_.code.coded))

@@ -5,6 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
 Require FrFlow.Scala.Jdk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.interruptAllAndJoinUntilCompleted`'s tree, three deep. A function closing passes to
     a traversal, run by a thread that is given its turn, applies `interruptIfNeeded`, which is responded to: it
@@ -16,7 +17,7 @@ Proof.
   intros heldIn history [N C] Hinterrupts Hends Hjoinresp Hproceeds Happlyproceeds Hintresp Hsuppresp Hjoin Hmade
     h f x c k code made [[Htrav Haccept] Hmadetorun].
   pose proof Htrav as (from & a0 & [[Ha0 Hcalled] Hmakes]).
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r0 & inside & Hh & Hcall).
   (* what the walk takes of the call: it proceeds, and so does what it applies; what it applies leaves the
      thread interrupted; and a join of the thread is responded to once the thread has been interrupted *)
@@ -39,7 +40,7 @@ Proof.
   clear Hinterrupts Hends Hjoinresp Hproceeds Happlyproceeds Hmadetorun Htrav.
   revert x c k Ha0 Haccept Hmoves Happmoves Hleft Hjoined.
   pose proof (makes_direct Hmakes) as Hdirect. revert f Hmakes. revert a0 Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit")
+  refine (method_meets _ C ThreadHerd.interruptAllAndJoinUntilCompleted
     Hcall Hh eq_refl _).
   intros args k0 Hargs _. apply vals_none in Hargs as ->.
   (* up to the loop, and in a turn up to the first traversal *)

@@ -4,24 +4,25 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** A call of the code makes an event of its own only after it is made and before it responds: so the call of
     startThread that adds a thread is pending when it does. *)
 Lemma startThreadAddsWhileItRuns_Proofs_complete : startThreadAddsWhileItRuns_Obl_complete.
 Proof.
   intros heldIn history [N C] Hmade h code c t from w [Hcalled Hadds].
-  assert (exists r, names N h (vref "ox.internal.ThreadHerd" r)) as [r Hh].
+  assert (exists r, names N h (vref ThreadHerd.class r)) as [r Hh].
   { destruct (Hmade h from) as (m & b & ins & hs & _ & Hmk); [| exact (made_named C Hmk)].
     unfold calledOn. eauto 14. }
   destruct Hcalled as [[inside Hcall] | (a & inside & spawns & Hat)].
   2: { exfalso. exact (method_not_atomic C
-         (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hat Hh eq_refl). }
+         ThreadHerd.startThread Hat Hh eq_refl). }
   assert (direct c from (history w)) as Hdirect.
   { destruct Hadds as [E | (a & sp & E)]; rewrite E; cbn; auto. }
-  destruct (method_steps C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh
+  destruct (method_steps C ThreadHerd.startThread Hcall Hh
     eq_refl) as (args & at_ & _ & _ & Hlater & _ & _).
   exists from. split; [exact (Hlater _ Hdirect) |]. split; [exists inside; exact Hcall |].
   intros (k & a & sp & Hk & Hresp).
-  exact (method_over C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh
+  exact (method_over C ThreadHerd.startThread Hcall Hh
     eq_refl Hresp Hk Hdirect).
 Qed.

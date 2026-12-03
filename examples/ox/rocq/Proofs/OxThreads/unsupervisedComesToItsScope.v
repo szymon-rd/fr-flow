@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic FrFlow.Rules.Live.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `unsupervised`'s code, gone through in time. Given its turn, the call reads the thread's scope,
     which is responded to; it makes a scope with it as parent, which returns a scope in time; and it calls
@@ -12,11 +13,11 @@ Lemma unsupervisedComesToItsScope_Proofs_complete : unsupervisedComesToItsScope_
 Proof.
   intros history [N C] Hmaking Hproceeds Hscoperesp Hscope locals code c from Hcalled.
   destruct Hcalled as [[inside Hcall] | (a0 & ins & sp & Hat)].
-  2: { exfalso. exact (module_not_atomic C "ox.unsupervised$package$" "unsupervised"
+  2: { exfalso. exact (module_not_atomic C unsupervised_package_.class "unsupervised"
       "1,ox.ForkLocalMap,scala.Function1:java.lang.Object" Hat ltac:(vm_compute; reflexivity) eq_refl
       ltac:(vm_compute; reflexivity)). }
   pose proof (proceeds_moves _ _ _ (Hproceeds locals code c from (or_introl (ex_intro _ inside Hcall)))) as Hmoves.
-  refine (module_leads _ C "ox.unsupervised$package$" "unsupervised"
+  refine (module_leads _ C unsupervised_package_.class "unsupervised"
     "1,ox.ForkLocalMap,scala.Function1:java.lang.Object" Hcall ltac:(vm_compute; reflexivity) eq_refl eq_refl
     ltac:(vm_compute; reflexivity) Hmoves _).
   intros args Hargs Hpassed.

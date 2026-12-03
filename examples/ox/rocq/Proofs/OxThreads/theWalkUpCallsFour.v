@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.verifyCurrentThreadInScopeTree`'s tree, twice over. The function the check applies is
     the one written there, `doAssert`; a call of it, whoever makes it, asks the scope for its herd, the herd
@@ -13,12 +14,12 @@ Lemma theWalkUpCallsFour_Proofs_complete : theWalkUpCallsFour_Obl_complete.
 Proof.
   intros history [N C] Hmade g scope (h & who & scope0 & from & a & Hcalled & Hmakes) k2 inner w
     (c2 & (inside2 & Hcall2) & Hmakes2).
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "verifyCurrentThreadInScopeTree" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.verifyCurrentThreadInScopeTree C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   pose proof (makes_direct Hmakes2) as Hdirect2. revert inner Hmakes2. revert w Hdirect2.
   revert scope c2 k2 inside2 Hcall2.
   pose proof (makes_direct Hmakes) as Hdirect. revert g scope0 Hmakes. revert a Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "verifyCurrentThreadInScopeTree" ":scala.Unit")
+  refine (method_meets _ C ThreadHerd.verifyCurrentThreadInScopeTree
     Hcall Hh eq_refl _).
   intros args k Hargs _. apply vals_none in Hargs as ->.
   (* the current thread and its scope are asked for; with a scope, the check applies its function to it *)
@@ -50,7 +51,7 @@ Proof.
   assert (calledBy history (Invocation_mk
     L.ThreadHerd_isOwnerOrHerdThread [yherd; ythread]) c2 wm)
     as Hcalledm by (left; exists (Some k2); exact Hinvm).
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "isOwnerOrHerdThread" "java.lang.Thread:scala.Boolean") C
+  destruct (method_begun ThreadHerd.isOwnerOrHerdThread C
     (Hmade yherd wm ltac:(unfold calledOn; eauto 14)) eq_refl Hcalledm) as (rherd & insidem & Hyherd & Hcallm).
   destruct (isOwnerOrHerdThread_returns C Hyherd Hcallm wmd ltac:(rewrite Hrespm; cbn; auto) _ _ _
     Hrespm Hgivesm) as (bm & ->).

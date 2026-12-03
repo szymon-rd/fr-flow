@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.interruptAllAndJoinUntilCompleted`'s tree, three deep: each traversal is given a
     function written there; run, it applies `interruptIfNeeded`; run, that reads the threads interrupted so
@@ -12,11 +13,11 @@ Lemma whatClosingsFunctionsApplyReturns_Proofs_complete : whatClosingsFunctionsA
 Proof.
   intros heldIn history [N C] Hjoin Hinterrupt Hmade h f x c k g t a r b
     [[[(from & a0 & [[_ Hcalled] Hmakes]) Haccept] Happlies] Hdone].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r0 & inside & Hh & Hcall).
   revert x c k g t a r b Haccept Happlies Hdone.
   pose proof (makes_direct Hmakes) as Hdirect. revert f Hmakes. revert a0 Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit")
+  refine (method_meets _ C ThreadHerd.interruptAllAndJoinUntilCompleted
     Hcall Hh eq_refl _).
   intros args k0 Hargs _. apply vals_none in Hargs as ->.
   (* up to the loop, and in a turn up to the first traversal *)

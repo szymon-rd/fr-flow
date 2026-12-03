@@ -799,6 +799,14 @@ Ltac alone_assign := alone_here ltac:(fun T known t u => alone_assign_of T known
 Ltac alone_called_as lemma := alone_here ltac:(fun T known t u => alone_called_as_of T known t u lemma).
 Ltac among_called_as lemma := alone_here ltac:(fun T known t u => among_called_as_of T known t u lemma).
 
+(** An object of a class, whichever one it is. A statement about every object of a class takes one of these;
+    where a value is expected it stands for the reference to it. *)
+Record object (class : string) := Object { object_identity : nat }.
+Arguments object_identity {class} _.
+Definition object_value {class : string} (this : object class) : val := vref class (object_identity this).
+Coercion object_value : object >-> val.
+#[global] Hint Unfold object_value : frflow_code.
+
 (** ** A call that only computes
 
     Most methods a proof goes through start no thread and wait for none, and many change nothing. Of such a call

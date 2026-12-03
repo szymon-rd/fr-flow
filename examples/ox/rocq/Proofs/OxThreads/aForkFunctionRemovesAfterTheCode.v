@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.startThread`'s tree, twice over. The function it hands the factory is the one written
     there, `try t finally threads.remove(Thread.currentThread()).discard`. Run, that function first calls the
@@ -12,7 +13,7 @@ Lemma aForkFunctionRemovesAfterTheCode_Proofs_complete : aForkFunctionRemovesAft
 Proof.
   intros heldIn history [N C] Hmade h r c code x i w k
     [[[(code0 & c0 & from0 & m & [_ Hstart] & Hhand) Hrun] Hcode] Hrem].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from0 ltac:(unfold calledOn; eauto 14)) eq_refl Hstart) as (r0 & inside0 & Hh & Hcall0).
   revert c code x i w k Hrun Hcode Hrem.
   refine (method_meets
@@ -25,7 +26,7 @@ Proof.
         [heldIn L.ThreadHerd_threads h; x]) c i k ->
       w < k /\ ~ (w < k /\ begun history (Invocation_mk L.Function0_apply [code]) c w /\
         ~ overBy history c w k))
-    C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall0 Hh eq_refl _ m
+    C ThreadHerd.startThread Hcall0 Hh eq_refl _ m
     (makes_direct Hhand) _ r Hhand).
   intros args j Hargs Hpassed. apply vals_one in Hargs as (vcode & -> & _).
   (* what startThread is given by name is a function *)

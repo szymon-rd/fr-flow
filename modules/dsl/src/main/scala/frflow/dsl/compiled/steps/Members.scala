@@ -2,7 +2,7 @@ package frflow.dsl.compiled.steps
 
 import frflow.core.name.DefName
 import frflow.dsl.build.{AsWritten, Source, WrittenAt}
-import frflow.dsl.lifted.{FrSpec, Lifting}
+import frflow.dsl.lifted.{FrSpec, Lifting, NotRead}
 import frflow.dsl.lifted.steps.Among
 import frflow.dsl.term.RocqType
 import frflow.dsl.term.Term as DTerm
@@ -37,10 +37,15 @@ private[steps] final class Members(val steps: Steps, val state: FrSpec[Any]):
     Member(cls, member, method.fold(Nil)(_.termParamss.flatMap(_.params)),
       method.map(_.rhs.get).getOrElse(field(cls, member)), result)
 
-  def of(cls: Symbol, member: Symbol, result: TypeRepr): Defined[?] =
+  /** The member's code; none where its body is Scala a define does not hold (a method that calls itself, a list
+    * taken apart): its types are read all the same, and Scala they do not hold is refused.
+    */
+  def of(cls: Symbol, member: Symbol, result: TypeRepr): Option[Defined[?]] =
     val m = memberOf(cls, member, result)
     val out = if m.changes then steps.pair(m.gives, state).asInstanceOf[FrSpec[Any]] else m.gives
-    lifted(m, Shape("", (m.named, state) :: m.params, out))(xs => alone(m, xs.head, xs.tail, out))
+    val shape = Shape("", (m.named, state) :: m.params, out)
+    try Some(lifted(m, shape)(xs => alone(m, xs.head, xs.tail, out)))
+    catch case _: NotRead => None
 
   /** The member among other calls, where it changes the structure and has at most two inputs. */
   def among(cls: Symbol, member: Symbol, result: TypeRepr): Option[Defined[?]] =

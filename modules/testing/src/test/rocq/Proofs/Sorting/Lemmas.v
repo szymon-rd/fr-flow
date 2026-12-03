@@ -2,15 +2,81 @@ Require Export FrFlowGen.Sorting.Readings.
 Require Export FrFlowGen.Sorting.Code.
 Require Import FrFlowGen.Sorting.Code.Functions.
 Require Import FrFlow.Rules.Sequential.
-Require Import Proofs.Sorting.Model Proofs.Sorting.Int32.
+From Stdlib Require Import List ZArith Lia.
+
+(** The model: merge sort as Rocq functions, written by hand. Nothing is taken from it on trust:
+    `Lemmas_sort_runs` proves that `sort` is what the code's `sort` computes, and no generated statement
+    mentions it. *)
+
+(** Two lists as one: the lesser head first. *)
+Fixpoint merge (left : list Z) : list Z -> list Z :=
+  fix into (right : list Z) : list Z :=
+    match left, right with
+    | [], _ => right
+    | _, [] => left
+    | x :: xs, y :: ys => if (x <=? y)%Z then x :: merge xs right else y :: into ys
+    end.
+
+(** A list's length as the JVM counts it: a 32-bit integer. *)
+Definition length32 (xs : list Z) : Z := wrap 32 (Z.of_nat (length xs)).
+
+(** Where a list is split: half its length, by 32-bit division. *)
+Definition half (xs : list Z) : nat := Z.to_nat (wrap 32 (Z.quot (length32 xs) 2)).
+
+(** Merge sort, at most `depth` splits deep. *)
+Fixpoint sort_to (depth : nat) (xs : list Z) : list Z :=
+  match depth with
+  | O => xs
+  | S d =>
+      if (length32 xs <? 2)%Z then xs
+      else merge (sort_to d (firstn (half xs) xs)) (sort_to d (skipn (half xs) xs))
+  end.
+
+(** Merge sort: a list is split fewer times deep than it is long. *)
+Definition sort (xs : list Z) : list Z := sort_to (length xs) xs.
+
+(** What is used of the JVM's 32-bit integers (`Value.wrap 32`). *)
+
+(** A number a 32-bit integer holds is itself. *)
+Lemma Lemmas_int32_small z : (0 <= z < 2147483648)%Z -> wrap 32 z = z.
+Proof.
+  intros H. unfold wrap. change (2 ^ 32)%Z with 4294967296%Z. change (2 ^ (32 - 1))%Z with 2147483648%Z.
+  cbn zeta. rewrite Z.mod_small by lia. destruct (Z.ltb_spec z 2147483648); lia.
+Qed.
+
+Lemma Lemmas_int32_range z : (-2147483648 <= wrap 32 z < 2147483648)%Z.
+Proof.
+  unfold wrap. change (2 ^ 32)%Z with 4294967296%Z. change (2 ^ (32 - 1))%Z with 2147483648%Z. cbn zeta.
+  pose proof (Z.mod_pos_bound z 4294967296 ltac:(lia)).
+  destruct (Z.ltb_spec (z mod 4294967296) 2147483648); lia.
+Qed.
+
+(** A count that is positive as a 32-bit integer is no less than it. *)
+Lemma Lemmas_int32_below z : (0 <= z)%Z -> (0 < wrap 32 z)%Z -> (wrap 32 z <= z)%Z.
+Proof.
+  intros H. unfold wrap. change (2 ^ 32)%Z with 4294967296%Z. change (2 ^ (32 - 1))%Z with 2147483648%Z. cbn zeta.
+  pose proof (Z.mod_pos_bound z 4294967296 ltac:(lia)). pose proof (Z.mod_le z 4294967296 H ltac:(lia)).
+  destruct (Z.ltb_spec (z mod 4294967296) 2147483648); lia.
+Qed.
+
+(** Half of a count of two or more, by 32-bit division: at least one, and less than the count. *)
+Lemma Lemmas_int32_half (n : nat) :
+  (2 <= wrap 32 (Z.of_nat n))%Z ->
+  (1 <= Z.to_nat (wrap 32 (Z.quot (wrap 32 (Z.of_nat n)) 2)) < n)%nat.
+Proof.
+  intros H. pose proof (Lemmas_int32_range (Z.of_nat n)). pose proof (Lemmas_int32_below (Z.of_nat n) ltac:(lia) ltac:(lia)).
+  remember (wrap 32 (Z.of_nat n)) as len. rewrite Z.quot_div_nonneg by lia.
+  pose proof (Z.div_mod len 2 ltac:(lia)). pose proof (Z.mod_pos_bound len 2 ltac:(lia)).
+  rewrite Lemmas_int32_small by lia. lia.
+Qed.
 
 Lemma Lemmas_merge_cons x xs y ys :
   merge (x :: xs) (y :: ys) = if (x <=? y)%Z then x :: merge xs (y :: ys) else y :: merge (x :: xs) ys.
 Proof. reflexivity. Qed.
 
 (** `merge` gives what the model's `merge` gives, and changes nothing. *)
-Lemma Lemmas_merge place (left right : list Z) :
-  evaluates_to Code_run MergeSort.merge (vref MergeSort.class place)
+Lemma Lemmas_merge (sorter : object MergeSort.class) (left right : list Z) :
+  evaluates_to Code_run MergeSort.merge sorter
     [VList (map vbig left); VList (map vbig right)] (VList (map vbig (merge left right))).
 Proof.
   intros thread state. revert right. induction left as [| x xs IHleft]; intros right.
@@ -28,9 +94,9 @@ Proof.
 Qed.
 
 (** `sort` gives what the model's `sort_to` gives at any depth the list's length is within. *)
-Lemma Lemmas_sort place (depth : nat) (numbers : list Z) :
+Lemma Lemmas_sort (sorter : object MergeSort.class) (depth : nat) (numbers : list Z) :
   (length numbers <= depth)%nat ->
-  evaluates_to Code_run MergeSort.sort (vref MergeSort.class place)
+  evaluates_to Code_run MergeSort.sort sorter
     [VList (map vbig numbers)] (VList (map vbig (sort_to depth numbers))).
 Proof.
   revert numbers. induction depth as [| depth IH]; intros numbers Hdepth thread state.
@@ -50,7 +116,7 @@ Proof.
       alone_library (int_of (Z.quot len 2)); [reflexivity |].
       alone_run.
       assert (1 <= half numbers < length numbers)%nat as Hhalf
-        by (unfold half, length32; apply Int32_half; subst len; apply Z.ltb_ge in E; exact E).
+        by (unfold half, length32; apply Lemmas_int32_half; subst len; apply Z.ltb_ge in E; exact E).
       alone_library
         (pair (VList (map vbig (firstn (half numbers) numbers))) (VList (map vbig (skipn (half numbers) numbers))));
         [subst given len; rewrite <- firstn_map, <- skipn_map; reflexivity |].
@@ -83,23 +149,20 @@ Proof. induction xs as [| x xs IH]; [reflexivity |]. cbn [map]. apply read_all_c
 
 (** `sort` computes the model's `sort`: every call ends, with what the function gives of the list given. *)
 Lemma Lemmas_sort_runs :
-  Computes.models (Conforms.run Code_classes) r_Sorter (p_cons (r_list r_Z) p_nil) (r_list r_Z)
-    (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "sort"
-       "scala.collection.immutable.List:scala.collection.immutable.List")
-    (fun s a => (sort (fst a), s)).
+  Computes.models Code_sorter_sort (fun sorter '(numbers, tt) => (sort numbers, sorter)).
 Proof.
-  intros thread state sorter arguments read_sorter [numbers []] (_ & Hsorter & Hgiven). read_args Hgiven.
+  intros thread state receiver arguments sorter [numbers []] (_ & Hsorter & Hgiven). read_args Hgiven.
   apply read_list_inv in Hv as (given & -> & Hnumbers). apply Lemmas_numbers_read in Hnumbers. subst given.
   pose proof Hsorter as Href. read_ref Href.
-  eapply total_wand; [exact (Lemmas_sort _ (length numbers) numbers (le_n _) thread state) |].
+  eapply total_wand; [exact (Lemmas_sort (Object _ r) (length numbers) numbers (le_n _) thread state) |].
   intros outcome after [-> ->]. eexists. split; [reflexivity |].
   split; [apply read_list_of, Lemmas_numbers_made | exact Hsorter].
 Qed.
 
 Lemma Lemmas_Model_sorter_sort (sorter_sort : Sorter -> list Z -> list Z) :
-  Computes.computed (Conforms.run Code_classes) r_Sorter (p_cons (r_list r_Z) p_nil) (r_list r_Z)
-    (Member "frflow.project.rocq.samples.Sorting$.MergeSort" "sort"
-       "scala.collection.immutable.List:scala.collection.immutable.List")
-    (fun st a => (sorter_sort st (fst a), st)) ->
-  forall s xs, sorter_sort s xs = sort xs.
-Proof. intros H s xs. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_sort_runs H eq_refl s (xs, tt))). Qed.
+  Computes.computed Code_sorter_sort (fun st a => (sorter_sort st (fst a), st)) ->
+  forall sorter numbers, sorter_sort sorter numbers = sort numbers.
+Proof.
+  intros H sorter numbers.
+  exact (f_equal fst (computed_model _ _ _ Lemmas_sort_runs H eq_refl sorter (numbers, tt))).
+Qed.

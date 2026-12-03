@@ -67,7 +67,7 @@ object Checking:
   private def claimed(t: Theory, id: NodeId, s: Statement): List[Checking] = s.range.toList.flatMap {
     case Range.Possible if SaysWhat.is(t, id) =>
       List(SaysWhatIs(SaysWhat.declarations(t, id), Constrained.of(t, id).flatMap(d =>
-        t.code.attached.get(d).map(_.code).filter(_.proven.nonEmpty).map(d -> _))))
+        t.code.attached.get(d).map(_.code).filter(_.coded).map(d -> _))))
     case Range.Possible =>
       val code = Constrained.of(t, id).flatMap(d => t.code.attached.get(d).map(a => against(t, s, d, a.code)))
       val parts = t.refinement.parts(id)

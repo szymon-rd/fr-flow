@@ -4,16 +4,17 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.startThread`'s tree, gone through whole: each call it makes itself is one of the five. *)
 Lemma startThreadCallsFive_Proofs_complete : startThreadCallsFive_Obl_complete.
 Proof.
   intros history [N C] Hmade h code from inner w (who & Hbegun & Hmakes).
   pose proof (begun_is_called _ _ _ _ Hbegun) as Hcalled.
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   pose proof (makes_direct Hmakes) as Hdirect. revert inner Hmakes. revert w Hdirect.
-  refine (method_meets _ C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh
+  refine (method_meets _ C ThreadHerd.startThread Hcall Hh
     eq_refl _).
   intros args k Hargs _. apply vals_one in Hargs as (vcode & -> & _).
   (* assertNotShuttingDown, on the herd *)

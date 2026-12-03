@@ -5,6 +5,7 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
 Require FrFlow.Scala.Jdk.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of the two things that make a herd. A call of the constructor makes the object, calls
     `new AtomicBoolean(false)`, and writes what that returned to the herd's shutdownInProgress. The scope's `apply`
@@ -15,7 +16,7 @@ Proof.
   intros heldIn history [N C] Hscopeholds Hgiven h w
     [(f & c & from & to & _ & Hdone) | (supervisor & errorMode & parent & locals & s & from & to & [[_ [c Hdone]] <-])].
   - destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hbegun] [sp Hend]]].
-      { destruct (constructor_not_atomic C "ox.internal.ThreadHerd"
+      { destruct (constructor_not_atomic C ThreadHerd.class
           "java.util.concurrent.ThreadFactory:ox.internal.ThreadHerd" Hat ltac:(vm_compute; reflexivity) eq_refl). }
       assert (forall k, direct c from (history k) ->
         forall sp, history k = Event_Respond c from (Response_Returned h) sp ->
@@ -24,7 +25,7 @@ Proof.
           [Value_Bool_ False]) c from a) /\ completedBy history (Invocation_mk
           L.AtomicBoolean_new
           [Value_Bool_ False]) c a (Response_Returned (heldIn L.ThreadHerd_shutdownInProgress h)) b) as Hall.
-      { refine (constructor_meets _ C "ox.internal.ThreadHerd"
+      { refine (constructor_meets _ C ThreadHerd.class
           "java.util.concurrent.ThreadFactory:ox.internal.ThreadHerd" Hbegun ltac:(vm_compute; reflexivity) eq_refl _).
         intros args k Hargs Hpassed.
         inversion Hpassed as [| pf vfactory psf vsf Hfactory Hrest]; subst. inversion Hrest; subst. typed Hfactory.
@@ -53,7 +54,7 @@ Proof.
   destruct (Hall (to - 1) ltac:(rewrite Hend; cbn; auto) sp Hend) as (a & b & _ & Hd).
     exists a, b, c. exact Hd.
   - destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-    { exfalso. exact (module_not_atomic C "ox.OxError$" "apply"
+    { exfalso. exact (module_not_atomic C OxError_.class "apply"
         "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hat ltac:(vm_compute; reflexivity)
         eq_refl ltac:(vm_compute; reflexivity)). }
     assert (forall k, direct c from (history k) ->
@@ -62,7 +63,7 @@ Proof.
       L.AtomicBoolean_new
       [Value_Bool_ False]) who a
         (Response_Returned (heldIn L.ThreadHerd_shutdownInProgress (heldIn L.OxError_herd s))) b) as Hall.
-    { refine (module_meets _ C "ox.OxError$" "apply"
+    { refine (module_meets _ C OxError_.class "apply"
         "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hcall ltac:(vm_compute; reflexivity)
         eq_refl eq_refl ltac:(vm_compute; reflexivity) _).
       intros args k Hargs Hpassed.

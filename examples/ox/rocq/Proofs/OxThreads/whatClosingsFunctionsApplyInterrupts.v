@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning FrFlow.Scala.Library.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.interruptAllAndJoinUntilCompleted`'s tree, three deep, with what holds of the variable
     closing keeps the threads it has interrupted in: every set written there holds only threads that have been
@@ -46,9 +47,9 @@ Proof.
                  SetInv y' k') ->
               Interrupted te (v + 1)))) as Hwalk.
   { intros h from Hcalled.
-    destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+    destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
       (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r0 & inside & Hh & Hcall).
-    refine (method_meets _ C (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") Hcall Hh eq_refl _).
+    refine (method_meets _ C ThreadHerd.interruptAllAndJoinUntilCompleted Hcall Hh eq_refl _).
     intros args k0 Hargs _. apply vals_none in Hargs as ->.
     (* the owner is checked and the flag set; the variable of the threads interrupted is made, in this call *)
     pass. pass. pass. meets_head; [pass |].
@@ -308,7 +309,7 @@ Proof.
   assert (forall yo, Cell yo -> forall k b ins fld y, history k = Event_Write b ins yo fld y -> SetInv y k)
     as Hinv.
   { intros yo (h0 & from0 & Hcalled0 & (m0 & cls0 & hs0 & Hmake0)).
-    destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+    destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
       (Hmade h0 from0 ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled0) as (r0 & inside0 & Hh0 & Hcall0).
     assert (forall k b ins fld y, history k = Event_Write b ins yo fld y ->
       (forall xs, ~ names N y (vdata c_set [VList xs])) \/

@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.interruptAllAndJoinUntilCompleted`'s tree: past its check and the flag it sets, it
     loops, each turn asking the herd's set whether it is empty; it leaves the loop, and so completes, only on a
@@ -12,7 +13,7 @@ Lemma closingEndsOnceFoundEmpty_Proofs_complete : closingEndsOnceFoundEmpty_Obl_
 Proof.
   intros heldIn history [N C] Hempty Htraversals Hset Hmade Hfields Hcurrent h from response to Hdone.
   pose proof (completed_was_called _ _ _ _ _ _ Hdone) as Hcalled.
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit") C
+  destruct (method_begun ThreadHerd.interruptAllAndJoinUntilCompleted C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled)
     as (r & inside & Hh & Hcall).
   destruct Hdone as [[(ins & spawns & Hat) _] | [_ [spawns Hend]]]; [rewrite Hcall in Hat; discriminate Hat |].
@@ -22,7 +23,7 @@ Proof.
       (Invocation_mk L.CollectionView_isEmpty
         [heldIn L.ThreadHerd_threads h]) (heldIn L.ThreadHerd_herdOwner h) a
       (Response_Returned (Value_Bool_ True)) b) as Hall.
-  { refine (method_meets _ C (Member "ox.internal.ThreadHerd" "interruptAllAndJoinUntilCompleted" ":scala.Unit")
+  { refine (method_meets _ C ThreadHerd.interruptAllAndJoinUntilCompleted
       Hcall Hh eq_refl _).
     intros args k Hargs _. apply vals_none in Hargs as ->.
     (* assertOnOwnerThread is called: it returns, the caller being the herd's owner *)

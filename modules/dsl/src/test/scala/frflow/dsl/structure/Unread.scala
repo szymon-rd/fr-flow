@@ -5,7 +5,9 @@ import language.experimental.separationChecking
 import caps.Mutable
 import scala.annotation.experimental
 
-/** A class the reader does not read: a member with a loop. */
+/** Classes at the edge of what a define holds: a member with a loop, which is known by the code read alone, and
+  * a field of a type the reader does not read.
+  */
 @experimental object Unread:
   /** A counter. */
   trait Counter extends Mutable:
@@ -16,3 +18,11 @@ import scala.annotation.experimental
     update def upTo(n: BigInt): BigInt =
       while at < n do at = at + BigInt(1)
       at
+
+  /** A clock. */
+  trait Clock:
+    /** The time. */
+    def now: BigInt
+
+  final class Dated(val on: java.time.Instant) extends Clock:
+    def now: BigInt = BigInt(on.getEpochSecond)

@@ -75,7 +75,7 @@ object Completeness:
     */
   private def plainCalls(r: Resolved, d: DefName): List[List[Ty]] =
     val t = r.theory
-    def plain(s: SymbolName) = t.code.attached.get(s).exists(_.code.proven.isEmpty)
+    def plain(s: SymbolName) = t.code.attached.get(s).exists(!_.code.coded)
     def in(e: Expr, seen: Set[DefName]): List[List[Ty]] = Exprs.children(e).flatMap(in(_, seen)) ++ (e match
       case Expr.Apply(Expr.Sym(s, _), as, _) if plain(s) => List(as.map(Exprs.typeOf))
       case Expr.Call(c, _, _) if !seen(c)              =>

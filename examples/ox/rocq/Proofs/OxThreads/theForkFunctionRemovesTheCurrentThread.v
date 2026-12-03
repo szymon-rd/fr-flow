@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.startThread`'s tree, twice over. The call of `newThread` that `startThread` makes
     hands the factory the function written there: `try t finally threads.remove(Thread.currentThread()).discard`.
@@ -13,7 +14,7 @@ Lemma theForkFunctionRemovesTheCurrentThread_Proofs_complete :
 Proof.
   intros heldIn history [N C] Hmade Hfields h r c t i w
     [[(code & c0 & from0 & m & [_ Hstart] & Hhand) Hrun] Hrem].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from0 ltac:(unfold calledOn; eauto 14)) eq_refl Hstart) as (r0 & inside0 & Hh & Hcall0).
   revert c t i w Hrun Hrem.
   refine (method_meets
@@ -25,7 +26,7 @@ Proof.
         [heldIn L.ThreadHerd_threads h; t]) c i w ->
       exists a b, (i < a /\ b <= w) /\ completedBy history
         (Invocation_mk L.Thread_currentThread []) c a (Response_Returned t) b)
-    C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall0 Hh eq_refl _ m
+    C ThreadHerd.startThread Hcall0 Hh eq_refl _ m
     (makes_direct Hhand) _ r Hhand).
   intros args k Hargs Hpassed. apply vals_one in Hargs as (vcode & -> & _).
   (* what startThread is given by name is a function *)

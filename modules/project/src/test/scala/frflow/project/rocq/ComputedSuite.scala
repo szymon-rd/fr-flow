@@ -17,6 +17,7 @@ import scala.annotation.experimental
   private lazy val links = Projects.bare(Projects.links)
   private lazy val payments = Projects.bare(Projects.elaborated(_root_.payments.payments))
   private lazy val rates = Projects.bare(Projects.elaborated(frflow.eval.prices.RatesModel.model))
+  private lazy val sorting = Projects.bare(Projects.elaborated(frflow.eval.sorting.SortingModel.model))
 
   private def spec(a: Analysis, node: String): String =
     a.rocq.text(a.lowering.layout.ofNode(NodeId(node), NodePart.Spec)).getOrElse(fail(s"no Spec of $node"))
@@ -26,9 +27,8 @@ import scala.annotation.experimental
   test("impl takes each member to be what its method of the code read computes") {
     val asked = impl(links, "shortenedCodeResolves")
     assert(asked.startsWith("  forall (shortener_resolve : Links -> Code -> (option Url)), "), asked)
-    assert(asked.contains("(Computes.computed (Conforms.run Code_classes) r_Links (Computes.p_cons r_Code " +
-      "Computes.p_nil) (Reading.r_option r_Url) (Tree.Member \"links.RetiringLinks\"%string \"resolve\"%string " +
-      "\"links.Code:scala.Option\"%string) (fun st a => ((shortener_resolve st (fst (a))), st)))"), asked)
+    assert(asked.contains("(Computes.computed Code_shortener_resolve (fun state arguments => " +
+      "((shortener_resolve state (fst (arguments))), state)))"), asked)
     assert(asked.endsWith("(shortenedCodeResolves_claim shortener_resolve shortener_shorten)."), asked)
     assert(!spec(links, "shortenedCodeResolves").contains("retiringLinks_"))
     assert(spec(links, "shortenedCodeResolves").contains("(** Every result of the code read for shortener_resolve " +
@@ -36,14 +36,16 @@ import scala.annotation.experimental
   }
 
   test("a member that changes its structure gives the result with the state after, as the library takes one") {
-    assert(impl(links, "shortenIsIdempotent").contains("(fun st a => (shortener_shorten st (fst (a))))"))
+    assert(impl(links, "shortenIsIdempotent").contains(
+      "(fun state arguments => (shortener_shorten state (fst (arguments))))"))
   }
 
   test("a member with no input is given nothing, and one with two a pair inside a pair") {
     val asked = impl(payments, "fittingIsAuthorised")
-    assert(asked.contains("r_CardLimits Computes.p_nil Reading.r_Z (Tree.Member \"payments.RecordedLimits\"%string " +
-      "\"dailyLimit\"%string \"\"%string) (fun st a => ((limits_dailyLimit st), st))"), asked)
-    assert(asked.contains("(fun st a => ((limits_spent st (fst (a)) (fst ((snd (a))))), st))"), asked)
+    assert(asked.contains("(Computes.computed Code_limits_dailyLimit (fun state arguments => " +
+      "((limits_dailyLimit state), state)))"), asked)
+    assert(asked.contains("(fun state arguments => ((limits_spent state (fst (arguments)) " +
+      "(fst ((snd (arguments))))), state))"), asked)
   }
 
   test("what else is asked of the node is as it was, and names no code read") {
@@ -58,6 +60,8 @@ import scala.annotation.experimental
       "\"links.RetiringLinks\"%string (Reading.f_cons \"issued\"%string (Reading.r_list r_Link) (Reading.f_cons " +
       "\"retired\"%string (Reading.r_list r_Code) Reading.f_nil)) eq_refl)"), readings)
     assert(readings.indexOf("Definition r_Code") < readings.indexOf("Definition r_Link "), readings)
+    assert(readings.contains("Definition Code_shortener_resolve :=\n  Computes.Method_of Code_run r_Links " +
+      "(Computes.p_cons r_Code Computes.p_nil) (Reading.r_option r_Url)\n    RetiringLinks.resolve."), readings)
   }
 
   test("an enum whose every case holds something is read as an object of the class of one of its cases") {
@@ -83,30 +87,39 @@ import scala.annotation.experimental
       "Delivery_Posted x1 | inr (inr (x1, (x2, tt))) => Delivery_Courier x1 x2 | inl (inr e) => match e with end " +
       "end)"), readings)
     val asked = impl(rates, "noVoucherChargesTheFee")
-    assert(asked.contains("(Computes.computed (Conforms.run Code_classes) r_Rating (Computes.p_cons r_Parcel " +
-      "Computes.p_nil) Reading.r_Z (Tree.Member \"frflow.eval.prices.Rates$.ListedRates\"%string " +
-      "\"fee\"%string"), asked)
+    assert(asked.contains("(Computes.computed Code_rates_fee (fun state arguments => "), asked)
+    assert(readings.contains("Definition Code_rates_fee :=\n  Computes.Method_of Code_run r_Rating " +
+      "(Computes.p_cons r_Parcel Computes.p_nil) Reading.r_Z\n    ListedRates.fee."), readings)
   }
 
   test("a holder's impl takes each member its parts mention to be what the code read computes") {
     val asked = impl(payments, "handledIsApplied")
-    assert(asked.contains("(Tree.Member \"payments.StreamPaymentHandler\"%string \"handle\"%string"), asked)
-    assert(asked.contains("(Tree.Member \"payments.RecordedLimits\"%string \"authorise\"%string " +
-      "\"payments.Payment:scala.Boolean\"%string) (fun st a => (limits_authorise st (fst (a))))"), asked)
+    assert(asked.contains("(Computes.computed Code_handler_handle (fun state arguments => "), asked)
+    assert(asked.contains("(Computes.computed Code_limits_authorise (fun state arguments => " +
+      "(limits_authorise state (fst (arguments)))))"), asked)
     assert(asked.contains("(authorisedIsRecorded_claim limits_decided limits_authorise limits_approved)"), asked)
   }
 
   test("what holds of a member's calls among others stands as what the runs of the code read say") {
     val asked = impl(payments, "noStepMakesMoney")
-    assert(asked.contains("(noStepMakesMoney_claim (fun st a0 => (Computes.among_all (Conforms.run Code_classes) " +
-      "r_PaymentHandler (Computes.p_cons r_Payment Computes.p_nil) Reading.r_prop (Tree.Member " +
-      "\"payments.StreamPaymentHandler\"%string \"handle\"%string \"payments.Payment:scala.Boolean\"%string) " +
-      "(Computes.calls_of Code_table [(Tree.Member \"payments.RecordedLimits\"%string \"authorise\"%string"), asked)
+    assert(asked.contains("(noStepMakesMoney_claim (fun state argument0 => (Computes.among_all " +
+      "Code_handler_handle (Computes.calls_of Code_table [(Tree.Member \"payments.RecordedLimits\"%string " +
+      "\"authorise\"%string"), asked)
     assert(asked.contains("\"commit\"%string \"scala.math.BigInt:scala.Unit\"%string)]) (Computes.vals " +
-      "Code_table) st (a0, tt))) ledger_total streamPaymentHandler_ledger_held)."), asked)
+      "Code_table) state (argument0, tt))) ledger_total streamPaymentHandler_ledger_held)."), asked)
     assert(asked.contains("(postKeepsTotal_claim ledger_total ledger_post)"), asked)
     assert(!asked.contains("forall (handler_handle_amongOthers"), asked)
     assert(!asked.contains("\"total\"%string \":scala.math.BigInt\"%string);"), "a member that only asks is no step")
+  }
+
+  test("a member whose body no define holds is asked of the code read alone, and has no define") {
+    val asked = impl(sorting, "sortedAscends")
+    assertEquals(asked, "  forall (sorter_sort : Sorter -> (list Z) -> (list Z)), forall (o_sorter_sort_0 : " +
+      "(Computes.computed Code_sorter_sort (fun state arguments => ((sorter_sort state (fst (arguments))), " +
+      "state)))), (sortedAscends_claim sorter_sort).")
+    val code = sorting.decided.theory.code.attached.values.map(_.code).toList
+    assert(code.forall(c => c.codeAlone && c.coded && c.proven.isEmpty), code)
+    assertEquals(sorting.decided.theory.vocabulary.defines.map(_.name.value), Nil)
   }
 
   test("a type with a value the library has no reading of has no reading") {

@@ -4,13 +4,14 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `ThreadHerd.startThread`'s tree: it adds the thread to the set, goes on once that call is responded
     to, and only then starts the thread; and the add is the one call it makes that adds. *)
 Lemma startThreadStartsAfterItsAddIsOver_Proofs_complete : startThreadStartsAfterItsAddIsOver_Obl_complete.
 Proof.
   intros heldIn history [N C] Hmade h code c t from w m started [[Hcalled Hadds] Hstarts] [Hwm [Hbegun Hnotover]].
-  destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+  destruct (method_begun ThreadHerd.startThread C
     (Hmade h from ltac:(unfold calledOn; eauto 14)) eq_refl Hcalled) as (r & inside & Hh & Hcall).
   apply Hnotover.
   refine (method_meets
@@ -21,7 +22,7 @@ Proof.
         w < m -> begun history (Invocation_mk
           L.KeySetView_add [s; t]) c w ->
         overBy history c w m)
-    C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") Hcall Hh eq_refl _ m
+    C ThreadHerd.startThread Hcall Hh eq_refl _ m
     (makes_direct Hstarts) started Hstarts _ t w Hadds Hwm Hbegun).
   intros args k Hargs _. apply vals_one in Hargs as (vcode & -> & _).
   (* the two checks; the factory is read, and asked for a thread; the set is read *)

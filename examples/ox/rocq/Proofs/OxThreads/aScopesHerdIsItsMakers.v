@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of the code of the scope's `apply` (`OxError(supervisor, errorMode, parent, locals)`), gone through
     whole. It makes the herd in place: the herd's constructor asks for the current thread, which is the caller,
@@ -13,13 +14,13 @@ Proof.
   intros heldIn history [N C] Hscopeholds Hherdholds Hcurrent supervisor errorMode parent locals c s from to
     Hdone.
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-  { exfalso. exact (module_not_atomic C "ox.OxError$" "apply"
+  { exfalso. exact (module_not_atomic C OxError_.class "apply"
       "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hat ltac:(vm_compute; reflexivity)
       eq_refl ltac:(vm_compute; reflexivity)). }
   assert (forall k, direct c from (history k) ->
     forall sp, history k = Event_Respond c from (Response_Returned s) sp ->
     heldIn L.ThreadHerd_herdOwner (heldIn L.OxError_herd s) = c) as Hall.
-  { refine (module_meets _ C "ox.OxError$" "apply"
+  { refine (module_meets _ C OxError_.class "apply"
       "2,ox.Supervisor,ox.ErrorMode,scala.Option,ox.ForkLocalMap:ox.OxError" Hcall ltac:(vm_compute; reflexivity)
       eq_refl eq_refl ltac:(vm_compute; reflexivity) _).
     intros args k Hargs Hpassed.

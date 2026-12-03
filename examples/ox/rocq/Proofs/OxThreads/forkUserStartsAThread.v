@@ -4,6 +4,7 @@ From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Outside FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** Proven of `forkUser`'s code. It asks the scope for itself without an error mode, which gives a scope that holds
     the same herd, and calls `forkUserError` in that scope; what that gives, it gives. So a call that returns comes
@@ -13,14 +14,14 @@ Proof.
   intros heldIn history [N C] Hforkerror Hasno code s c from fork to [Hsmade Hdone].
   pose proof Hsmade as (wm & m0 & b0 & ins0 & hs0 & _ & Hmk). destruct (made_named C Hmk) as [r Hs].
   destruct Hdone as [[(ins & sp & Hat) _] | [[inside Hcall] [sp Hend]]].
-  { exfalso. exact (module_not_atomic C "ox.fork$package$" "forkUser" "1,scala.Function0,ox.Ox:ox.Fork" Hat
+  { exfalso. exact (module_not_atomic C fork_package_.class "forkUser" "1,scala.Function0,ox.Ox:ox.Fork" Hat
       ltac:(vm_compute; reflexivity) eq_refl ltac:(vm_compute; reflexivity)). }
   assert (forall k, direct c from (history k) ->
     forall ended sp, history k = Event_Respond c from ended sp -> forall fork, ended = Response_Returned fork ->
     exists run a b, (from < a /\ b <= k + 1) /\
       completedBy history (Invocation_mk L.ThreadHerd_startThread
         [heldIn L.OxError_herd s; run]) c a (Response_Returned Value_Unit_) b) as Hall.
-  { refine (module_meets _ C "ox.fork$package$" "forkUser" "1,scala.Function0,ox.Ox:ox.Fork" Hcall
+  { refine (module_meets _ C fork_package_.class "forkUser" "1,scala.Function0,ox.Ox:ox.Fork" Hcall
       ltac:(vm_compute; reflexivity) eq_refl eq_refl ltac:(vm_compute; reflexivity) _).
     intros args k Hargs Hpassed.
     inversion Hargs as [| ? vcode ? rest Hvcode Hrest]; subst.

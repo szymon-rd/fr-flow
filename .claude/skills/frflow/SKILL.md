@@ -325,8 +325,9 @@ A try is `shown` (Rocq proved it) or `not shown`. Never write that Rocq shows a 
    FrFlow tried; `frflow_simpl` rewrites the lists and takes each `if` by cases; `frflow_evaluate` runs the code on
    values written out, each step once. A condition FrFlow found no values for ("can hold: not shown") is proven in
    `rocq/Proofs/<Model>/Whole.v` by giving them: `unfold Whole_Obl_<name>. exists <value>. … frflow_evaluate.`
-3. Shared lemmas go in `rocq/Proofs/<Model>/Lemmas.v`, which imports no lemmas of its own; a proof file imports
-   them with `Require Export Proofs.<Model>.Lemmas.`
+3. Shared lemmas go in `rocq/Proofs/<Model>/Lemmas.v`, which imports no lemmas of its own and may also hold
+   functions written by hand that its lemmas speak of (`Definition`, `Fixpoint`); a proof file imports them with
+   `Require Export Proofs.<Model>.Lemmas.`
 4. A proof file holds only `Require`/`From … Require` and lemmas (`Lemma`, `Theorem`) with tactic proofs between
    `Proof.` and `Qed.`, each tactic line indented or starting with a bullet (no `Axiom`, `Parameter`, `Admitted`,
    `Definition`, `Ltac` or options), and imports only `FrFlowGen.<Model>.Domain`, `FrFlowGen.<Model>.<node>.Spec`,
@@ -335,11 +336,13 @@ A try is `shown` (Rocq proved it) or `not shown`. Never write that Rocq shows a 
    `constructive_definite_description`, `propositional_extensionality` and `functional_extensionality_dep` may be
    among what a proof rests on.
 5. Never prove a step from a contradiction in the parts, or without them.
-6. An `impl` stated over the code read (`forall member…, Computes.computed (Conforms.run Code_classes) … ->
-   <node>_claim …`: a member of a class whose values all have a reading) is always yours to prove; FrFlow tries
+6. An `impl` stated over the code read (`forall member…, Computes.computed Code_<member> (fun state arguments
+   => …) -> <node>_claim …`: a member of a class whose values all have a reading) is always yours to prove; FrFlow tries
    nothing on it. Put in `Lemmas.v` (importing `FrFlowGen.<Model>.Readings`, `FrFlowGen.<Model>.Code`,
    `FrFlowGen.<Model>.Code.Functions`, `FrFlow.Rules.Sequential`), once per method: `Lemmas_<member>_runs :
-   Computes.models … (fun s a => …)`, proven by going through the method's code (`alone_enter`, `alone_run`,
+   Computes.models Code_<member> (fun state arguments => …)` (`Code_<member>` is the method as `Readings`
+   describes it; a lemma about a call of the code names it `Code_run`, a method `Class.method`, and a call that
+   only computes with `evaluates`), proven by going through the method's code (`alone_enter`, `alone_run`,
    `alone_branch`, `alone_called`, `alone_called_as` for a call through a trait, `alone_assign`, `alone_make`,
    `alone_end`; `read_args`, `read_open`, `read_ref`, `read_close` for the typed values), and the member's model
    lemma, `Lemmas_Model_<member>` (the member as the statement binds it, `limits_authorise`), by

@@ -2,6 +2,7 @@ Require Export FrFlowGen.OxThreads.aHerdsValsAreReadOnceItIsReady.Spec.
 Require Export Proofs.OxThreads.Lemmas.
 From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Scala.Tree FrFlow.Code.Conforms FrFlow.Rules.Walk FrFlow.Rules.Logic.
+Require Import FrFlowGen.OxThreads.Code.Functions.
 
 (** What reads a val of a herd is a method called on the herd, or a function that a call of startThread on the
     herd handed the factory. A method is called on a herd only once the herd is ready; the function was handed
@@ -22,9 +23,9 @@ Proof.
     + right. eauto.
   - assert (calledOn history h L.ThreadHerd_startThread from) as Hon
       by (unfold calledOn; eauto).
-    destruct (method_begun (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit") C
+    destruct (method_begun ThreadHerd.startThread C
       (Hmade h from ltac:(do 5 left; exact Hon)) eq_refl Hstart) as (r0 & inside0 & Hh & Hcall0).
-    destruct (method_steps C (Member "ox.internal.ThreadHerd" "startThread" "scala.Function0:scala.Unit")
+    destruct (method_steps C ThreadHerd.startThread
       Hcall0 Hh eq_refl) as (_ & _ & _ & _ & Hlater & _).
     pose proof (Hlater m (makes_direct Hhand)) as Hfm.
     assert (from <= i) as Hle by lia. apply (herd_constructed_later history h from i Hle).
