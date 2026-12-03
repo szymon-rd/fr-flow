@@ -2,35 +2,42 @@ package frflow.project.check
 
 import cats.data.NonEmptyList
 import cats.effect.Clock
-import cats.Monad
+import cats.{Monad, Parallel}
 import cats.syntax.all.*
 import frflow.project.pipeline.Analysis
 import frflow.project.port.Prover
 import frflow.proof.layout.Layout
 import frflow.proof.prover.ast.ModuleName
 import frflow.proof.prover.lower.LowerObligation
-import frflow.proof.obligation.{Discharge, Obligation}
+import frflow.proof.obligation.{Discharge, Obligation, ObligationName}
 import frflow.proof.reading.{Elaboration, ProofRules}
 import frflow.proof.verdict.{Judge, ObligationStatus, ProverRun, Result, WholeCheck}
 
 /** The theory's own check: `Whole.v` built and each consistency and vacuity obligation judged (proven when its
   * witnesses or FrFlow's automation meet it, or the developer's proof file `Proofs/<Model>/Whole.v` proves it,
-  * owner §39; one nothing meets stays open, "consistency not proven" or "not shown"), then each example tried
-  * against the claims beside it (shown or not); a module Rocq did not run judges nothing; a proof is proven only with
-  * its audit, on the axioms allowed; a proof file holding what it may not is failed. None when nothing is asked.
+  * owner §39; one nothing meets stays open, "consistency not proven" or "not shown"), and each example tried
+  * against the claims beside it (shown or not), each in a module of its own, all built side by side; a module
+  * Rocq did not run judges nothing; a proof is proven only with its audit, on the axioms allowed; a proof file
+  * holding what it may not is failed. None when nothing is asked.
   * What is met through model lemmas (`Discharge.Modelled`) counts only when the shared lemmas hold what they may
   * and every one of them is proven: a lemma Rocq does not accept is given up where it is built, and would
   * stand as proven in what imports it.
   */
-final class WholeChecker[F[_]: Monad: Clock](prover: Prover[F]):
+final class WholeChecker[F[_]: Monad: Parallel: Clock](prover: Prover[F]):
   def apply(a: Analysis): F[Option[WholeCheck]] =
     val layout = Layout(a.decided.theory.name)
     a.whole.toNel.traverse { asked =>
-      (models(a, layout), built(a, layout.whole), built(a, layout.wholeChecks), authored(a, layout),
-        Clock[F].realTimeInstant).mapN((models, whole, checks, proofs, at) =>
+      (models(a, layout), built(a, layout.whole), tried(a, layout, asked.toList), authored(a, layout)).parTupled
+        .flatMap((models, whole, checks, proofs) => Clock[F].realTimeInstant.map(at =>
           WholeCheck(a.keys.whole, asked.toList.map(o =>
-            if o.discharge.modelled.nonEmpty && !models then unmodelled(o) else judged(o, whole, checks, proofs)), at))
+            if o.discharge.modelled.nonEmpty && !models then unmodelled(o)
+            else judged(o, whole, checks.get(o.name).flatten, proofs)), at)))
     }
+
+  /** Each example's module, built side by side with the others. */
+  private def tried(a: Analysis, layout: Layout, asked: List[Obligation]): F[Map[ObligationName, Ran]] =
+    asked.map(o => o -> o.discharge.last).collect { case (o, Discharge.Attempt(_)) => o }.parTraverse(o =>
+      built(a, layout.wholeCheck(LowerObligation.name(o.name).text)).map(o.name -> _)).map(_.toMap)
 
   /** Whether the shared lemmas stand: asked when something is met through a model lemma, built before what
     * imports them.

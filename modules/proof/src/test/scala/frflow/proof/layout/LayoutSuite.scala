@@ -11,6 +11,9 @@ class LayoutSuite extends munit.FunSuite:
   private def named(ms: List[ProverModule]): List[String] = names(ms.map(_.name))
   private def names(ms: List[frflow.proof.prover.ast.ModuleName]): List[String] =
     ms.map(_.dotted.stripPrefix("FrFlowGen.Test."))
+  /** The examples tried: a module each. */
+  private def checks: List[ProverModule] =
+    MiniProject.modules.filter(_.name.dotted.startsWith("FrFlowGen.Test.Whole.Checks."))
   private def module(name: String): ProverModule =
     MiniProject.modules.find(_.name.dotted == s"FrFlowGen.Test.$name").getOrElse(fail(s"no module $name"))
 
@@ -21,7 +24,8 @@ class LayoutSuite extends munit.FunSuite:
       List("allowsOne.Spec", "allowsOne.Auto", "allowsOne.Theorems", "allowsOne.Tries"))
     assertEquals(named(MiniProject.modules).filter(_.startsWith("bookRuns")),
       List("bookRuns.Spec", "bookRuns.Impl", "bookRuns.Tries"))
-    assert(Set("RootImpl", "Whole", "Whole.Checks").subsetOf(named(MiniProject.modules).toSet))
+    assert(Set("RootImpl", "Whole").subsetOf(named(MiniProject.modules).toSet))
+    assert(checks.nonEmpty && checks.forall(_.decls.size == 1), checks.map(_.name.dotted))
   }
 
   test("imports: what each module names, the domain's types always") {
@@ -33,7 +37,7 @@ class LayoutSuite extends munit.FunSuite:
   }
 
   test("the examples are tried over the theory's statements alone: a witness Rocq refuses stops none of them") {
-    assertEquals(names(module("Whole.Checks").imports), List("Whole.Spec"))
+    checks.foreach(m => assertEquals(names(m.imports), List("Whole.Spec")))
     assert(names(module("Whole").imports).contains("Whole.Spec"), names(module("Whole").imports))
   }
 

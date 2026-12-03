@@ -23,8 +23,10 @@ final case class Layout(kb: KbName):
   /** What is asked of the theory as a whole: consistency, vacuity, the examples; and what FrFlow proves of it. */
   def wholeSpec: ModuleName = generated("Whole", "Spec")
   def whole: ModuleName = generated("Whole")
-  /** The examples tried against the claims, beside `whole`. */
-  def wholeChecks: ModuleName = generated("Whole", "Checks")
+  /** An example tried against the claims, beside `whole`: each in a module of its own, named as its lemma, so
+    * that they are tried side by side.
+    */
+  def wholeCheck(lemma: String): ModuleName = generated("Whole", "Checks", lemma)
   /** The developer's proofs of what is asked of the theory as a whole (owner §39: a consistency group FrFlow cannot
     * witness), `rocq/Proofs/<Model>/Whole.v`, and the module printing what each rests on.
     */

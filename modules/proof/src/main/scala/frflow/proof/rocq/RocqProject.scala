@@ -65,11 +65,11 @@ object RocqProject:
     case _                             => false
 
   /** Whether a module, by the name Rocq loads it by, is one nothing imports and nothing is audited in: a node's
-    * tries, or the examples tried (`Whole/Checks.v`). All that is read of one is what Rocq says of each lemma.
+    * tries, or an example tried (`Whole/Checks/<lemma>.v`). All that is read of one is what Rocq says of each lemma.
     */
   def tried(logical: String): Boolean = tries(logical) || (logical.split('.').toList match
-    case List("FrFlowGen", _, "Whole", "Checks") => true
-    case _                                       => false)
+    case List("FrFlowGen", _, "Whole", "Checks", _) => true
+    case _                                          => false)
 
   private def imported(m: ModuleName): String =
     if m.dotted == "FrFlow" then "From FrFlow Require Export Base.\n"

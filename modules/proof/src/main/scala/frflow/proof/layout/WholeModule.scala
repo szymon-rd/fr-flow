@@ -12,7 +12,7 @@ import frflow.proof.terms.TermTable
   * proves (`frflow_auto`), each with its axioms audited. A statement nothing witnesses is stated only: it shows
   * "consistency not proven" (or "not shown") until the developer's proof file (`Proofs/<Model>/Whole.v`, which
   * imports the statements alone, so a witness Rocq refuses there stops none of its proofs) proves it; an example is a
-  * try, in the checks module beside it. A statement met through model lemmas (`Discharge.Modelled`) has each
+  * try, in a checks module of its own beside it. A statement met through model lemmas (`Discharge.Modelled`) has each
   * member replaced by its function first; its module imports the developer's shared lemmas.
   */
 final class WholeModule(props: LowerProp[LExpr], witness: LowerWitness):
@@ -62,14 +62,16 @@ object WholeModule:
     Option.when(authored.nonEmpty)(ProverModule(l.layout.wholeAudit, List(l.layout.wholeProofs), Preamble.generated,
       Names.path(l.kb.value, "Whole", "Audit"), Nil, authored))
 
-  /** `Whole/Checks.v`: each example tried against the claims within its budget, by FrFlow's automation (the
-    * code run on the values the example gives, then the claims), over the statements alone.
+  /** `Whole/Checks/<lemma>.v`: each example tried against the claims within its budget, by FrFlow's automation
+    * (the code run on the values the example gives, then the claims), over the statements alone. One module an
+    * example, so that Rocq tries them side by side: in one file they ran one after another, which was most of
+    * the time a model with examples took to check.
     */
-  def checks(l: Lowering, obligations: List[Obligation]): Option[ProverModule] =
-    val tried = obligations.map(o => o -> o.discharge.last).collect { case (o, Discharge.Attempt(h)) =>
+  def checks(l: Lowering, obligations: List[Obligation]): List[ProverModule] =
+    obligations.map(o => o -> o.discharge.last).collect { case (o, Discharge.Attempt(h)) =>
       val name = LowerObligation.name(o.name)
-      Decl.Budgeted(h, Decl.Theorem(Nil, name, Nil, LExpr.Const(List(Names.builtin("Obl"), name)),
+      val tried = Decl.Budgeted(h, Decl.Theorem(Nil, name, Nil, LExpr.Const(List(Names.builtin("Obl"), name)),
         LowerObligation.modelled(o, Proof.Tactics(List("frflow_example"))), Break.SameLine))
+      ProverModule(l.layout.wholeCheck(name.text), l.layout.wholeSpec :: lemmas(l, List(o)), Preamble.generated,
+        Names.path(l.kb.value, "Whole", "Checks"), Nil, List(tried))
     }
-    Option.when(tried.nonEmpty)(ProverModule(l.layout.wholeChecks, l.layout.wholeSpec :: lemmas(l, obligations),
-      Preamble.generated, Names.path(l.kb.value, "Whole", "Checks"), Nil, tried))

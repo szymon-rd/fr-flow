@@ -20,5 +20,5 @@ object ProverModules:
     Audit.checked(r, obligations.flatMap(o => o.required ++ o.tried) ++ whole, CodeModules.of(l) ++
       ReadingsModule.of(l).toList ++ labels ++ VocabularyModules.of(l, labels.map(_.name)) ++
       obligations.flatMap(NodeModules.of(l, _)) ++ RootImplModule.of(l).toList ++
-      (if whole.isEmpty then Nil else WholeModule.of(l, whole)) ++ WholeModule.checks(l, whole).toList ++
+      (if whole.isEmpty then Nil else WholeModule.of(l, whole)) ++ WholeModule.checks(l, whole) ++
       WholeModule.audit(l, whole).toList)

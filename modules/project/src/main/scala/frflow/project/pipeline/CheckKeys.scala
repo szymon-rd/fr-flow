@@ -32,8 +32,8 @@ final class CheckKeys(kb: KbName, rocq: RocqProject, proofs: ProofSources, roote
     * proof file), and what they import.
     */
   lazy val whole: CheckKey =
-    key(List(layout.wholeSpec, layout.whole, layout.wholeChecks, layout.wholeAudit).map(RocqProject.logical)
-      .filter(texts.contains))
+    val name = RocqProject.logical(layout.whole)
+    key(texts.keys.filter(n => n == name || n.startsWith(name + ".")).toList)
 
   /** Each module named, then each it imports not seen yet, sorted; of one that is neither generated nor a proof file
     * (the library's, Rocq's own), its name alone.
