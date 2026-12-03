@@ -745,23 +745,28 @@ Ltac read_fields_open H :=
   end.
 
 (** A value read as a record (`r_iso` of `r_object`, as a model's readings are): the object it is, in the heap,
-    and each of its fields with what it is read as. The record is the one made of those. *)
+    and each of its fields with what it is read as. The record is the one made of those. The value may be
+    named as an object already (`read_ref`). *)
 Ltac read_open H :=
   lazymatch type of H with
   | read ?r _ _ = Some ?y =>
       unfold r in H;
       let x := fresh "x" in let E := fresh "E" in
       apply read_iso_inv in H as (x & H & E);
-      let p := fresh "r" in let vs := fresh "vs" in let Hr := fresh "Hr" in
-      apply read_object_inv in H as (p & vs & -> & Hr & H);
+      let p := fresh "r" in let vs := fresh "vs" in let Hr := fresh "Hr" in let Ev := fresh "E" in
+      apply read_object_inv in H as (p & vs & Ev & Hr & H);
+      lazymatch type of Ev with ?v = _ => tryif is_var v then subst v else (injection Ev as ->) end;
       read_fields_open H; cbn beta iota in E; try subst y
   end.
 
-(** A record read of an object: of each field, in order, what its value is read as. The object and its fields
-    as they are (`plain`) are taken from what is known. *)
+(** A record read of an object, or a case of an enum read of an object of the case's class: of each field, in
+    order, what its value is read as. The object and its fields as they are (`plain`) are taken from what is
+    known. *)
 Ltac read_close :=
   lazymatch goal with
   | |- read ?r _ _ = Some _ =>
-      unfold r; apply read_iso_from; lazy beta; eapply read_object_of; [eassumption |];
+      unfold r; apply read_iso_from; lazy beta;
+      try (lazy beta iota; progress repeat first [apply read_inl | apply read_inr]);
+      eapply read_object_of; [eassumption |];
       repeat (eapply read_field_of; [eassumption | |]); try reflexivity
   end.

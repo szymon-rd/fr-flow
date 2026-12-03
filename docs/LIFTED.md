@@ -226,7 +226,10 @@ FrModel("Shortener")(…, shortener.define(lifted[RetiringLinks]))
   option included (`CompileMatch`).
 - The class is read member by member. Its state is a record named as the trait, a field for
   each of the constructor's; each member's body is read into a function of that record. `limits.define(…)`
-  gives each member's word its code, and Rocq proves the code meets every claim that mentions the member.
+  gives each member's word its code, and Rocq proves the code meets every claim that mentions the member. Where
+  the member's values all have a reading, the claim is stated and proven of the class's code as it runs
+  ("A claim proven of the code as it runs", below); the function read from the body is then what the evaluator
+  and the examples run, and what a claim over a call's steps (`call.steps`, `call.amongOthers`) is stated over.
 - A class made with other structures is given their words, in the order its constructor takes them:
   `lifted[StreamPaymentHandler](limits, ledger, offsets)`. A call of a member of a structure it holds is a call of
   that word's member, written as a statement of its own in a member that changes the class (`val cost =
@@ -270,6 +273,99 @@ Not built in this shape: `defineTested` for a structure (a class FrFlow cannot r
 the class's Scala run against the term read from it on generated cases; two classes for one trait in one model; a
 member of more than three inputs (two, for its steps).
 
+### A claim proven of the code as it runs
+
+A claim that mentions a member of a class is stated over the code read into A-normal form
+([CODE.md](CODE.md)) where every value the member takes, gives and holds has a reading. No term compiled from the
+member's body takes part in such a statement.
+
+**Readings** (`FrFlow/Code/Reading.v`; generated `FrFlowGen/<Model>/Readings.v`). A reading of a type `X` reads a
+value of the machine, in a heap, as a value of `X`, or not at all. The generated file has one per type of the
+model that has one:
+
+| Scala | Read as |
+|---|---|
+| `String`, an opaque type over it | `string` |
+| `BigInt` | `Z` |
+| `Boolean` | `Prop` |
+| `Unit` | `unit` |
+| `List[A]`, `Option[A]`, a pair | the list, option or pair of what `A` is read as |
+| a case class, the class given for a structure | a record: an object of the class, each field read |
+| an enum whose cases all have fields | an inductive type: an object of the class of one of its cases |
+
+A type with no reading: `Int`, `Long`, a map, a set, `Either`, a tuple of three or more, a function, an enum
+with a case that has no field. A member that takes, gives or holds a value of such a type is stated as before,
+over the term compiled from its body.
+
+**The statement.** A claim is a proposition over functions on typed values, one function for each member it
+mentions (`<node>_claim`). A member that does not change its object is a function `State -> args -> Result`;
+one that does (`update`) is `State -> args -> Result * State`. The obligation asks the claim of every function
+a method of the code computes:
+
+```coq
+Definition commitMovesPast_Obl_impl : Prop :=
+  forall (committed : ConsumerOffsets -> Z) (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets),
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets p_nil r_Z
+    (Member "payments.CommittedOffset" "committed" "") (fun st a => (committed st, st)) ->
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  commitMovesPast_claim committed commit.
+```
+
+`Computes.computed` (`FrFlow/Code/Computes.v`) is said over the machine's runs alone. A *call* of a method is a
+run in which one thread calls it, alone, from a state where the object and the arguments are read as typed
+values, and which returns a result and leaves the object read as typed values. A function is *computed* by the
+method when, of every object and arguments some call is of, what the function gives is what one of those calls
+gave and left.
+
+**The proof** is written by hand, in the node's proof file. A statement over the code that has no proof is left
+open at once (`frflow_by_hand`); no search is run on it. A proof may use either of the following, or both.
+
+1. *Go through the code.* The rules of `FrFlow/Rules/Alone.v` take a function of the code step by step, from a
+   state in which its arguments are read: `alone_enter` (a method, from its first step), `alone_run` (as far as
+   the code goes by itself), `alone_branch`, `alone_called` and `alone_called_as` (a call, by a lemma proven of
+   what it runs; the second where the call names a trait's member), `alone_assign` (a field written),
+   `alone_make`, `alone_made` and `alone_parent` (an object made), `alone_end`. `FrFlow/Rules/Collections.v` has
+   the rule of each operation of a list that takes a function (`alone_find`, `alone_filter`, `alone_exists`,
+   `alone_map`, `alone_fold`, `alone_contains`).
+2. *Name a function and prove it is what the method computes.* `Computes.models` says that every call of the
+   method from a readable state ends with what a named function gives. Where it is proven, any function the
+   method computes is that one (`Computes.computed_model`), and the claim is then a statement about a function
+   written in Rocq. The shared lemmas of a model (`Proofs/<Model>/Lemmas.v`) hold these: for each member a lemma
+   that it is modelled (`Lemmas_<member>_runs`) and the equation that follows (`Lemmas_<member>_is`).
+
+The second is a tool, not a requirement: the statement does not mention the named function, and a proof that
+never names one is as good.
+
+**A class that holds structures.** Where the holder's own member is stated over the code, so is each member of a
+held structure that the claim or one of its parts mentions: it is tied to the code of the class given for that
+structure. The parts' claims are hypotheses about those same functions, so a holder's claim is proven from them:
+
+```coq
+Lemma moneyIsConserved_Proofs_impl : moneyIsConserved_Obl_impl.
+Proof.
+  unfold moneyIsConserved_Obl_impl, moneyIsConserved_claim.
+  intros total handle post Ctotal Chandle Cpost keeps h p.
+  destruct Lemmas_authorise_computed as [authorise Cauth]. destruct Lemmas_commit_computed as [commit Ccommit].
+  rewrite !(Lemmas_handle_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  unfold streamPaymentHandler_ledger_held. cbn.
+  destruct (classic (fst (authorise (PaymentHandler_limits h) p))) as [yes | no].
+  - rewrite (ite_true _ _ _ yes). apply keeps.
+  - rewrite (ite_false _ _ _ no). reflexivity.
+Qed.
+```
+
+`Lemmas_handle_is` says what `handle` computes by any functions the code of the limits, the ledger and the
+offsets computes; it is proven once, by going through `handle`'s code and applying at each call the lemma about
+that method's run (its result, the object after it, and that every object of another class is as it was). `keeps`
+is the part `postKeepsTotal`, said of `post`. The claim is proven of the classes the model gives: a structure
+held is the class given for it, not any structure that meets the claims on it.
+
+**A call through a trait.** The trait a structure is declared by is not among the files read. A member called
+through it (`limits.authorise(payment)`, `limits.dailyLimit`) is run as the method the object's class has for
+it, or as the read of the value the class holds under that name (a `val` implements a member without parameters,
+SLS 5.1.4); on an object of no class of the code it is a call outside the code (`Prims.call_override`).
+
 ## Compared with Aeneas, and with Stainless
 
 Aeneas reads Rust's MIR after borrow checking and turns loans into values passed and returned, so the pure
@@ -297,6 +393,14 @@ Rocq, and the property proven is not a contract annotation on the function but t
    over two calls at once (a call among others is read one call at a time).
 6. **More of Scala.** `Int` and `Long` with their bounds proven, strings' operations, tuples taken apart in a
    pattern, generic functions, the rest of the collections.
+7. **More readings.** `Int` and `Long`, a map, a set, `Either`, a tuple of three or more, an enum with a case that
+   has no field: a member over one of them is still stated over the term compiled from its body.
+8. **Steps and other callers over the machine's runs.** `call.steps` and `call.amongOthers` are stated over the
+   function read from the body, one step for each call a holder makes. Stating them over runs of the machine
+   (where a step is a step of the code, and the other callers are threads) is not built.
+9. **One reading of a class.** The evaluator and the examples run the function read from the body, not the code
+   in A-normal form. Until they do, a class is read twice, and what holds the two readings together is the
+   suite that runs both (above), not a proof.
 
 ## Where the code is
 
@@ -307,5 +411,7 @@ Rocq, and the property proven is not a contract annotation on the function but t
 | The term language and its interpreters | `modules/core/src/main/scala/frflow/core/term/` (`algebra`, `language`, `interpret`, `optimize`) |
 | The prover's syntax, the lowering into it, its interpreters | `modules/proof/src/main/scala/frflow/proof/prover/` (`ast`, `term`, `lower`) and `proof/rocq/` |
 | A structure's Declaration, `Call`, `State` | `modules/dsl/src/main/scala/frflow/dsl/structure/`; `StructureSuite`, `FrSpecSuite` |
+| What a method of the code computes; readings; rules for code run by one thread | `modules/proof/rocq/FrFlow/Code/` (`Computes.v`, `Reading.v`) and `FrFlow/Rules/` (`Total.v`, `Alone.v`, `Collections.v`, `Sequential.v`) |
+| Which members are stated over the code, and the generated readings | `modules/proof/src/main/scala/frflow/proof/terms/` (`Computes`, `ReadAs`), `proof/rocq/ReadingsModule.scala`; `ComputedSuite` |
 | A service proven of its claims | `examples/links/`; `LinksSuite`; `LinksRocqSuite` and the other Rocq suites in `frflow.project.services` |
 | Services proven among other calls | `examples/payments/`; `PaymentsSuite`; `PaymentsRocqSuite` |

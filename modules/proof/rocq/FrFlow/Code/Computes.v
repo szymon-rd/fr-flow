@@ -125,6 +125,10 @@ Section Computes.
   Definition computed (m : S -> A -> R * S) : Prop :=
     forall st a r st', calls st a r st' -> calls st a (fst (m st a)) (snd (m st a)).
 
+  (** A function that gives what one the method computes gives is computed by it. *)
+  Lemma computed_ext (m m' : S -> A -> R * S) : (forall st a, m st a = m' st a) -> computed m -> computed m'.
+  Proof. intros E H st a r st' Hc. rewrite <- E. exact (H st a r st' Hc). Qed.
+
   (** ** A function named, and proven to be what the method computes *)
 
   (** Every call of the method from a readable state ends, with what `model` gives. *)
@@ -156,6 +160,15 @@ Section Computes.
       (fun _ => None) None), on, args.
     repeat split; cbn; eauto using kept_extends.
     exists (Datatypes.S n). intros r Hle. cbn. destruct r; [lia |]. repeat split. apply Hn. lia.
+  Qed.
+
+  (** The function named is one the method computes. *)
+  Lemma models_computed (model : S -> A -> R * S) : models model -> computed model.
+  Proof.
+    intros Hm st a r st' (t & σ & on & args & v & σ' & Hcalled & Hrun & _).
+    destruct (ends_all _ _ _ _ _ (models_ends _ _ _ _ _ _ _ Hm Hcalled) _ _ Hrun) as (σq & (v' & Ev & Hr & Hs) & ->).
+    injection Ev as <-. exists t, σ, on, args, v, (terminate σq t). split; [exact Hcalled |]. split; [exact Hrun |].
+    unfold gave. rewrite terminate_objects. split; assumption.
   Qed.
 
   (** A function the method computes is the one named. *)

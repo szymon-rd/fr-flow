@@ -101,7 +101,7 @@ Operations (`Anf.prim`), by group:
 
 | Group | Operations |
 |---|---|
-| calls | `PCallMethod` (a method of the code), `PCallExtern` (a definition from outside), `PCallOverride` (a method declared outside that an object of the code may override), `PApply` (a function value), `PNew`, `PInit` |
+| calls | `PCallMethod` (a method of the code), `PCallExtern` (a definition from outside), `PCallOverride` (a member declared outside that an object of the code may override, or hold as a value), `PApply` (a function value), `PNew`, `PInit` |
 | comparisons, types | `PEq`, `PNe`, `PRefEq` (`eq`), `PInstanceOf` (also a type pattern), `PCast` |
 | fields, variables | `PGetField`, `PSetField`, `PNewVar`, `PGetVar`, `PSetVar`, `PModule` (an `object`) |
 | control | `PReturnFrom` (Scala's `return`, with the method it leaves), `PRethrow`, `PMatchError` |
@@ -185,6 +185,13 @@ A function begins in the configuration `Anf.initial`: the object as the local `t
 captured variables, the parameters bound to the arguments, and no frame. A method and an initialiser read the
 captured scope of their object first (`Prims.captured`); only an object of a class written inside a method has
 one.
+
+A member declared outside the files read (a trait's, a JDK interface's) and called on a value is
+`PCallOverride` where some class of the files has a method for it or holds a value under its name, and
+`PCallExtern` otherwise. `Prims.call_override` decides at the call, by the object: a method of the object's
+class that is the member or overrides it is called (`Table.impl`); with no argument, a value the class holds
+under the member's name is read (`Prims.val_member`: a `val` implements a member without parameters, SLS 5.1.4);
+on any other value the call is one outside the code.
 
 A call of a closure the code has no statement for runs `Chaos`: any event may follow. A proof passes such a
 call only where it shows the call is not reached, and a run of the machine stops at it and says why.
@@ -298,6 +305,13 @@ of a call) and `FrFlow/Rules/Live.v` (what a call does in time).
 3. A `while` loop is taken by `meets_while`: the invariant is stated over the moments of the execution.
 4. A model's witness, an execution written out, is shown to be one of the code with the tactics of
    `FrFlow/Code/Witness.v`.
+
+A proof about a method called by one thread, alone, from a state where its object and arguments are read as
+typed values uses the rules of total correctness instead (`FrFlow/Rules/Total.v`: every run from the state ends,
+and ends in the postcondition): `Alone.v` (one rule per kind of step, and the tactics that apply them),
+`Collections.v` (the list operations that take a function) and `Sequential.v`, which exports them. What such a
+proof establishes of a method, and how a claim of a model is stated over it, is in
+[LIFTED.md](LIFTED.md), "A claim proven of the code as it runs".
 
 ## 11. Generated files
 

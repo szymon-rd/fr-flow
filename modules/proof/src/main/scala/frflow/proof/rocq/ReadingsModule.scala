@@ -54,7 +54,8 @@ object ReadingsModule:
     val classOf = (c: Ctor) => s"${s.scalaName}$$.${c.name.value}"
     val cases = s.cases.toList.zipWithIndex.map((c, i) => (RocqNames.constructor(s.name.value, c.name.value),
       c.fields.indices.toList.map(k => s"x${k + 1}"), classOf(c) -> obj(l, classOf(c), c.fields), i))
-    def at(i: Int, t: String) = "inr (" * i + (if i == cases.size - 1 then t else s"inl $t") + ")" * i
+    def at(i: Int, t: String) = (0 until i).foldLeft(if i == cases.size - 1 then t else s"inl $t")((inner, _) =>
+      if inner.startsWith("(") then s"inr $inner" else s"inr ($inner)")
     def arms(f: ((String, List[String], (String, String), Int)) => String) = cases.map(f).mkString(" | ")
     def made(c: (String, List[String], (String, String), Int)) = (c._1 :: c._2).mkString(" ")
     s"""(** A value of ${s.scalaName} as a ${typeName(s)}: an object of the class of one of its cases. *)

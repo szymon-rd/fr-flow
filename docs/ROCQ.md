@@ -78,23 +78,33 @@ rocq/
 A lemma `<node>_Proofs_<obligation>` stating `<node>_Obl_<obligation>` proves that obligation of the node
 (`neverCommitsAhead_Proofs_impl : neverCommitsAhead_Obl_impl`); `scaffold NODE` writes the stubs.
 
+An obligation stated over the code read (`Computes.computed … -> <node>_claim …`) is proven by hand: FrFlow
+runs no search on it, and it is open until its lemma is written. Its proof file imports the model's
+`Readings`, its `Code` and the library's `FrFlow.Code` and `FrFlow.Rules` modules (through `Lemmas.v`, as a
+rule).
+
 ## Where the examples stand
 
 What `frflow check` gives of each example, from cold, with Rocq 9.3 (`sbt rocqTest` asserts it:
 `LinksRocqSuite`, `PaymentsRocqSuite`, `AuthPortSuite`):
 
-- `examples/links`: everything. Its seven claims are proven of the class by the proof files in
-  `examples/links/rocq/Proofs/Shortener` (a few lines each over shared lemmas on lists, `Lemmas.v`: the tactic does
-  not do the induction they need); `removeChangesOnlyThatCode` is also proven from its two parts. The two
-  conditions are shown possible, and the three examples are shown by running the code.
+- `examples/links`: everything. Its seven claims are stated over the class's code as it runs
+  ([LIFTED.md](LIFTED.md), "A claim proven of the code as it runs") and proven by the proof files in
+  `examples/links/rocq/Proofs/Shortener`: `Lemmas.v` goes through each method's code once and says which function
+  it computes, and each claim's file is a few lines over that function. `removeChangesOnlyThatCode` is also proven
+  from its two parts. The two conditions are shown possible, and the three examples are shown by running the code.
 - `examples/auth`: its nine claims are proven, each node from its parts by its proof file
   (`examples/auth/rocq/Proofs/Auth`), and the consistency groups; the one condition FrFlow finds no values for
   (`grantLetsIn`'s) is shown possible of the values `Proofs/Auth/Whole.v` gives.
-- `examples/payments`: everything. Its 29 claims are proven, 27 of the code obligations by `frflow_auto` and two
-  by proof files (`redeliveryChangesNothing`, `neverCommitsAhead`), and the roots follow. Each of the 22
-  conditions is shown possible: 14 by the witnesses FrFlow finds and eight by the values
-  `Proofs/Payments/Whole.v` gives. The eight examples are shown by running the code, and none is contradicted.
-  About 7 minutes.
+- `examples/payments`: everything. Of its 29 claims, the 24 about members (of the card limits, the ledger, the
+  offsets and the three handlers) are stated over the classes' code as it runs and proven by proof files
+  (`examples/payments/rocq/Proofs/Payments`). `Lemmas.v` goes through each method's code once; a handler's goes
+  through `handle` and applies, at each call of a structure it holds, the lemma about that method's run. A
+  handler's claim is then proven from its parts' claims. The five claims about a call's steps and other callers
+  are stated over the function read from the body: four are proven by `frflow_auto`, `neverCommitsAhead` by its
+  proof file. The roots follow. Each of the 22 conditions is shown possible: 14 by the witnesses FrFlow finds and
+  eight by the values `Proofs/Payments/Whole.v` gives. The eight examples are shown by running the code, and none
+  is contradicted. About 8 minutes.
 - The test models (`PricesRocqSuite`, one of them a structure reached through the one that holds its holder;
   `SeededSuite`): proven, their examples shown from the claims.
 

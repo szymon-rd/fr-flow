@@ -37,8 +37,9 @@ private[anf] trait NormalizeCalls[A, S] extends NormalizeExprs[A, S]:
       case Kind.Module(c) => does(alg.moduleObject(c))
       case Kind.Inner     => abort(s"an object declared in a class, one for each object of the class: $name")
       case Kind.Outside   => universal(owner -> name)(on, targs, args).getOrElse(bind(on, "on")(v =>
-        if !table.implementedSomewhere(s) then outside(s, v, targs, args)
-        else evaluated(Nil, args)(vs => does(alg.callOverride(s, v, targs, vs)))))
+        if table.implementedSomewhere(s) || (args.isEmpty && table.heldSomewhere(s)) then
+          evaluated(Nil, args)(vs => does(alg.callOverride(s, v, targs, vs)))
+        else outside(s, v, targs, args)))
     case _                          => abort("a member that is no member")
 
   def ident(s: Sym, targs: List[Datum], args: List[Given])(using Scope): R = s match

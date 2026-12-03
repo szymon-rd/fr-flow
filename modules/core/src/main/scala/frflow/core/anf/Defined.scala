@@ -70,6 +70,16 @@ final class Defined(files: List[Tree]):
     case _                                => false
   })
 
+  /** Whether some class of the files holds as a value a member without parameters declared outside them, which
+    * the class inherits (`Prims.val_member`).
+    */
+  def heldSomewhere(s: Sym): Boolean = s match
+    case Sym.Member(owner, name, _) => everyClass.exists(c => own(c.name).contains(owner) && c.body.exists {
+      case ValDef(Sym.Member(_, `name`, _), flags, _, _) => !flags.contains("Module")
+      case _                                             => false
+    })
+    case _                          => false
+
 object Defined:
   import Tree.*
 

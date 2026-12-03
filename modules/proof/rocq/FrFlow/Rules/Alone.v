@@ -216,6 +216,48 @@ Section Alone.
       rewrite Hcap; unfold left, leave, Anf.exec, obind, oret in *; cbn [pbind] in *; exact H.
   Qed.
 
+  (** A method called by the name of one it overrides (a trait's member, called on an object of a class that
+      has it): the function the object's class has for it is run, as when it is called by its own name. *)
+  Lemma alone_overridden (s s' : sym) (on : val) (args : list val) cls d b (σ : state) Q :
+    alone (Conforms.run known (Method s') (VList (on :: args))) σ Q ->
+    class_of_object on = Some cls -> match on with VCode _ => False | _ => True end ->
+    impl T cls s = Some d -> impl T cls s' = Some d -> Anf.fn_method u (def_sym d) = Some b ->
+    alone (Conforms.run known (Method s) (VList (on :: args))) σ Q.
+  Proof.
+    intros H Hcls Hon Hs Hs' Hfn.
+    replace (Conforms.run known (Method s) (VList (on :: args)))
+      with (Conforms.run known (Method s') (VList (on :: args))); [exact H |].
+    unfold Conforms.run. rewrite coded. cbn [Anf.bodies]. unfold Anf.member.
+    destruct on; try contradiction; rewrite Hcls, Hs, Hs', Hfn; reflexivity.
+  Qed.
+
+  (** A member without parameters called, by a name the code read does not settle, on an object whose class
+      holds it as a value: the value is read. *)
+  Lemma alone_val {A} owner name sig cls r targs (k : outcome val -> P A) x flags ty rhs c fields v (σ : state)
+      (Q : A -> state -> Prop) :
+    impl T cls (Member owner name sig) = None -> named T cls name = Some (ValDef x flags ty rhs) ->
+    flagged "Module" flags = false -> flagged "Lazy" flags = false ->
+    s_obj σ r = Some (c, fields) -> plain fields name = Some v ->
+    alone (k (Ok v)) σ Q ->
+    alone (pbind (Prims.call_override T (Member owner name sig) (VObj (Ref cls r)) targs []) k) σ Q.
+  Proof.
+    intros Himpl Hnamed Hmodule Hlazy Ho Hp H.
+    unfold Prims.call_override, Meaning.implemented, Prims.val_member. rewrite Himpl, Hnamed, Hmodule.
+    cbn [negb]. unfold Prims.call_method, Meaning.call_method, ocall. cbn [pbind].
+    apply alone_call, total_bind.
+    match goal with |- alone ?p _ _ =>
+      replace p with (Anf.member T u (Member owner name sig) (VObj (Ref cls r)) [])
+        by (unfold Conforms.run; rewrite coded; reflexivity)
+    end.
+    assert (class_of_object (VObj (Ref cls r)) = Some cls) as Hcls by reflexivity.
+    unfold Anf.member. rewrite Hcls, Himpl. lazy zeta beta iota. rewrite Hnamed.
+    assert (alone (leave "" (Meaning.get_field (VObj (Ref cls r)) name)) σ
+      (fun res σ' => alone (pbind (match res with inl e => Ret (Exc e) | inr w => Ret (Ok w) end) k) σ' Q)) as Hread.
+    { unfold leave, Meaning.get_field, oop. cbn [pbind]. eapply alone_read; [exact Ho | exact Hp |].
+      cbn [pbind]. apply total_ret. cbn [pbind]. exact H. }
+    destruct rhs; [rewrite Hlazy |]; exact Hread.
+  Qed.
+
   (** A value of an object's class called as a member: the field read. *)
   Lemma alone_value (s : sym) cls r name fields v (σ : state) Q :
     Anf.member T u s (VObj (Ref cls r)) [] = leave "" (Meaning.get_field (VObj (Ref cls r)) name) ->
@@ -326,7 +368,12 @@ Ltac alone_op :=
 (** A call, by what is proven of what it runs: the goal is left at what follows it. *)
 Ltac alone_called lemma := apply alone_call, total_bind; eapply total_wand; [eapply lemma |].
 
-(** A function's end: what its last step gives is what the call gives. *)
+(** A call by the name of a method the object's class overrides, by what is proven of the class's own method. *)
+Ltac alone_called_as T known t u lemma :=
+  apply alone_call, total_bind; eapply total_wand;
+    [eapply (alone_overridden T known t u eq_refl);
+       [eapply lemma | reflexivity | exact I | vm_compute; reflexivity | vm_compute; reflexivity | reflexivity] |].
+
 (** A branch on a truth value that is not known: both ways. *)
 Ltac alone_branch :=
   lazymatch goal with
@@ -334,6 +381,7 @@ Ltac alone_branch :=
       lazymatch p with context [if ?b then Anf.Tau _ else _] => let E := fresh "E" in destruct b eqn:E end
   end.
 
+(** A function's end: what its last step gives is what the call gives. *)
 Ltac alone_end := unfold left, leave; cbn [pbind]; apply total_ret.
 
 (** A value that is compared as data alone: it is known, and no object of the code. *)
@@ -407,8 +455,39 @@ Ltac alone_make T known t u :=
 (** The initialiser's end (`alone_make`): the code that made the object goes on, with the object. *)
 Ltac alone_made := alone_end; lazy beta iota fix; cbn [pbind].
 
-(** As far as the code goes by its own steps and by reads of fields that are known: the goal is left where a
-    proof has something to say (a value to take apart, a call, a write, a list not known searched for a value). *)
+(** The initialiser of the class above, called from an initialiser: from its first step. Its end is taken as
+    `alone_made`. *)
+Ltac alone_parent T known t u :=
+  apply alone_call, total_bind; eapply (alone_init T known t u eq_refl); [reflexivity | reflexivity |].
+
+(** A method called on an object of a known class by a name the code read does not settle (a trait's member):
+    the call is of the method the object's class has for it, reads the value the class holds under the name, or
+    is of the library's where the class has neither. *)
+Ltac alone_resolve :=
+  lazymatch goal with
+  | |- total _ _ (pbind (Prims.call_override ?T' ?s (VObj (Ref ?c ?r)) ?targs ?args) _) _ _ =>
+      let d := eval vm_compute in (Meaning.implemented T' (VObj (Ref c r)) s) in
+      lazymatch d with
+      | Some _ =>
+          change (Prims.call_override T' s (VObj (Ref c r)) targs args)
+            with (Prims.call_method T' s (VObj (Ref c r)) args)
+      | None =>
+          let h := eval vm_compute in (Prims.val_member T' (VObj (Ref c r)) s args) in
+          lazymatch h with
+          | true =>
+              eapply alone_val;
+                [reflexivity | vm_compute; reflexivity | vm_compute; reflexivity | reflexivity | reflexivity
+                | eassumption | eassumption |]
+          | false =>
+              change (Prims.call_override T' s (VObj (Ref c r)) targs args)
+                with (Prims.call_extern T' s (VObj (Ref c r)) targs args)
+          end
+      end
+  end.
+
+(** As far as the code goes by its own steps, by reads of fields that are known and by finding what an object's
+    class has for a method called by the name of one it overrides: the goal is left where a proof has something
+    to say (a value to take apart, a call, a write, a list not known searched for a value). *)
 Ltac alone_run T :=
   repeat first
     [ match goal with E : Nat.eqb ?a ?b = _ |- context [Nat.eqb ?a ?b] => rewrite E end
@@ -422,6 +501,7 @@ Ltac alone_run T :=
       | |- total _ _ (pbind (Prims.call_extern _ _ ?on _ ?args) _) _ _ =>
           tryif is_var on then fail
           else lazymatch args with context [VCode _] => fail | _ => progress alone_op end
+      | |- total _ _ (pbind (Prims.call_override _ _ (VObj (Ref _ _)) _ _) _) _ _ => alone_resolve
       | |- total _ _ (pbind (Prims.set_field _ _ _ _) _) _ _ => fail
       | |- total _ _ (pbind (Prims.new_ _ _ _ _) _) _ _ => fail
       | _ => progress alone_op

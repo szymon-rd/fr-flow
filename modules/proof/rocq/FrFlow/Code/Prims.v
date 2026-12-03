@@ -63,14 +63,23 @@ Definition takes (s : sym) (lazy : list bool) : bool :=
   | _ => false
   end.
 
+(** Whether a member called with no argument is a value the object's class holds under the member's name: a
+    `val` of a class implements a member without parameters of what the class inherits (SLS 5.1.4). *)
+Definition val_member (T : table) (on : val) (s : sym) (args : list val) : bool :=
+  match on, s, args with
+  | VObj (Ref cls _), Member _ name _, [] =>
+      match named T cls name with Some (ValDef _ flags _ _) => negb (flagged "Module" flags) | _ => false end
+  | _, _, _ => false
+  end.
+
 (** A method declared outside, called on a value: the object's own, where it is an object of the code that has
-    it. *)
+    it as a method or holds it as a value. *)
 Definition call_override (T : table) (s : sym) (on : val) (targs : list ty) (args : list val) : D :=
   match implemented T on s with
   | Some d =>
       if existsb by_name (params d) then stuck "an argument taken by name, given evaluated"
       else call_method s on args
-  | None => call_extern T s on targs args
+  | None => if val_member T on s args then call_method s on args else call_extern T s on targs args
   end.
 
 (** ** What is said of every value *)

@@ -60,7 +60,8 @@ object Required:
     * known by the parts, as what the holder's code calls is. A member a method of the code read computes
     * (`Computes`) is left as it is stated too, and taken to be what the method computes: the statement is of the
     * code read, not of the member's define. Where the holder's own member is such a one, so is each member the
-    * claim mentions of a structure reached through it: the holder's code read calls that method.
+    * claim mentions of a structure reached through it: the holder's code read calls that method. So is each
+    * such member a part mentions: the part is then a statement about what the same method computes.
     */
   def impl(r: Resolved, n: NodeId): List[Obligation] =
     SaysWhat.checkedAgainst(r.theory, n).toList.map { all =>
@@ -76,12 +77,16 @@ object Required:
         met(n, c, computed) + givenWhat(hyps))
     }
 
-  /** The code a node is asked of, and the members among it a method of the code read computes. */
+  /** The code a node is asked of, and the members a method of the code read computes: those among that code,
+    * and those the statements it is proven from mention, which are then statements about the same code.
+    */
   private def ofCode(r: Resolved, n: NodeId, all: Callees): (Callees, List[SymbolName]) =
-    def computed(c: Callees) = c.standsFor.keys.toList.filter(Computes.of(r.theory, _).nonEmpty).sortBy(_.value)
+    def computed(ss: Iterable[SymbolName]) = ss.toList.filter(Computes.of(r.theory, _).nonEmpty)
     val own = reached(r, n, all)
-    if computed(own).isEmpty then (own, Nil)
-    else (own.copy(standsFor = own.standsFor ++ all.standsFor.view.filterKeys(computed(all).contains)), computed(all))
+    val among = computed(all.standsFor.keys)
+    if computed(own.standsFor.keys).isEmpty then (own, Nil)
+    else (own.copy(standsFor = own.standsFor ++ all.standsFor.view.filterKeys(among.contains)),
+      (among ++ computed(hypotheses(r, n).flatMap(Constrained.of(r.theory, _)))).distinct.sortBy(_.value))
 
   /** Whose results meet the node, in words: each define's, and of a member the code read computes, that code's. */
   private def met(n: NodeId, c: Callees, computed: List[SymbolName]): String =

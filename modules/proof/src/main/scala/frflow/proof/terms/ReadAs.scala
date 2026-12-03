@@ -41,6 +41,7 @@ object ReadAs:
     */
   private def fields(v: Vocabulary, n: TypeName): Option[List[Ty]] = v.dataType(n).collect {
     case DataType.Product(_, _, fs)                             => fs.map(_.ty)
+    case DataType.Sum(_, _, cs) if cs.forall(_.fields.nonEmpty) => cs.toList.flatMap(_.fields.map(_.ty))
   }
 
   /** The domain types a reading reads, each after those its fields are read as, once. */

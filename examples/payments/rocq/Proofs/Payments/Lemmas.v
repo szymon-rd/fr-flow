@@ -19,20 +19,37 @@ Proof.
   eexists. split; [reflexivity |]. split; [exact Hv | exact Hst].
 Qed.
 
-(** `commit` moves the committed offset one past the offset given, where it is at it. *)
+(** `commit` moves the committed offset one past the offset given, where it is at it. Every object of another
+    class is as it was. *)
+Lemma Lemmas_commit t (σ : state) on st off :
+  read r_ConsumerOffsets (s_obj σ) on = Some st ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit"))
+       (VList [on; vbig off])) σ
+    (fun res σ' => res = inr VUnit /\
+       read r_ConsumerOffsets (s_obj σ') on =
+         Some (ite (ConsumerOffsets_committed st = off) (ConsumerOffsets_mk (off + 1)) st) /\
+       forall cs, existsb (String.eqb "payments.CommittedOffset") cs = false -> agree cs (s_obj σ) (s_obj σ')).
+Proof.
+  intros Hs. pose proof Hs as Hst. read_open Hs. read_plain.
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table. alone_branch; alone_run Code_table.
+  - alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
+    apply Z.eqb_eq in E. subst z. split; [reflexivity |]. cbn [ConsumerOffsets_committed].
+    rewrite ite_true by reflexivity. split; [read_close |].
+    intros cs Hcs. exact (put_agree cs _ _ _ _ _ _ Hr Hcs Hput).
+  - alone_end. apply Z.eqb_neq in E. split; [reflexivity |]. cbn [ConsumerOffsets_committed].
+    rewrite ite_false by exact E. split; [exact Hst |]. intros cs _ r' c fs' Hr' _. exact Hr'.
+Qed.
+
 Lemma Lemmas_commit_runs :
   Computes.models (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
     (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit")
     (fun s a => (tt, ite (ConsumerOffsets_committed s = fst a) (ConsumerOffsets_mk (fst a + 1)) s)).
 Proof.
-  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. pose proof Hs as Hst. read_open Hs. read_plain.
-  alone_enter Code_table Code_classes t Code_functions.
-  alone_run Code_table. alone_branch; alone_run Code_table.
-  - alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
-    apply Z.eqb_eq in E. subst z0. eexists. split; [reflexivity |]. split; [reflexivity |].
-    cbn [fst snd ConsumerOffsets_committed]. rewrite ite_true by reflexivity. read_close.
-  - alone_end. apply Z.eqb_neq in E. eexists. split; [reflexivity |]. split; [reflexivity |].
-    cbn [fst snd ConsumerOffsets_committed]. rewrite ite_false by exact E. exact Hst.
+  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. read_plain.
+  eapply total_wand; [eapply Lemmas_commit; exact Hs |]. intros res σ' (-> & Hst & _).
+  eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
 Lemma Lemmas_committed_is (committed : ConsumerOffsets -> Z) :
@@ -277,22 +294,28 @@ Proof.
 Qed.
 
 (** `authorise`: a payment not yet decided is decided, approved exactly when it fits what its card may still
-    spend that day, the decision put last; then what is decided of the payment is answered. *)
-Lemma Lemmas_authorise_runs :
-  Computes.models (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
-    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
-    (fun s a =>
-       let after := ite (exists d, In d (CardLimits_decisions s) /\ Decision_id_ d = Payment_id_ (fst a)) s
-         (CardLimits_mk (CardLimits_dailyLimit s) (CardLimits_decisions s ++
-            [Decision_mk (Payment_id_ (fst a)) (Payment_card (fst a)) (Payment_day (fst a)) (Payment_amount (fst a))
+    spend that day, the decision put last; then what is decided of the payment is answered. Every object there
+    was of a class other than the limits' is as it was. *)
+Lemma Lemmas_authorise t (σ : state) on vp st p :
+  read r_CardLimits (s_obj σ) on = Some st -> read r_Payment (s_obj σ) vp = Some p ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean"))
+       (VList [on; vp])) σ
+    (fun res σ' =>
+       let after := ite (exists d, In d (CardLimits_decisions st) /\ Decision_id_ d = Payment_id_ p) st
+         (CardLimits_mk (CardLimits_dailyLimit st) (CardLimits_decisions st ++
+            [Decision_mk (Payment_id_ p) (Payment_card p) (Payment_day p) (Payment_amount p)
                (List_foldl (fun sum d => sum + Decision_amount d) 0
-                  (List_filter (fun d => Decision_approved d /\ Decision_card d = Payment_card (fst a) /\
-                     Decision_day d = Payment_day (fst a)) (CardLimits_decisions s)) + Payment_amount (fst a) <=
-                CardLimits_dailyLimit s)])%list) in
-       ((exists d, In d (CardLimits_decisions after) /\ Decision_id_ d = Payment_id_ (fst a) /\ Decision_approved d),
-        after)).
+                  (List_filter (fun d => Decision_approved d /\ Decision_card d = Payment_card p /\
+                     Decision_day d = Payment_day p) (CardLimits_decisions st)) + Payment_amount p <=
+                CardLimits_dailyLimit st)])%list) in
+       exists b, res = inr (VBool b) /\
+         (b = true <->
+            exists d, In d (CardLimits_decisions after) /\ Decision_id_ d = Payment_id_ p /\ Decision_approved d) /\
+         read r_CardLimits (s_obj σ') on = Some after /\
+         forall cs, existsb (String.eqb "payments.RecordedLimits") cs = false -> agree cs (s_obj σ) (s_obj σ')).
 Proof.
-  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. rename v into vp. pose proof Hs as Hst.
+  intros Hs Hv. rename vp into vp0. pose proof Hs as Hst.
   read_open Hv. read_plain. read_open Hs. read_plain. apply read_list_inv in Hv0 as (ws & -> & Hws).
   alone_enter Code_table Code_classes t Code_functions.
   alone_run Code_table.
@@ -316,19 +339,39 @@ Proof.
       apply read_list_of, read_all_app; [exact (kept_extends (r_list r_Decision) _ _ (VList ws) _ Hws Hext) |].
       apply read_all_cons; [exact Hvd | reflexivity]. }
     alone_called Lemmas_approved; [exact Hst0 |]. intros res σ3 (-> & b2 & -> & Hb2).
-    alone_run Code_table. alone_end. subst spent.
-    eexists. split; [reflexivity |]. cbv zeta.
-    cbn [fst snd CardLimits_decisions CardLimits_dailyLimit Payment_id_ Payment_card Payment_day Payment_amount].
+    alone_run Code_table. alone_end. subst spent. cbv zeta.
+    cbn [CardLimits_decisions CardLimits_dailyLimit Payment_id_ Payment_card Payment_day Payment_amount].
     rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
-    split; [apply read_prop_of; exact Hb2 | exact Hst0].
+    exists b2. split; [reflexivity |]. split; [exact Hb2 |]. split; [exact Hst0 |].
+    intros cs Hcs r' c fs' Hr' Hin.
+    apply (put_agree cs _ _ _ _ _ _ Hlimits Hcs Hput r' c fs'); [apply Hext; exact Hr' | exact Hin].
   - assert (b = true) as -> by (destruct b; [reflexivity | discriminate]).
     alone_run Code_table.
     alone_called Lemmas_approved; [exact Hst |]. intros res σ3 (-> & b2 & -> & Hb2).
-    alone_run Code_table. alone_end.
-    eexists. split; [reflexivity |]. cbv zeta.
-    cbn [fst snd CardLimits_decisions CardLimits_dailyLimit Payment_id_ Payment_card Payment_day Payment_amount].
+    alone_run Code_table. alone_end. cbv zeta.
+    cbn [CardLimits_decisions CardLimits_dailyLimit Payment_id_ Payment_card Payment_day Payment_amount].
     rewrite ite_true by (apply (proj1 Hb); reflexivity).
-    split; [apply read_prop_of; exact Hb2 | exact Hst].
+    exists b2. split; [reflexivity |]. split; [exact Hb2 |]. split; [exact Hst |].
+    intros cs _ r' c fs' Hr' _. exact Hr'.
+Qed.
+
+Lemma Lemmas_authorise_runs :
+  Computes.models (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun s a =>
+       let after := ite (exists d, In d (CardLimits_decisions s) /\ Decision_id_ d = Payment_id_ (fst a)) s
+         (CardLimits_mk (CardLimits_dailyLimit s) (CardLimits_decisions s ++
+            [Decision_mk (Payment_id_ (fst a)) (Payment_card (fst a)) (Payment_day (fst a)) (Payment_amount (fst a))
+               (List_foldl (fun sum d => sum + Decision_amount d) 0
+                  (List_filter (fun d => Decision_approved d /\ Decision_card d = Payment_card (fst a) /\
+                     Decision_day d = Payment_day (fst a)) (CardLimits_decisions s)) + Payment_amount (fst a) <=
+                CardLimits_dailyLimit s)])%list) in
+       ((exists d, In d (CardLimits_decisions after) /\ Decision_id_ d = Payment_id_ (fst a) /\ Decision_approved d),
+        after)).
+Proof.
+  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs.
+  eapply total_wand; [eapply Lemmas_authorise; [exact Hs | exact Hv] |]. intros res σ' (b & -> & Hb & Hst & _).
+  eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb | exact Hst].
 Qed.
 
 Lemma Lemmas_decided_is (decided : CardLimits -> string -> Prop) :
@@ -413,4 +456,731 @@ Proof.
       Decision_approved CardLimits_decisions CardLimits_dailyLimit].
     split; [reflexivity |]. split; [reflexivity |]. split; [reflexivity |]. split; [reflexivity |].
     split; [apply iff_refl | reflexivity].
+Qed.
+
+(** ** The ledger: the code, run *)
+
+(** `posted`: whether the id is among those marked, and nothing changes. *)
+Lemma Lemmas_posted t (σ : state) on st id :
+  read r_Ledger (s_obj σ) on = Some st ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.PostingLedger" "posted" "java.lang.String:scala.Boolean"))
+       (VList [on; vstr id])) σ
+    (fun r σ' => σ' = σ /\ exists b, r = inr (VBool b) /\ (b = true <-> In id (Ledger_marked st))).
+Proof.
+  intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
+  apply read_list_inv in Hv0 as (ms & -> & Hms).
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  remember (tested_as r_string (s_obj σ) (fun m => String.eqb m id)) as same eqn:Esame.
+  eapply (alone_contains Code_table Code_classes t (fun σ' => σ' = σ)) with (f := same);
+    [reflexivity | reflexivity | |].
+  - intros y σ1 Hin ->. destruct (read_all_in _ _ _ _ _ Hms Hin) as (m & Hm & _). pose proof Hm as Hy.
+    apply read_string_inv in Hy. subst y same. apply yields_ret. unfold tested_as. rewrite Hm. split; reflexivity.
+  - intros σ' ->. alone_run Code_table. alone_end. split; [reflexivity |]. eexists. split; [reflexivity |].
+    subst. rewrite (read_all_existsb _ _ _ _ _ _ Hms (tested_as_tests _ _ _ _)). rewrite existsb_exists.
+    cbn [Ledger_marked]. split.
+    + intros (m & Hin & E). apply String.eqb_eq in E. subst m. exact Hin.
+    + intros Hin. exists id. split; [exact Hin | apply String.eqb_refl].
+Qed.
+
+(** `x => x.payment == id`, in `postingsOf`. *)
+Lemma Lemmas_of_payment t (σ : state) g vx x id vt :
+  read r_Posting (s_obj σ) vx = Some x ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes
+       (Fn stub_2 [("id#6", vstr id); ("this:java.lang.Object", vt); ("this:payments.Ledger", vt);
+                   ("this:payments.PostingLedger", vt)] g) (VList [vx])) σ
+    (fun r σ' => exists b, r = inr (VBool b) /\ (b = true <-> Posting_payment x = id) /\ σ' = σ).
+Proof.
+  intros Hx. read_open Hx. read_plain.
+  eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
+  alone_run Code_table. alone_end.
+  exists (String.eqb s id). split; [reflexivity |]. split; [| reflexivity]. apply String.eqb_eq.
+Qed.
+
+(** `(sum, x) => sum + x.amount`, in `total`. *)
+Lemma Lemmas_summed t (σ : state) g sc vx x sum :
+  read r_Posting (s_obj σ) vx = Some x ->
+  total (Conforms.run Code_classes) t (Conforms.run Code_classes (Fn stub_3 sc g) (VList [vbig sum; vx])) σ
+    (fun r σ' => r = inr (vbig (sum + Posting_amount x)) /\ σ' = σ).
+Proof.
+  intros Hx. read_open Hx. read_plain.
+  eapply (alone_function Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
+  alone_run Code_table. alone_end. auto.
+Qed.
+
+(** `postingsOf`: the postings of the payment, in their order, and nothing changes. *)
+Lemma Lemmas_postingsOf t (σ : state) on st id :
+  read r_Ledger (s_obj σ) on = Some st ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes
+       (Method (Member "payments.PostingLedger" "postingsOf" "java.lang.String:scala.collection.immutable.List"))
+       (VList [on; vstr id])) σ
+    (fun r σ' => σ' = σ /\ exists v, r = inr v /\ read (r_list r_Posting) (s_obj σ) v =
+       Some (List_filter (fun x => Posting_payment x = id) (Ledger_postings st))).
+Proof.
+  intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
+  unfold List_filter. cbn [Ledger_postings].
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  eapply (alone_filter Code_table Code_classes t (fun σ' => σ' = σ))
+    with (f := tested_as r_Posting (s_obj σ) (fun x =>
+                 if excluded_middle_informative (Posting_payment x = id) then true else false));
+    [reflexivity | reflexivity | |].
+  - intros y σ1 Hin ->. destruct (read_all_in _ _ _ _ _ Hps Hin) as (x & Hx & _).
+    eapply total_wand; [eapply Lemmas_of_payment; exact Hx |]. intros res σ' (b & -> & Hb & ->).
+    exists b. split; [reflexivity |]. split; [| reflexivity]. unfold tested_as. rewrite Hx. symmetry.
+    apply test_of. exact Hb.
+  - intros σ1 ->. alone_run Code_table. alone_end. split; [reflexivity |]. eexists. split; [reflexivity |].
+    subst. apply read_list_of. exact (read_all_filter _ _ _ _ _ _ Hps (tested_as_tests _ _ _ _)).
+Qed.
+
+(** `total`: the sum of every posting, and nothing changes. *)
+Lemma Lemmas_total t (σ : state) on st :
+  read r_Ledger (s_obj σ) on = Some st ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.PostingLedger" "total" ":scala.math.BigInt"))
+       (VList [on])) σ
+    (fun r σ' => σ' = σ /\
+       r = inr (vbig (List_foldl (fun sum x => sum + Posting_amount x) 0 (Ledger_postings st)))).
+Proof.
+  intros Hs. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
+  unfold List_foldl. cbn [Ledger_postings].
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  eapply (alone_fold Code_table Code_classes t (fun σ' => σ' = σ))
+    with (g := fun acc x => match read r_Z (s_obj σ) acc, read r_Posting (s_obj σ) x with
+                            | Some sum, Some p => vbig (sum + Posting_amount p)
+                            | _, _ => acc
+                            end)
+         (J := fun acc => exists sum, acc = vbig sum);
+    [reflexivity | reflexivity | exists 0; reflexivity | |].
+  - intros acc y σ1 Hin [sum ->] ->. destruct (read_all_in _ _ _ _ _ Hps Hin) as (x & Hx & _).
+    eapply total_wand; [eapply Lemmas_summed; exact Hx |]. intros r0 σ' [-> ->]. rewrite Hx. cbn. eauto.
+  - intros σ1 -> _. alone_run Code_table. alone_end. split; [reflexivity |]. f_equal. subst.
+    eapply (read_Z_inv (s_obj σ)), (read_all_fold r_Posting r_Z); [exact Hps | | reflexivity].
+    intros acc b v x Hacc _ Hx. rewrite Hacc, Hx. reflexivity.
+Qed.
+
+(** `Account.OfCard(card)`: a new object, read as that account; every object there was is as it was. *)
+Lemma Lemmas_new_OfCard t (σ : state) card :
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes
+       (Method (Member "payments.Account$.OfCard$" "apply" "java.lang.String:payments.Account$.OfCard"))
+       (VList [VObj (Module "payments.Account$.OfCard$"); vstr card])) σ
+    (fun res σ' => exists v, res = inr v /\ extends (s_obj σ) (s_obj σ') /\
+       read r_Account (s_obj σ') v = Some (Account_OfCard card)).
+Proof.
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  alone_make Code_table Code_classes t Code_functions.
+  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
+  apply alone_call, total_bind; eapply (alone_init Code_table Code_classes t Code_functions eq_refl);
+    [reflexivity | reflexivity |].
+  alone_run Code_table. alone_made. alone_run Code_table. alone_made. alone_run Code_table. alone_end.
+  eexists. split; [reflexivity |]. split; [exact (put_extends _ _ _ _ Hnone (put_again _ _ _ _ _ _ Hput Hput0)) |].
+  unfold r_Account. apply read_iso_from. lazy beta iota. apply read_inl.
+  eapply read_object_of; [eassumption |]. repeat (eapply read_field_of; [eassumption | |]); reflexivity.
+Qed.
+
+(** `Account.OfMerchant(merchant)`: a new object, read as that account; every object there was is as it was. *)
+Lemma Lemmas_new_OfMerchant t (σ : state) merchant :
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes
+       (Method (Member "payments.Account$.OfMerchant$" "apply" "java.lang.String:payments.Account$.OfMerchant"))
+       (VList [VObj (Module "payments.Account$.OfMerchant$"); vstr merchant])) σ
+    (fun res σ' => exists v, res = inr v /\ extends (s_obj σ) (s_obj σ') /\
+       read r_Account (s_obj σ') v = Some (Account_OfMerchant merchant)).
+Proof.
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  alone_make Code_table Code_classes t Code_functions.
+  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
+  apply alone_call, total_bind; eapply (alone_init Code_table Code_classes t Code_functions eq_refl);
+    [reflexivity | reflexivity |].
+  alone_run Code_table. alone_made. alone_run Code_table. alone_made. alone_run Code_table. alone_end.
+  eexists. split; [reflexivity |]. split; [exact (put_extends _ _ _ _ Hnone (put_again _ _ _ _ _ _ Hput Hput0)) |].
+  unfold r_Account. apply read_iso_from. lazy beta iota. apply read_inr.
+  eapply read_object_of; [eassumption |]. repeat (eapply read_field_of; [eassumption | |]); reflexivity.
+Qed.
+
+(** `Posting(payment, account, amount)`: a new object, read as that posting; every object there was is as it
+    was. *)
+Lemma Lemmas_new_Posting t (σ : state) n payment va account amount :
+  read r_Account (s_obj σ) va = Some account ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes
+       (Method (Member "payments.Posting$" "apply"
+          "java.lang.String,payments.Account,scala.math.BigInt:payments.Posting"))
+       (VList [VObj (Ref "payments.Posting$" n); vstr payment; va; vbig amount])) σ
+    (fun res σ' => exists v, res = inr v /\ extends (s_obj σ) (s_obj σ') /\
+       read r_Posting (s_obj σ') v = Some (Posting_mk payment account amount)).
+Proof.
+  intros Ha.
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  alone_make Code_table Code_classes t Code_functions.
+  alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table.
+  alone_assign Code_table Code_classes t. alone_run Code_table.
+  alone_assign Code_table Code_classes t. alone_run Code_table.
+  alone_made. alone_run Code_table. alone_end.
+  pose proof (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _ (put_again _ _ _ _ _ _ Hput Hput0) Hput1) Hput2) as Hall.
+  pose proof (put_extends _ _ _ _ Hnone Hall) as Hext.
+  eexists. split; [reflexivity |]. split; [exact Hext |]. read_close.
+  exact (kept_extends r_Account _ _ _ _ Ha Hext).
+Qed.
+
+(** `post`: a payment not marked gets its two sides, put last, and its mark, put first; one marked changes
+    nothing. Every object there was of a class other than the ledger's is as it was. *)
+Lemma Lemmas_post t (σ : state) on vp st p :
+  read r_Ledger (s_obj σ) on = Some st -> read r_Payment (s_obj σ) vp = Some p ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit"))
+       (VList [on; vp])) σ
+    (fun res σ' => res = inr VUnit /\
+       read r_Ledger (s_obj σ') on = Some (ite (In (Payment_id_ p) (Ledger_marked st)) st
+         (Ledger_mk (Ledger_postings st ++
+            [Posting_mk (Payment_id_ p) (Account_OfCard (Payment_card p)) (- Payment_amount p);
+             Posting_mk (Payment_id_ p) (Account_OfMerchant (Payment_merchant p)) (Payment_amount p)])%list
+            (Payment_id_ p :: Ledger_marked st))) /\
+       forall cs, existsb (String.eqb "payments.PostingLedger") cs = false -> agree cs (s_obj σ) (s_obj σ')).
+Proof.
+  intros Hs Hv. pose proof Hs as Hst.
+  read_open Hv. read_plain. read_open Hs. read_plain. apply read_list_inv in Hv as (ps & -> & Hps).
+  apply read_list_inv in Hv0 as (ms & -> & Hms).
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  alone_called Lemmas_posted; [exact Hst |]. intros res σ1 (-> & b & -> & Hb).
+  alone_run Code_table. alone_branch.
+  - assert (b = false) as -> by (destruct b; [discriminate | reflexivity]).
+    alone_run Code_table.
+    alone_called Lemmas_new_OfCard. intros res σ1 (va & -> & Hext1 & Hva).
+    pose proof (Hext1 _ _ Hr) as Hpay1. alone_run Code_table.
+    alone_called Lemmas_new_Posting; [exact Hva |]. intros res σ2 (vp1 & -> & Hext2 & Hside1).
+    pose proof (Hext2 _ _ Hpay1) as Hpay2. alone_run Code_table.
+    alone_called Lemmas_new_OfMerchant. intros res σ3 (vb & -> & Hext3 & Hvb).
+    pose proof (Hext3 _ _ Hpay2) as Hpay3. alone_run Code_table.
+    alone_called Lemmas_new_Posting; [exact Hvb |]. intros res σ4 (vp2 & -> & Hext4 & Hside2).
+    pose proof (Hext4 _ _ Hpay3) as Hpay4.
+    pose proof (extends_trans _ _ _ (extends_trans _ _ _ (extends_trans _ _ _ Hext1 Hext2) Hext3) Hext4) as Hext.
+    pose proof (Hext _ _ Hr0) as Hledger. alone_run Code_table.
+    alone_assign Code_table Code_classes t.
+    assert (s_obj σ0 r = Some ("payments.Payment", vs)) as Hpay5.
+    { rewrite (proj2 Hput r); [exact Hpay4 |]. intros ->. rewrite Hr in Hr0. discriminate. }
+    alone_run Code_table. alone_assign Code_table Code_classes t. alone_run Code_table. alone_end.
+    split; [reflexivity |].
+    cbn [Ledger_postings Ledger_marked Payment_id_ Payment_card Payment_merchant Payment_amount].
+    rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
+    pose proof (put_again _ _ _ _ _ _ Hput Hput0) as Hall. subst vs1. split.
+    + read_close.
+      * eapply (read_put (r_list r_Posting) _ _ _ _ _ _ _ _ Hledger Hall); [reflexivity |].
+        apply read_list_of, read_all_app; [exact (kept_extends (r_list r_Posting) _ _ (VList ps) _ Hps Hext) |].
+        apply read_all_cons; [| apply read_all_cons; [exact Hside2 | reflexivity]].
+        exact (kept_extends r_Posting _ _ _ _ Hside1 (extends_trans _ _ _ Hext3 Hext4)).
+      * eapply (read_put (r_list r_string) _ _ _ _ _ _ _ _ Hledger Hall); [reflexivity |].
+        apply read_list_of, read_all_cons; [reflexivity |].
+        exact (kept_extends (r_list r_string) _ _ (VList ms) _ Hms Hext).
+    + intros cs Hcs r' c fs' Hr' Hin.
+      apply (put_agree cs _ _ _ _ _ _ Hledger Hcs Hall r' c fs'); [apply Hext; exact Hr' | exact Hin].
+  - assert (b = true) as -> by (destruct b; [reflexivity | discriminate]).
+    alone_run Code_table. alone_end. split; [reflexivity |]. cbn [Ledger_postings Ledger_marked Payment_id_].
+    rewrite ite_true by (apply (proj1 Hb); reflexivity). split; [exact Hst |]. intros cs _ r' c fs' Hr' _. exact Hr'.
+Qed.
+
+(** ** The ledger: what each member computes *)
+
+Lemma Lemmas_posted_runs :
+  Computes.models (Conforms.run Code_classes) r_Ledger (p_cons r_string p_nil) r_prop
+    (Member "payments.PostingLedger" "posted" "java.lang.String:scala.Boolean")
+    (fun s a => (In (fst a) (Ledger_marked s), s)).
+Proof.
+  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. read_plain.
+  eapply total_wand; [eapply Lemmas_posted; exact Hs |]. intros res σ' (-> & b & -> & Hb).
+  eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb | exact Hs].
+Qed.
+
+Lemma Lemmas_postingsOf_runs :
+  Computes.models (Conforms.run Code_classes) r_Ledger (p_cons r_string p_nil) (r_list r_Posting)
+    (Member "payments.PostingLedger" "postingsOf" "java.lang.String:scala.collection.immutable.List")
+    (fun s a => (List_filter (fun x => Posting_payment x = fst a) (Ledger_postings s), s)).
+Proof.
+  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs. read_plain.
+  eapply total_wand; [eapply Lemmas_postingsOf; exact Hs |]. intros res σ' (-> & v & -> & Hv).
+  eexists. split; [reflexivity |]. split; [exact Hv | exact Hs].
+Qed.
+
+Lemma Lemmas_total_runs :
+  Computes.models (Conforms.run Code_classes) r_Ledger p_nil r_Z
+    (Member "payments.PostingLedger" "total" ":scala.math.BigInt")
+    (fun s a => (List_foldl (fun sum x => sum + Posting_amount x) 0 (Ledger_postings s), s)).
+Proof.
+  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs.
+  eapply total_wand; [eapply Lemmas_total; exact Hs |]. intros res σ' [-> ->].
+  eexists. split; [reflexivity |]. split; [reflexivity | exact Hs].
+Qed.
+
+Lemma Lemmas_post_runs :
+  Computes.models (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit")
+    (fun s a => (tt, ite (In (Payment_id_ (fst a)) (Ledger_marked s)) s
+       (Ledger_mk (Ledger_postings s ++
+          [Posting_mk (Payment_id_ (fst a)) (Account_OfCard (Payment_card (fst a))) (- Payment_amount (fst a));
+           Posting_mk (Payment_id_ (fst a)) (Account_OfMerchant (Payment_merchant (fst a)))
+             (Payment_amount (fst a))])%list
+          (Payment_id_ (fst a) :: Ledger_marked s)))).
+Proof.
+  intros t σ on args st a (_ & Hs & Hargs). read_args Hargs.
+  eapply total_wand; [eapply Lemmas_post; [exact Hs | exact Hv] |]. intros res σ' (-> & Hst & _).
+  eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
+Qed.
+
+Lemma Lemmas_posted_is (posted : Ledger -> string -> Prop) :
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_string p_nil) r_prop
+    (Member "payments.PostingLedger" "posted" "java.lang.String:scala.Boolean")
+    (fun st a => (posted st (fst a), st)) ->
+  forall s id, posted s id = In id (Ledger_marked s).
+Proof. intros H s id. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_posted_runs H s (id, tt))). Qed.
+
+Lemma Lemmas_postingsOf_is (postingsOf : Ledger -> string -> list Posting) :
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_string p_nil) (r_list r_Posting)
+    (Member "payments.PostingLedger" "postingsOf" "java.lang.String:scala.collection.immutable.List")
+    (fun st a => (postingsOf st (fst a), st)) ->
+  forall s id, postingsOf s id = List_filter (fun x => Posting_payment x = id) (Ledger_postings s).
+Proof. intros H s id. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_postingsOf_runs H s (id, tt))). Qed.
+
+Lemma Lemmas_total_is (total : Ledger -> Z) :
+  Computes.computed (Conforms.run Code_classes) r_Ledger p_nil r_Z
+    (Member "payments.PostingLedger" "total" ":scala.math.BigInt") (fun st a => (total st, st)) ->
+  forall s, total s = List_foldl (fun sum x => sum + Posting_amount x) 0 (Ledger_postings s).
+Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_total_runs H s tt)). Qed.
+
+Lemma Lemmas_post_is (post : Ledger -> Payment -> unit * Ledger) :
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  forall s p, post s p = (tt, ite (In (Payment_id_ p) (Ledger_marked s)) s
+    (Ledger_mk (Ledger_postings s ++
+       [Posting_mk (Payment_id_ p) (Account_OfCard (Payment_card p)) (- Payment_amount p);
+        Posting_mk (Payment_id_ p) (Account_OfMerchant (Payment_merchant p)) (Payment_amount p)])%list
+       (Payment_id_ p :: Ledger_marked s))).
+Proof. intros H s p. exact (computed_model _ _ _ _ _ _ _ Lemmas_post_runs H s (p, tt)). Qed.
+
+(** What `post` leaves, by whether the payment was posted already: the ledger as it was, or the ledger with the
+    payment's two postings last and the payment marked. *)
+Lemma Lemmas_post_cases (post : Ledger -> Payment -> unit * Ledger) :
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  forall s p,
+    (In (Payment_id_ p) (Ledger_marked s) /\ snd (post s p) = s) \/
+    (~ In (Payment_id_ p) (Ledger_marked s) /\
+     snd (post s p) = Ledger_mk (Ledger_postings s ++
+       [Posting_mk (Payment_id_ p) (Account_OfCard (Payment_card p)) (- Payment_amount p);
+        Posting_mk (Payment_id_ p) (Account_OfMerchant (Payment_merchant p)) (Payment_amount p)])%list
+       (Payment_id_ p :: Ledger_marked s)).
+Proof.
+  intros H s p. rewrite (Lemmas_post_is _ H). cbn [snd].
+  destruct (classic (In (Payment_id_ p) (Ledger_marked s))) as [was | wasnt].
+  - left. split; [exact was | apply ite_true; exact was].
+  - right. split; [exact wasnt | apply ite_false; exact wasnt].
+Qed.
+
+(** ** The parts a handler holds, called: by any function the code computes *)
+
+Lemma Lemmas_authorise_called (authorise : CardLimits -> Payment -> Prop * CardLimits) :
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun st a => authorise st (fst a)) ->
+  forall t (σ : state) on vp st p,
+  read r_CardLimits (s_obj σ) on = Some st -> read r_Payment (s_obj σ) vp = Some p ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean"))
+       (VList [on; vp])) σ
+    (fun res σ' => exists b, res = inr (VBool b) /\ (b = true <-> fst (authorise st p)) /\
+       read r_CardLimits (s_obj σ') on = Some (snd (authorise st p)) /\
+       forall cs, existsb (String.eqb "payments.RecordedLimits") cs = false -> agree cs (s_obj σ) (s_obj σ')).
+Proof.
+  intros C t σ on vp st p Hs Hv. rewrite (Lemmas_authorise_is _ C).
+  eapply total_wand; [eapply Lemmas_authorise; [exact Hs | exact Hv] |]. intros res σ' H. exact H.
+Qed.
+
+Lemma Lemmas_post_called (post : Ledger -> Payment -> unit * Ledger) :
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  forall t (σ : state) on vp st p,
+  read r_Ledger (s_obj σ) on = Some st -> read r_Payment (s_obj σ) vp = Some p ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit"))
+       (VList [on; vp])) σ
+    (fun res σ' => res = inr VUnit /\ read r_Ledger (s_obj σ') on = Some (snd (post st p)) /\
+       forall cs, existsb (String.eqb "payments.PostingLedger") cs = false -> agree cs (s_obj σ) (s_obj σ')).
+Proof.
+  intros C t σ on vp st p Hs Hv. rewrite (Lemmas_post_is _ C).
+  eapply total_wand; [eapply Lemmas_post; [exact Hs | exact Hv] |]. intros res σ' H. exact H.
+Qed.
+
+Lemma Lemmas_commit_called (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  forall t (σ : state) on st off,
+  read r_ConsumerOffsets (s_obj σ) on = Some st ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes (Method (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit"))
+       (VList [on; vbig off])) σ
+    (fun res σ' => res = inr VUnit /\ read r_ConsumerOffsets (s_obj σ') on = Some (snd (commit st off)) /\
+       forall cs, existsb (String.eqb "payments.CommittedOffset") cs = false -> agree cs (s_obj σ) (s_obj σ')).
+Proof.
+  intros C t σ on st off Hs. rewrite (Lemmas_commit_is _ C).
+  eapply total_wand; [eapply Lemmas_commit; exact Hs |]. intros res σ' H. exact H.
+Qed.
+
+Lemma Lemmas_spent_called (spent : CardLimits -> string -> Z -> Z) :
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_string (p_cons r_Z p_nil)) r_Z
+    (Member "payments.RecordedLimits" "spent" "java.lang.String,scala.math.BigInt:scala.math.BigInt")
+    (fun st a => (spent st (fst a) (fst (snd a)), st)) ->
+  forall t (σ : state) on st card day,
+  read r_CardLimits (s_obj σ) on = Some st ->
+  total (Conforms.run Code_classes) t
+    (Conforms.run Code_classes
+       (Method (Member "payments.RecordedLimits" "spent" "java.lang.String,scala.math.BigInt:scala.math.BigInt"))
+       (VList [on; vstr card; vbig day])) σ
+    (fun res σ' => σ' = σ /\ res = inr (vbig (spent st card day))).
+Proof.
+  intros C t σ on st card day Hs. rewrite (Lemmas_spent_is _ C).
+  eapply total_wand; [eapply Lemmas_spent; exact Hs |]. intros res σ' H. exact H.
+Qed.
+
+(** Each of those members is computed by some function: what a holder's proof takes where its claim does not
+    mention the member. *)
+Lemma Lemmas_authorise_computed :
+  exists authorise : CardLimits -> Payment -> Prop * CardLimits,
+    Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+      (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+      (fun st a => authorise st (fst a)).
+Proof.
+  eexists. eapply computed_ext; [| exact (models_computed _ _ _ _ _ _ Lemmas_authorise_runs)].
+  intros st [p []]. cbn [fst]. reflexivity.
+Qed.
+
+Lemma Lemmas_post_computed :
+  exists post : Ledger -> Payment -> unit * Ledger,
+    Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+      (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)).
+Proof.
+  eexists. eapply computed_ext; [| exact (models_computed _ _ _ _ _ _ Lemmas_post_runs)].
+  intros st [p []]. cbn [fst]. reflexivity.
+Qed.
+
+Lemma Lemmas_commit_computed :
+  exists commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets,
+    Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+      (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)).
+Proof.
+  eexists. eapply computed_ext; [| exact (models_computed _ _ _ _ _ _ Lemmas_commit_runs)].
+  intros st [off []]. cbn [fst]. reflexivity.
+Qed.
+
+Lemma Lemmas_spent_computed :
+  exists spent : CardLimits -> string -> Z -> Z,
+    Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_string (p_cons r_Z p_nil)) r_Z
+      (Member "payments.RecordedLimits" "spent" "java.lang.String,scala.math.BigInt:scala.math.BigInt")
+      (fun st a => (spent st (fst a) (fst (snd a)), st)).
+Proof.
+  eexists. eapply computed_ext; [| exact (models_computed _ _ _ _ _ _ Lemmas_spent_runs)].
+  intros st [card [day []]]. cbn [fst snd]. reflexivity.
+Qed.
+
+Lemma Lemmas_dailyLimit_computed :
+  exists dailyLimit : CardLimits -> Z,
+    Computes.computed (Conforms.run Code_classes) r_CardLimits p_nil r_Z
+      (Member "payments.RecordedLimits" "dailyLimit" "") (fun st a => (dailyLimit st, st)).
+Proof. eexists. exact (models_computed _ _ _ _ _ _ Lemmas_dailyLimit_runs). Qed.
+
+(** ** The payment handler: the code, run *)
+
+(** `handle`, by the functions the code of the limits, the ledger and the offsets computes: the payment is
+    authorised, posted if it is approved, and its offset committed; whether it is approved is answered. *)
+Lemma Lemmas_handle_runs (authorise : CardLimits -> Payment -> Prop * CardLimits)
+    (post : Ledger -> Payment -> unit * Ledger) (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun st a => authorise st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  Computes.models (Conforms.run Code_classes) r_PaymentHandler (p_cons r_Payment p_nil) r_prop
+    (Member "payments.StreamPaymentHandler" "handle" "payments.Payment:scala.Boolean")
+    (fun s a =>
+       (fst (authorise (PaymentHandler_limits s) (fst a)),
+        PaymentHandler_mk (snd (authorise (PaymentHandler_limits s) (fst a)))
+          (ite (fst (authorise (PaymentHandler_limits s) (fst a)))
+             (snd (post (PaymentHandler_ledger s) (fst a))) (PaymentHandler_ledger s))
+          (snd (commit (PaymentHandler_offsets s) (Payment_offset (fst a)))))).
+Proof.
+  intros Cauth Cpost Ccommit t σ on args st a (_ & Hs & Hargs). read_args Hargs. rename v into vp.
+  read_open Hs. rename Hv0 into Hlim, Hv1 into Hled, Hv2 into Hoff, Hv into Hpay.
+  read_ref Hlim. read_ref Hled. read_ref Hoff. pose proof Hpay as Hpayment. read_open Hpayment. read_plain.
+  match type of Hpay with _ = Some ?x => set (p := x) in * end.
+  cbn [fst snd PaymentHandler_limits PaymentHandler_ledger PaymentHandler_offsets].
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  alone_called_as Code_table Code_classes t Code_functions (Lemmas_authorise_called _ Cauth); [exact Hlim | exact Hpay |].
+  intros res σ1 (b & -> & Hb & Hlim1 & Hframe1).
+  pose proof (Hframe1 ["payments.StreamPaymentHandler"; "payments.Payment"] eq_refl) as Hsame1.
+  pose proof (Hsame1 _ _ _ Hr (or_introl eq_refl)) as Hr1.
+  pose proof (Hsame1 _ _ _ Hr0 (or_intror (or_introl eq_refl))) as Hr01.
+  pose proof (kept r_Ledger Hled (Hframe1 (touches r_Ledger) eq_refl)) as Hled1.
+  pose proof (kept r_ConsumerOffsets Hoff (Hframe1 (touches r_ConsumerOffsets) eq_refl)) as Hoff1.
+  pose proof (kept r_Payment Hpay (Hframe1 (touches r_Payment) eq_refl)) as Hpay1.
+  alone_run Code_table. alone_branch.
+  - alone_run Code_table.
+    alone_called_as Code_table Code_classes t Code_functions (Lemmas_post_called _ Cpost); [exact Hled1 | exact Hpay1 |].
+    intros res σ2 (-> & Hled2 & Hframe2).
+    pose proof (Hframe2 ["payments.StreamPaymentHandler"; "payments.Payment"] eq_refl) as Hsame2.
+    pose proof (Hsame2 _ _ _ Hr1 (or_introl eq_refl)) as Hr2.
+    pose proof (Hsame2 _ _ _ Hr01 (or_intror (or_introl eq_refl))) as Hr02.
+    pose proof (kept r_CardLimits Hlim1 (Hframe2 (touches r_CardLimits) eq_refl)) as Hlim2.
+    pose proof (kept r_ConsumerOffsets Hoff1 (Hframe2 (touches r_ConsumerOffsets) eq_refl)) as Hoff2.
+    alone_run Code_table.
+    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff2 |].
+    intros res σ3 (-> & Hoff3 & Hframe3).
+    pose proof (Hframe3 ["payments.StreamPaymentHandler"] eq_refl _ _ _ Hr2 (or_introl eq_refl)) as Hr3.
+    pose proof (kept r_CardLimits Hlim2 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
+    pose proof (kept r_Ledger Hled2 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
+    alone_run Code_table. alone_end.
+    eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
+    rewrite ite_true by (apply (proj1 Hb); reflexivity).
+    read_close; assumption.
+  - alone_run Code_table.
+    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff1 |].
+    intros res σ3 (-> & Hoff3 & Hframe3).
+    pose proof (Hframe3 ["payments.StreamPaymentHandler"] eq_refl _ _ _ Hr1 (or_introl eq_refl)) as Hr3.
+    pose proof (kept r_CardLimits Hlim1 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
+    pose proof (kept r_Ledger Hled1 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
+    alone_run Code_table. alone_end.
+    eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
+    rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
+    read_close; assumption.
+Qed.
+
+Lemma Lemmas_handle_is (handle : PaymentHandler -> Payment -> Prop * PaymentHandler)
+    (authorise : CardLimits -> Payment -> Prop * CardLimits) (post : Ledger -> Payment -> unit * Ledger)
+    (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+  Computes.computed (Conforms.run Code_classes) r_PaymentHandler (p_cons r_Payment p_nil) r_prop
+    (Member "payments.StreamPaymentHandler" "handle" "payments.Payment:scala.Boolean")
+    (fun st a => handle st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun st a => authorise st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  forall s p, handle s p =
+    (fst (authorise (PaymentHandler_limits s) p),
+     PaymentHandler_mk (snd (authorise (PaymentHandler_limits s) p))
+       (ite (fst (authorise (PaymentHandler_limits s) p)) (snd (post (PaymentHandler_ledger s) p))
+          (PaymentHandler_ledger s))
+       (snd (commit (PaymentHandler_offsets s) (Payment_offset p)))).
+Proof.
+  intros H Ca Cp Cc s p. exact (computed_model _ _ _ _ _ _ _ (Lemmas_handle_runs _ _ _ Ca Cp Cc) H s (p, tt)).
+Qed.
+
+(** ** The eager handler: the code, run *)
+
+(** `handle` of the eager handler: the payment's offset is committed, then the payment is authorised, and posted
+    if it is approved; whether it is approved is answered. *)
+Lemma Lemmas_eager_runs (authorise : CardLimits -> Payment -> Prop * CardLimits)
+    (post : Ledger -> Payment -> unit * Ledger) (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun st a => authorise st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  Computes.models (Conforms.run Code_classes) r_EagerHandler (p_cons r_Payment p_nil) r_prop
+    (Member "payments.CommitFirstHandler" "handle" "payments.Payment:scala.Boolean")
+    (fun s a =>
+       (fst (authorise (EagerHandler_limits s) (fst a)),
+        EagerHandler_mk (snd (authorise (EagerHandler_limits s) (fst a)))
+          (ite (fst (authorise (EagerHandler_limits s) (fst a)))
+             (snd (post (EagerHandler_ledger s) (fst a))) (EagerHandler_ledger s))
+          (snd (commit (EagerHandler_offsets s) (Payment_offset (fst a)))))).
+Proof.
+  intros Cauth Cpost Ccommit t σ on args st a (_ & Hs & Hargs). read_args Hargs. rename v into vp.
+  read_open Hs. rename Hv0 into Hlim, Hv1 into Hled, Hv2 into Hoff, Hv into Hpay.
+  read_ref Hlim. read_ref Hled. read_ref Hoff. pose proof Hpay as Hpayment. read_open Hpayment. read_plain.
+  match type of Hpay with _ = Some ?x => set (p := x) in * end.
+  cbn [fst snd EagerHandler_limits EagerHandler_ledger EagerHandler_offsets].
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff |].
+  intros res σ1 (-> & Hoff1 & Hframe1).
+  pose proof (Hframe1 ["payments.CommitFirstHandler"; "payments.Payment"] eq_refl) as Hsame1.
+  pose proof (Hsame1 _ _ _ Hr (or_introl eq_refl)) as Hr1.
+  pose proof (Hsame1 _ _ _ Hr0 (or_intror (or_introl eq_refl))) as Hr01.
+  pose proof (kept r_CardLimits Hlim (Hframe1 (touches r_CardLimits) eq_refl)) as Hlim1.
+  pose proof (kept r_Ledger Hled (Hframe1 (touches r_Ledger) eq_refl)) as Hled1.
+  pose proof (kept r_Payment Hpay (Hframe1 (touches r_Payment) eq_refl)) as Hpay1.
+  alone_run Code_table.
+  alone_called_as Code_table Code_classes t Code_functions (Lemmas_authorise_called _ Cauth); [exact Hlim1 | exact Hpay1 |].
+  intros res σ2 (b & -> & Hb & Hlim2 & Hframe2).
+  pose proof (Hframe2 ["payments.CommitFirstHandler"] eq_refl _ _ _ Hr1 (or_introl eq_refl)) as Hr2.
+  pose proof (kept r_Ledger Hled1 (Hframe2 (touches r_Ledger) eq_refl)) as Hled2.
+  pose proof (kept r_ConsumerOffsets Hoff1 (Hframe2 (touches r_ConsumerOffsets) eq_refl)) as Hoff2.
+  pose proof (kept r_Payment Hpay1 (Hframe2 (touches r_Payment) eq_refl)) as Hpay2.
+  alone_run Code_table. alone_branch.
+  - alone_run Code_table.
+    alone_called_as Code_table Code_classes t Code_functions (Lemmas_post_called _ Cpost); [exact Hled2 | exact Hpay2 |].
+    intros res σ3 (-> & Hled3 & Hframe3).
+    pose proof (Hframe3 ["payments.CommitFirstHandler"] eq_refl _ _ _ Hr2 (or_introl eq_refl)) as Hr3.
+    pose proof (kept r_CardLimits Hlim2 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
+    pose proof (kept r_ConsumerOffsets Hoff2 (Hframe3 (touches r_ConsumerOffsets) eq_refl)) as Hoff3.
+    alone_run Code_table. alone_end.
+    eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
+    rewrite ite_true by (apply (proj1 Hb); reflexivity).
+    read_close; assumption.
+  - alone_run Code_table. alone_end.
+    eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb |].
+    rewrite ite_false by (intros D; apply (proj2 Hb) in D; discriminate).
+    read_close; assumption.
+Qed.
+
+Lemma Lemmas_eager_is (handle : EagerHandler -> Payment -> Prop * EagerHandler)
+    (authorise : CardLimits -> Payment -> Prop * CardLimits) (post : Ledger -> Payment -> unit * Ledger)
+    (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+  Computes.computed (Conforms.run Code_classes) r_EagerHandler (p_cons r_Payment p_nil) r_prop
+    (Member "payments.CommitFirstHandler" "handle" "payments.Payment:scala.Boolean")
+    (fun st a => handle st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun st a => authorise st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  forall s p, handle s p =
+    (fst (authorise (EagerHandler_limits s) p),
+     EagerHandler_mk (snd (authorise (EagerHandler_limits s) p))
+       (ite (fst (authorise (EagerHandler_limits s) p)) (snd (post (EagerHandler_ledger s) p))
+          (EagerHandler_ledger s))
+       (snd (commit (EagerHandler_offsets s) (Payment_offset p)))).
+Proof.
+  intros H Ca Cp Cc s p. exact (computed_model _ _ _ _ _ _ _ (Lemmas_eager_runs _ _ _ Ca Cp Cc) H s (p, tt)).
+Qed.
+
+(** ** The hasty handler: the code, run *)
+
+Lemma Lemmas_hasty_runs (spent : CardLimits -> string -> Z -> Z) (dailyLimit : CardLimits -> Z)
+    (authorise : CardLimits -> Payment -> Prop * CardLimits)
+    (post : Ledger -> Payment -> unit * Ledger) (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_string (p_cons r_Z p_nil)) r_Z
+    (Member "payments.RecordedLimits" "spent" "java.lang.String,scala.math.BigInt:scala.math.BigInt")
+    (fun st a => (spent st (fst a) (fst (snd a)), st)) ->
+  Computes.computed (Conforms.run Code_classes) r_CardLimits p_nil r_Z
+    (Member "payments.RecordedLimits" "dailyLimit" "") (fun st a => (dailyLimit st, st)) ->
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun st a => authorise st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  Computes.models (Conforms.run Code_classes) r_HastyHandler (p_cons r_Payment p_nil) r_prop
+    (Member "payments.CheckThenActHandler" "handle" "payments.Payment:scala.Boolean")
+    (fun s a =>
+       let fits := spent (HastyHandler_limits s) (Payment_card (fst a)) (Payment_day (fst a)) +
+         Payment_amount (fst a) <= dailyLimit (HastyHandler_limits s) in
+       (fits,
+        HastyHandler_mk (snd (authorise (HastyHandler_limits s) (fst a)))
+          (ite fits (snd (post (HastyHandler_ledger s) (fst a))) (HastyHandler_ledger s))
+          (snd (commit (HastyHandler_offsets s) (Payment_offset (fst a)))))).
+Proof.
+  intros Cspent Climit Cauth Cpost Ccommit t σ on args st a (_ & Hs & Hargs). read_args Hargs. rename v into vp.
+  cbv zeta. rewrite (Lemmas_dailyLimit_is _ Climit).
+  read_open Hs. rename Hv0 into Hlim, Hv1 into Hled, Hv2 into Hoff, Hv into Hpay.
+  read_ref Hlim. read_ref Hled. read_ref Hoff. pose proof Hpay as Hpayment. read_open Hpayment. read_plain.
+  match type of Hpay with _ = Some ?x => set (p := x) in * end.
+  pose proof Hlim as Hlimits. read_open Hlimits. read_plain.
+  match type of Hlim with _ = Some ?x => set (lim := x) in * end.
+  cbn [fst snd HastyHandler_limits HastyHandler_ledger HastyHandler_offsets].
+  alone_enter Code_table Code_classes t Code_functions.
+  alone_run Code_table.
+  alone_called_as Code_table Code_classes t Code_functions (Lemmas_spent_called _ Cspent); [exact Hlim |].
+  intros res σ1 [-> ->].
+  match goal with H : s_obj _ _ = Some ("payments.CheckThenActHandler", _) |- _ => rename H into Hthis end.
+  match goal with H : s_obj _ _ = Some ("payments.Payment", _) |- _ => rename H into Hpaid end.
+  alone_run Code_table.
+  alone_called_as Code_table Code_classes t Code_functions (Lemmas_authorise_called _ Cauth); [exact Hlim | exact Hpay |].
+  intros res σ1 (b & -> & Hb & Hlim1 & Hframe1).
+  pose proof (Hframe1 ["payments.CheckThenActHandler"; "payments.Payment"] eq_refl) as Hsame1.
+  pose proof (Hsame1 _ _ _ Hthis (or_introl eq_refl)) as Hthis1.
+  pose proof (Hsame1 _ _ _ Hpaid (or_intror (or_introl eq_refl))) as Hpaid1.
+  pose proof (kept r_Ledger Hled (Hframe1 (touches r_Ledger) eq_refl)) as Hled1.
+  pose proof (kept r_ConsumerOffsets Hoff (Hframe1 (touches r_ConsumerOffsets) eq_refl)) as Hoff1.
+  pose proof (kept r_Payment Hpay (Hframe1 (touches r_Payment) eq_refl)) as Hpay1.
+  alone_run Code_table. alone_branch.
+  - alone_run Code_table.
+    alone_called_as Code_table Code_classes t Code_functions (Lemmas_post_called _ Cpost); [exact Hled1 | exact Hpay1 |].
+    intros res σ2 (-> & Hled2 & Hframe2).
+    pose proof (Hframe2 ["payments.CheckThenActHandler"; "payments.Payment"] eq_refl) as Hsame2.
+    pose proof (Hsame2 _ _ _ Hthis1 (or_introl eq_refl)) as Hthis2.
+    pose proof (Hsame2 _ _ _ Hpaid1 (or_intror (or_introl eq_refl))) as Hpaid2.
+    pose proof (kept r_CardLimits Hlim1 (Hframe2 (touches r_CardLimits) eq_refl)) as Hlim2.
+    pose proof (kept r_ConsumerOffsets Hoff1 (Hframe2 (touches r_ConsumerOffsets) eq_refl)) as Hoff2.
+    alone_run Code_table.
+    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff2 |].
+    intros res σ3 (-> & Hoff3 & Hframe3).
+    pose proof (Hframe3 ["payments.CheckThenActHandler"] eq_refl _ _ _ Hthis2 (or_introl eq_refl)) as Hthis3.
+    pose proof (kept r_CardLimits Hlim2 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
+    pose proof (kept r_Ledger Hled2 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
+    alone_run Code_table. alone_end.
+    eexists. split; [reflexivity |].
+    split; [apply read_prop_of; split; [intros _; apply Z.leb_le; exact E | reflexivity] |].
+    rewrite ite_true by (apply Z.leb_le; exact E).
+    read_close; assumption.
+  - alone_run Code_table.
+    alone_called_as Code_table Code_classes t Code_functions (Lemmas_commit_called _ Ccommit); [exact Hoff1 |].
+    intros res σ3 (-> & Hoff3 & Hframe3).
+    pose proof (Hframe3 ["payments.CheckThenActHandler"] eq_refl _ _ _ Hthis1 (or_introl eq_refl)) as Hthis3.
+    pose proof (kept r_CardLimits Hlim1 (Hframe3 (touches r_CardLimits) eq_refl)) as Hlim3.
+    pose proof (kept r_Ledger Hled1 (Hframe3 (touches r_Ledger) eq_refl)) as Hled3.
+    alone_run Code_table. alone_end.
+    eexists. split; [reflexivity |].
+    split; [apply read_prop_of; split; [discriminate | intros H; exfalso; revert H; apply Z.lt_nge, Z.leb_gt; exact E] |].
+    rewrite ite_false by (apply Z.lt_nge, Z.leb_gt; exact E).
+    read_close; assumption.
+Qed.
+
+Lemma Lemmas_hasty_is (handle : HastyHandler -> Payment -> Prop * HastyHandler)
+    (spent : CardLimits -> string -> Z -> Z) (dailyLimit : CardLimits -> Z)
+    (authorise : CardLimits -> Payment -> Prop * CardLimits) (post : Ledger -> Payment -> unit * Ledger)
+    (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+  Computes.computed (Conforms.run Code_classes) r_HastyHandler (p_cons r_Payment p_nil) r_prop
+    (Member "payments.CheckThenActHandler" "handle" "payments.Payment:scala.Boolean")
+    (fun st a => handle st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_string (p_cons r_Z p_nil)) r_Z
+    (Member "payments.RecordedLimits" "spent" "java.lang.String,scala.math.BigInt:scala.math.BigInt")
+    (fun st a => (spent st (fst a) (fst (snd a)), st)) ->
+  Computes.computed (Conforms.run Code_classes) r_CardLimits p_nil r_Z
+    (Member "payments.RecordedLimits" "dailyLimit" "") (fun st a => (dailyLimit st, st)) ->
+  Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
+    (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
+    (fun st a => authorise st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
+    (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
+  Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
+    (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
+  forall s p, handle s p =
+    (spent (HastyHandler_limits s) (Payment_card p) (Payment_day p) + Payment_amount p <=
+       dailyLimit (HastyHandler_limits s),
+     HastyHandler_mk (snd (authorise (HastyHandler_limits s) p))
+       (ite (spent (HastyHandler_limits s) (Payment_card p) (Payment_day p) + Payment_amount p <=
+               dailyLimit (HastyHandler_limits s))
+          (snd (post (HastyHandler_ledger s) p)) (HastyHandler_ledger s))
+       (snd (commit (HastyHandler_offsets s) (Payment_offset p)))).
+Proof.
+  intros H Cs Cd Ca Cp Cc s p.
+  exact (computed_model _ _ _ _ _ _ _ (Lemmas_hasty_runs _ _ _ _ _ Cs Cd Ca Cp Cc) H s (p, tt)).
 Qed.

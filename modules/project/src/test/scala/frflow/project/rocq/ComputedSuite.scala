@@ -1,14 +1,16 @@
 package frflow.project.rocq
 
 import frflow.core.name.NodeId
+import frflow.core.ty.{NumKind, Ty}
 import frflow.project.Projects
 import frflow.project.pipeline.Analysis
 import frflow.proof.layout.NodePart
+import frflow.proof.terms.ReadAs
 import scala.annotation.experimental
 
 /** A structure given a class (`lifted[C]`): what `impl` asks of its members is asked of the methods of the class's
   * code read, each value of the code read as the member's typed value. A member with a value the library has no
-  * reading of yet stays as its define.
+  * reading of yet stays as its define; in a holder's `impl` the members its parts mention are tied to the code too.
   */
 @experimental class ComputedSuite extends munit.FunSuite:
   private lazy val links = Projects.bare(Projects.links)
@@ -56,9 +58,28 @@ import scala.annotation.experimental
     assert(readings.indexOf("Definition r_Code") < readings.indexOf("Definition r_Link "), readings)
   }
 
-  test("a member whose state has a value with no reading stays as its define") {
-    assert(impl(payments, "postedIsMarked").contains("(postedIsMarked_claim postingLedger_posted postingLedger_post)"))
-    assert(!spec(payments, "postedIsMarked").contains("Computes"))
+  test("an enum whose every case holds something is read as an object of the class of one of its cases") {
+    val readings = payments.rocq.text(payments.lowering.layout.readings).getOrElse(fail("no readings"))
+    assert(readings.contains("Definition r_Account : Reading.reading Account :=\n  Reading.r_iso " +
+      "(Reading.r_either (Reading.r_object \"payments.Account$.OfCard\"%string"), readings)
+    assert(readings.contains("inl (x1, tt) => Account_OfCard x1 | inr (x1, tt) => Account_OfMerchant x1"), readings)
+    assert(readings.indexOf("Definition r_Account") < readings.indexOf("Definition r_Posting"), readings)
+  }
+
+  test("a holder's impl takes each member its parts mention to be what the code read computes") {
+    val asked = impl(payments, "handledIsApplied")
+    assert(asked.contains("(Tree.Member \"payments.StreamPaymentHandler\"%string \"handle\"%string"), asked)
+    assert(asked.contains("(Tree.Member \"payments.RecordedLimits\"%string \"authorise\"%string " +
+      "\"payments.Payment:scala.Boolean\"%string) (fun st a => (limits_authorise st (fst (a))))"), asked)
+    assert(asked.contains("(authorisedIsRecorded_claim limits_decided limits_authorise limits_approved)"), asked)
+  }
+
+  test("a type with a value the library has no reading of has no reading") {
+    val v = payments.decided.theory.vocabulary
+    List(Ty.SetOf(Ty.Str), Ty.MapOf(Ty.Str, Ty.Bool), Ty.EitherOf(Ty.Str, Ty.Bool), Ty.Num(NumKind.Int32),
+      Ty.TupleOf(List(Ty.Str, Ty.Str, Ty.Str)), Ty.FnOf(List(Ty.Str), Ty.Bool)).foreach(t =>
+      assertEquals(ReadAs.of(v, t), None, t.toString))
+    assertEquals(ReadAs.of(v, Ty.ListOf(Ty.OptionOf(Ty.Str))), Some(ReadAs.ListOf(ReadAs.OptionOf(ReadAs.Text))))
   }
 
   test("the code read is the class's file and those of the classes its code names, not the structure's trait's") {

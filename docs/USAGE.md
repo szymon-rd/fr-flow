@@ -228,6 +228,11 @@ proof file holds imports and lemmas with their proofs, nothing else (no `Axiom`,
 rests on is audited (`Print Assumptions`): classical logic and extensionality only. Generated Rocq is never edited;
 `rocq/_CoqProject` lets an editor open a proof file against what the last check compiled.
 
+A claim about a member of a class whose values all have a reading is stated over the class's code as it runs, and is
+proven by hand ([LIFTED.md](LIFTED.md), "A claim proven of the code as it runs"): `Lemmas.v` holds, for each method,
+a lemma that goes through its code (`Lemmas_<member>_runs`) and the function it computes (`Lemmas_<member>_is`), and
+a claim's proof file rewrites with the second. `examples/links` and `examples/payments` are written this way.
+
 **Consistency gates the proof.** A group not proven is a failure: the whole model's proof is red, and so is every
 statement proven from parts over a Declaration while a group below it is not proven. Witnesses are derived where they
 can be (an equation, a bound, a fixed value, proven code); otherwise the group is proven by hand

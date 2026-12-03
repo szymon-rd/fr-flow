@@ -330,10 +330,24 @@ A try is `shown` (Rocq proved it) or `not shown`. Never write that Rocq shows a 
 4. A proof file holds only `Require`/`From … Require` and lemmas (`Lemma`, `Theorem`) with tactic proofs between
    `Proof.` and `Qed.`, each tactic line indented or starting with a bullet (no `Axiom`, `Parameter`, `Admitted`,
    `Definition`, `Ltac` or options), and imports only `FrFlowGen.<Model>.Domain`, `FrFlowGen.<Model>.<node>.Spec`,
-   `FrFlowGen.<Model>.Whole.Spec`, `FrFlow.Base`, Rocq's `Stdlib`, `Proofs.<Model>.Lemmas`. Only `classic`,
+   `FrFlowGen.<Model>.Whole.Spec`, `FrFlowGen.<Model>.Readings`, `FrFlowGen.<Model>.Code` and its modules,
+   `FrFlow.Base`, `FrFlow.Code.*`, `FrFlow.Rules.*`, `FrFlow.Scala.*`, Rocq's `Stdlib`, `Proofs.<Model>.Lemmas`. Only `classic`,
    `constructive_definite_description`, `propositional_extensionality` and `functional_extensionality_dep` may be
    among what a proof rests on.
 5. Never prove a step from a contradiction in the parts, or without them.
-6. A consistency group FrFlow cannot witness is proven by `Lemma Whole_Proofs_consistent_<i> :
+6. An `impl` stated over the code read (`forall member…, Computes.computed (Conforms.run Code_classes) … ->
+   <node>_claim …`: a member of a class whose values all have a reading) is always yours to prove; FrFlow tries
+   nothing on it. Put in `Lemmas.v` (importing `FrFlowGen.<Model>.Readings`, `FrFlowGen.<Model>.Code`,
+   `FrFlowGen.<Model>.Code.Functions`, `FrFlow.Rules.Sequential`), once per method: `Lemmas_<member>_runs :
+   Computes.models … (fun s a => …)`, proven by going through the method's code (`alone_enter`, `alone_run`,
+   `alone_branch`, `alone_called`, `alone_called_as` for a call through a trait, `alone_assign`, `alone_make`,
+   `alone_end`; `read_args`, `read_open`, `read_ref`, `read_close` for the typed values), and `Lemmas_<member>_is`
+   by `computed_model`. A claim's proof is then `unfold`, `intros` the functions and what ties each to the code,
+   `rewrite (Lemmas_<member>_is _ H)`, and ordinary reasoning. A class that holds structures: state its
+   method's `_runs` over any functions the held methods compute, give each held method a lemma of its run that
+   says every object of another class is as it was, and prove the holder's claims from its parts' claims
+   (`examples/payments/rocq/Proofs/Payments`). Naming a function is optional: a proof that only goes through
+   the code is as good.
+7. A consistency group FrFlow cannot witness is proven by `Lemma Whole_Proofs_consistent_<i> :
    Whole_Obl_consistent_<i>.` in `rocq/Proofs/<Model>/Whole.v` (importing `FrFlowGen.<Model>.Whole.Spec`), with a
    witness that shows what is assumed can be done.
