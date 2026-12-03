@@ -7,7 +7,7 @@ Proof.
   unfold appliedStaysApplied_Obl_impl, appliedStaysApplied_claim.
   intros decided approved posted handle authorise post Cdecided Capproved Cposted Chandle Cauth Cpost keeps stays h id_ p.
   destruct Lemmas_commit_computed as [commit Ccommit].
-  rewrite !(Lemmas_handle_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_handler_handle _ _ _ _ Chandle Cauth Cpost Ccommit).
   unfold streamPaymentHandler_limits_held, streamPaymentHandler_ledger_held. cbn.
   intros [dec applied]. destruct (keeps _ id_ p dec) as [dec' same]. split; [exact dec' |].
   rewrite same. destruct applied as [declined | was]; [left; exact declined | right].

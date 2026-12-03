@@ -56,6 +56,12 @@ object ProverNames:
   def madeByCallee(callee: SymbolName): String = s"m_${callee.value}"
   /** What always holds of a value provided where the code runs, hypothesis `i` on it (`o_now_0`). */
   def outside(value: SymbolName, i: Int): String = s"o_${value.value}_$i"
+  /** The developer's lemma, among the shared lemmas, that says which function the code read computes for a member
+    * (`Lemmas_Model_limits_authorise`); and the member a lemma of that name is of.
+    */
+  def model(member: SymbolName): String = s"Lemmas_Model_${member.value}"
+  def modelOf(lemma: String): Option[SymbolName] =
+    Option.when(lemma.startsWith("Lemmas_Model_"))(SymbolName(lemma.stripPrefix("Lemmas_Model_")))
   /** What `made_<maker>` states, declared in the rule's namespace. */
   def makes(maker: String): String = s"makes_$maker"
   /** Conjunct `i` of a claim (`conjunct_1`). */

@@ -7,7 +7,7 @@ Proof.
   unfold handledIsApplied_Obl_impl, handledIsApplied_claim.
   intros decided handle approved posted authorise post Cdecided Chandle Capproved Cposted Cauth Cpost recorded marked h p.
   destruct Lemmas_commit_computed as [commit Ccommit].
-  rewrite !(Lemmas_handle_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_handler_handle _ _ _ _ Chandle Cauth Cpost Ccommit).
   unfold streamPaymentHandler_limits_held, streamPaymentHandler_ledger_held. cbn.
   destruct (recorded (PaymentHandler_limits h) p) as [dec e]. split; [exact dec |].
   destruct (classic (fst (authorise (PaymentHandler_limits h) p))) as [yes | no].

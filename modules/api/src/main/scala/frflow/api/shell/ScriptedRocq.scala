@@ -23,7 +23,7 @@ private[api] object ScriptedRocq:
       ScriptedProver[F](answer(a, tries(a) -- shown ++ failing), installed = true).widen
 
   private def tries(a: Analysis): Set[String] =
-    (a.obligations.flatMap(_.tried).map(_.name) ++ a.whole.collect { case o if attempt(o.discharge) => o.name })
+    (a.obligations.flatMap(_.tried).map(_.name) ++ a.whole.collect { case o if attempt(o.discharge.last) => o.name })
       .map(LowerObligation.name(_).text).toSet
 
   private def attempt(d: Discharge): Boolean = d match

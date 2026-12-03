@@ -8,6 +8,6 @@ Proof.
   intros committed handle commit Ccommitted Chandle Ccommit moves h p.
   destruct Lemmas_authorise_computed as [authorise Cauth].
   destruct Lemmas_post_computed as [post Cpost].
-  rewrite !(Lemmas_handle_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_handler_handle _ _ _ _ Chandle Cauth Cpost Ccommit).
   unfold streamPaymentHandler_offsets_held. cbn. apply moves.
 Qed.

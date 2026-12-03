@@ -11,12 +11,13 @@ import frflow.proof.terms.{OpenTerms, TermTable}
   * above (`.leftOpenAbove`), which it must hold for whatever they mean; a Declaration is no code, so doing nothing is
   * no meaning of it. Asked of the roots naming those Definitions together: the purpose is met by doing nothing only
   * when each of them is, and a safety root alone met by doing nothing is no defect (step 12 ruling); the others are
-  * stated by their formulas, so no root's module imports another's. Within Rocq's
-  * default budget. A root about a
+  * stated by their formulas, so no root's module imports another's. Within ten seconds: a statement met by doing
+  * nothing is one FrFlow's automation closes at once, and one it does not close it searches to the end of whatever
+  * it is given (payments' nine took two minutes each, nine tenths of its check). A root about a
   * program (rooms' `BookWhenFree`) has none: a run has no "nothing" to give (`Substitute.canDoNothing`).
   */
 object Idle:
-  val DefaultHeartbeats: Int = 200000
+  val Heartbeats: Int = 10000
 
   def of(r: Resolved, table: TermTable, n: NodeId): Option[Obligation] =
     if !r.theory.refinement.roots.exists(_.id == n) then None
@@ -30,7 +31,7 @@ object Idle:
       Option.when(ops.nonEmpty)(Obligation(ObligationName.Tried(TryKind.Idle),
         Prop.over(Nil, Prop.Both(NonEmptyList(Prop.ClaimOf(n, nothing), together.tail.flatMap(x =>
           r.theory.node(x).flatMap(_.statement.said).map(Prop.Formula(_, nothing)).toList)))),
-        Discharge.Attempt(DefaultHeartbeats), s"${together.map(_.value).mkString(", ")} ${
+        Discharge.Attempt(Heartbeats), s"${together.map(_.value).mkString(", ")} ${
           if together.size == 1 then "is" else "are together"} met by doing nothing (${
           ops.map(_.value).sorted.mkString(", ")}: returning nothing)."))
 

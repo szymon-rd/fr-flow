@@ -32,6 +32,7 @@ object PrintDecl:
     case Proof.Rfl         => " := rfl"
     case Proof.Below(t)    => s" :=\n  ${expr(t)}"
     case Proof.Tactics(ls) => " := by\n" + ls.map("  " + _).mkString("\n")
+    case Proof.Modelled(ls, next) => s" := modelled by ${ls.map(_.text).mkString(", ")}; then${proof(next)}"
   private def fields(fs: List[(ProverName, LExpr)]): String =
     if fs.isEmpty then "" else " where\n" + fs.map(field).mkString("\n")
   private def field(f: (ProverName, LExpr)): String = s"  ${f._1.text} : ${expr(f._2)}"

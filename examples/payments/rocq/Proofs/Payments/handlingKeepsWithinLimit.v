@@ -8,6 +8,6 @@ Proof.
   intros spent dailyLimit handle authorise Cspent Climit Chandle Cauth keeps h card day p.
   destruct Lemmas_post_computed as [post Cpost].
   destruct Lemmas_commit_computed as [commit Ccommit].
-  rewrite !(Lemmas_handle_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_handler_handle _ _ _ _ Chandle Cauth Cpost Ccommit).
   unfold streamPaymentHandler_limits_held. cbn. apply keeps.
 Qed.

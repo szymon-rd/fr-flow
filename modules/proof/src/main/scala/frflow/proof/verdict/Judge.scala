@@ -61,7 +61,7 @@ object Judge:
   /** What is asked of the theory as a whole: a statement no witness was found for stays open ("consistency not
     * proven", "not shown"), not failed, until the developer's proof file proves it.
     */
-  def whole(o: Obligation, e: Elaboration): Result = o.discharge match
+  def whole(o: Obligation, e: Elaboration): Result = o.discharge.last match
     case Discharge.Attempt(_) => tried(o.name, e)
     case _                    => required(o.name, e)
 

@@ -5,7 +5,7 @@ Require Export Proofs.Payments.Lemmas.
 Lemma postKeepsTotal_Proofs_impl : postKeepsTotal_Obl_impl.
 Proof.
   unfold postKeepsTotal_Obl_impl, postKeepsTotal_claim.
-  intros total post Ctotal Cpost s p. rewrite !(Lemmas_total_is _ Ctotal).
+  intros total post Ctotal Cpost s p. rewrite !(Lemmas_Model_ledger_total _ Ctotal).
   destruct (Lemmas_post_cases _ Cpost s p) as [[was e] | [wasnt e]]; rewrite e; [reflexivity |].
   cbn [Ledger_postings]. rewrite List_foldl_app, !List_foldl_cons, List_foldl_nil. cbn [Posting_amount]. lia.
 Qed.

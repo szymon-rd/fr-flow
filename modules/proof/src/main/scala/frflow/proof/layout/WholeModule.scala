@@ -12,7 +12,8 @@ import frflow.proof.terms.TermTable
   * proves (`frflow_auto`), each with its axioms audited. A statement nothing witnesses is stated only: it shows
   * "consistency not proven" (or "not shown") until the developer's proof file (`Proofs/<Model>/Whole.v`, which
   * imports the statements alone, so a witness Rocq refuses there stops none of its proofs) proves it; an example is a
-  * try, in the checks module beside it.
+  * try, in the checks module beside it. A statement met through model lemmas (`Discharge.Modelled`) has each
+  * member replaced by its function first; its module imports the developer's shared lemmas.
   */
 final class WholeModule(props: LowerProp[LExpr], witness: LowerWitness):
   def statements(kb: KbName, obligations: List[Obligation]): ProverModule =
@@ -21,10 +22,10 @@ final class WholeModule(props: LowerProp[LExpr], witness: LowerWitness):
 
   def of(kb: KbName, obligations: List[Obligation]): ProverModule =
     ProverModule(Layout(kb).whole, Nil, Preamble.generated, Names.path(kb.value, "Whole"), Nil,
-      obligations.collect {
-        case o @ Obligation(_, _, Discharge.Witnessed(by), _) => List(witness(o, by), audit(kb, o))
-        case o @ Obligation(n, _, Discharge.Auto, _)          =>
-          val name = LowerObligation.name(n)
+      obligations.map(o => o -> o.discharge.last).collect {
+        case (o, Discharge.Witnessed(by)) => List(witness(o, by), audit(kb, o))
+        case (o, Discharge.Auto)          =>
+          val name = LowerObligation.name(o.name)
           List(Decl.Theorem(Nil, name, Nil, LExpr.Const(List(Names.builtin("Obl"), name)),
             Proof.Tactics(List("frflow_auto")), Break.SameLine), audit(kb, o))
       }.flatten)
@@ -42,9 +43,14 @@ object WholeModule:
 
   def of(l: Lowering, obligations: List[Obligation]): List[ProverModule] =
     val made = WholeModule(l.props, LowerWitness(l.env, l.naming, l.props))
+    val spec = Imports.onto(l, made.statements(l.kb, obligations))
     val whole = Imports.onto(l, made.of(l.kb, obligations))
-    List(Imports.onto(l, made.statements(l.kb, obligations)),
-      whole.copy(imports = (l.layout.wholeSpec :: whole.imports).distinct))
+    List(spec.copy(imports = (spec.imports ++ l.ofCode(obligations.map(_.goal))).distinct),
+      whole.copy(imports = (l.layout.wholeSpec :: whole.imports ++ lemmas(l, obligations)).distinct))
+
+  /** The developer's shared lemmas, where a statement is met through a model lemma. */
+  private def lemmas(l: Lowering, obligations: List[Obligation]): List[ModuleName] =
+    if obligations.exists(_.discharge.modelled.nonEmpty) then List(l.layout.lemmas) else Nil
 
   /** `Whole/Audit.v`: what each of the developer's proofs of the theory's obligations rests on (`Print Assumptions`,
     * which a proof file may not hold).
@@ -60,10 +66,10 @@ object WholeModule:
     * code run on the values the example gives, then the claims), over the statements alone.
     */
   def checks(l: Lowering, obligations: List[Obligation]): Option[ProverModule] =
-    val tried = obligations.collect { case o @ Obligation(_, _, Discharge.Attempt(h), _) =>
+    val tried = obligations.map(o => o -> o.discharge.last).collect { case (o, Discharge.Attempt(h)) =>
       val name = LowerObligation.name(o.name)
       Decl.Budgeted(h, Decl.Theorem(Nil, name, Nil, LExpr.Const(List(Names.builtin("Obl"), name)),
-        Proof.Tactics(List("frflow_example")), Break.SameLine))
+        LowerObligation.modelled(o, Proof.Tactics(List("frflow_example"))), Break.SameLine))
     }
-    Option.when(tried.nonEmpty)(ProverModule(l.layout.wholeChecks, List(l.layout.wholeSpec), Preamble.generated,
-      Names.path(l.kb.value, "Whole", "Checks"), Nil, tried))
+    Option.when(tried.nonEmpty)(ProverModule(l.layout.wholeChecks, l.layout.wholeSpec :: lemmas(l, obligations),
+      Preamble.generated, Names.path(l.kb.value, "Whole", "Checks"), Nil, tried))

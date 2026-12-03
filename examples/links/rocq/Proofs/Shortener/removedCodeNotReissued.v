@@ -6,7 +6,7 @@ Require Export Proofs.Shortener.Lemmas.
 Lemma removedCodeNotReissued_Proofs_impl : removedCodeNotReissued_Obl_impl.
 Proof.
   unfold removedCodeNotReissued_Obl_impl, removedCodeNotReissued_claim.
-  intros shorten remove shortens removes s c u. rewrite (Lemmas_remove_is _ removes). cbn [snd].
+  intros shorten remove shortens removes s c u. rewrite (Lemmas_Model_shortener_remove _ removes). cbn [snd].
   destruct (Lemmas_shorten_cases _ shortens (Links_mk (List_filter (fun l => ~ Link_code l = c) (Links_issued s))
     (c :: Links_retired s)) u) as [[l [i [_ e]]] | [_ [k [fresh e]]]]; rewrite e; cbn [fst].
   - cbn [Links_issued] in i. apply List_filter_In in i. destruct i as [_ h]. exact h.

@@ -6,7 +6,7 @@ Lemma postAddsToNoPayment_Proofs_impl : postAddsToNoPayment_Obl_impl.
 Proof.
   unfold postAddsToNoPayment_Obl_impl, postAddsToNoPayment_claim.
   intros postingsOf posted post CpostingsOf Cposted Cpost s id_ p.
-  rewrite !(Lemmas_postingsOf_is _ CpostingsOf), !(Lemmas_posted_is _ Cposted).
+  rewrite !(Lemmas_Model_ledger_postingsOf _ CpostingsOf), !(Lemmas_Model_ledger_posted _ Cposted).
   intros [none | marked]; [left; exact none | right].
   destruct (Lemmas_post_cases _ Cpost s p) as [[was e] | [wasnt e]]; rewrite e; [reflexivity |].
   cbn [Ledger_postings].

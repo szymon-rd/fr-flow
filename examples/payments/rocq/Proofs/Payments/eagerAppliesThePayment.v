@@ -7,7 +7,7 @@ Proof.
   unfold eagerAppliesThePayment_Obl_impl, eagerAppliesThePayment_claim.
   intros decided handle approved posted authorise post Cdecided Chandle Capproved Cposted Cauth Cpost recorded marked h p.
   destruct Lemmas_commit_computed as [commit Ccommit].
-  rewrite !(Lemmas_eager_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_eager_handle _ _ _ _ Chandle Cauth Cpost Ccommit).
   unfold commitFirstHandler_limits_held, commitFirstHandler_ledger_held. cbn.
   destruct (recorded (EagerHandler_limits h) p) as [dec e]. split; [exact dec |].
   destruct (classic (fst (authorise (EagerHandler_limits h) p))) as [yes | no].

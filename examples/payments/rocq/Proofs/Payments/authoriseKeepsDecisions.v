@@ -7,7 +7,7 @@ Lemma authoriseKeepsDecisions_Proofs_impl : authoriseKeepsDecisions_Obl_impl.
 Proof.
   unfold authoriseKeepsDecisions_Obl_impl, authoriseKeepsDecisions_claim.
   intros decided authorise approved decides authorises approves s id p was.
-  rewrite !(Lemmas_decided_is _ decides) in *. rewrite !(Lemmas_approved_is _ approves).
+  rewrite !(Lemmas_Model_limits_decided _ decides) in *. rewrite !(Lemmas_Model_limits_approved _ approves).
   destruct (Lemmas_authorise_cases _ authorises s p) as [[pwas e] | [wasnt (dec & hid & _ & _ & _ & _ & e)]];
     rewrite e; cbn [snd CardLimits_decisions].
   - split; [exact was | reflexivity].

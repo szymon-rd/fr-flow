@@ -6,7 +6,7 @@ Require Export Proofs.Shortener.Lemmas.
 Lemma shortenedCodeResolves_Proofs_impl : shortenedCodeResolves_Obl_impl.
 Proof.
   unfold shortenedCodeResolves_Obl_impl, shortenedCodeResolves_claim.
-  intros resolve shorten resolves shortens s u. rewrite (Lemmas_resolve_is _ resolves).
+  intros resolve shorten resolves shortens s u. rewrite (Lemmas_Model_shortener_resolve _ resolves).
   destruct (Lemmas_shorten_cases _ shortens s u) as [[l [_ [hl e]]] | [_ [k [_ e]]]]; rewrite e;
     cbn [fst snd Links_issued].
   - exact hl.

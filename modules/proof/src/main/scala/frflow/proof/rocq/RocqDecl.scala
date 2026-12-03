@@ -41,12 +41,13 @@ private[rocq] final class RocqDecl(names: RocqNames):
   private def theorem(t: Decl.Theorem, budget: Option[Int])(using Scope): String =
     val over = expr.over(t.params)
     val tried = (tactic: String) => s"timeout ${budget.getOrElse(RocqDecl.unbudgeted)} ($tactic)"
-    val proof = t.proof match
-      case Proof.Rfl          => "reflexivity."
-      case Proof.Below(term)  => s"exact (${expr(term)(using over)})."
-      case Proof.Tactics(ls)  => ls.map(l => RocqDecl.tactics.get(l.trim).fold(
+    def proof(p: Proof): String = p match
+      case Proof.Rfl                => "reflexivity."
+      case Proof.Below(term)        => s"exact (${expr(term)(using over)})."
+      case Proof.Tactics(ls)        => ls.map(l => RocqDecl.tactics.get(l.trim).fold(
         s"fail \"FrFlow: no Rocq tactic for this proof yet\".")(known => tried(known) + ".")).mkString(" ")
-    s"Lemma ${named(t.name)}${params(t.params)} : ${expr(t.statement)(using over)}.\nProof. $proof Qed."
+      case Proof.Modelled(ls, next) => tried(RocqDecl.modelled(ls)) + ". " + proof(next)
+    s"Lemma ${named(t.name)}${params(t.params)} : ${expr(t.statement)(using over)}.\nProof. ${proof(t.proof)} Qed."
 
   /** A record, its fields named by it (Rocq has one scope of field names), with, for each, what reads it off
     * any record that has a field of that name (`f_of`) and what replaces it (`with_f`).
@@ -80,6 +81,12 @@ private[rocq] object RocqDecl:
   /** FrFlow's own tactics, by the line the lowering writes. */
   val tactics: Map[String, String] =
     List("frflow_auto", "frflow_witness", "frflow_example", "frflow_feasible", "frflow_by_hand").map(t => t -> t).toMap
+
+  /** Each member replaced by the function its model lemma says the code computes, one lemma after another: the
+    * tactics by the library they are of, which a generated file loads and does not import (`Layout.ofCode`).
+    */
+  def modelled(lemmas: List[ProverName]): String =
+    s"Computes.frflow_modelled ltac:(${lemmas.map(l => s"Computes.modelled_by ${l.text}").mkString("; ")})"
 
   /** The seconds a theorem with no budget of its own is given. */
   val unbudgeted: Int = 30

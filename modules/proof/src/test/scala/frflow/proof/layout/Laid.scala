@@ -16,7 +16,8 @@ import frflow.proof.whole.{ExampleGoals, Joint, Possible}
 final class Laid(r: Resolved, found: Map[Vacuity, List[Constant]], examples: List[Example]):
   lazy val table: TermTable = TermTable.of(r)
   lazy val nodes: List[NodeObligations] = Obligations.of(r, table, Set.empty)
-  lazy val whole: List[Obligation] = Joint.of(r) ++ Possible.of(r, found) ++ ExampleGoals.of(r, examples)
+  lazy val whole: List[Obligation] =
+    Joint.of(r) ++ Possible.of(r, found, Set.empty) ++ ExampleGoals.of(r, examples, Set.empty)
   lazy val modules: List[ProverModule] = ProverModules.of(r, table, nodes, whole)
   def obligations: List[Obligation] = owned.map(_._2)
   def kb: String = r.theory.name.value

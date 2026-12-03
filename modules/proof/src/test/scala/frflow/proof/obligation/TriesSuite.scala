@@ -55,7 +55,7 @@ class TriesSuite extends munit.FunSuite:
   test("idle: a root met by every Definition it names doing nothing, within Rocq's default budget") {
     val coded = Pair.withDefinitions
     val ofIt = Tries.of(coded, TermTable.of(coded), NodeId("both")).filter(_.name == ObligationName.Tried(TryKind.Idle))
-    assertEquals(ofIt.map(_.discharge), List(Discharge.Attempt(Idle.DefaultHeartbeats)))
+    assertEquals(ofIt.map(_.discharge), List(Discharge.Attempt(Idle.Heartbeats)))
     val printed = PrintDecl(LowerObligation(frflow.proof.layout.Lowering(coded, TermTable.of(coded)).props)(ofIt.head))
     assert(printed.contains("(Test.both.claim (fun (x0 : Int) => False) (fun (x0 : Int) => False))"), printed)
     assertEquals(kinds("aboutF").filter(_ == TryKind.Idle), Nil)

@@ -21,7 +21,7 @@ Proof.
   unfold redeliveryChangesNothing_Obl_impl, redeliveryChangesNothing_claim.
   intros handle authorise post committed commit Chandle Cauth Cpost Ccommitted Ccommit again posted_again moves leaves
     h p.
-  rewrite !(Lemmas_handle_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_handler_handle _ _ _ _ Chandle Cauth Cpost Ccommit).
   cbn [fst snd PaymentHandler_limits PaymentHandler_ledger PaymentHandler_offsets].
   destruct (again (PaymentHandler_limits h) p) as [e1 e2]. rewrite e1, e2. split; [reflexivity |]. f_equal.
   - destruct (classic (fst (authorise (PaymentHandler_limits h) p))) as [yes | no].

@@ -23,7 +23,7 @@ Proof.
   all: intuition lia.
 Qed.
 
-Lemma Lemmas_ordered_is (ordered : Arith -> Z -> Z -> Z -> Prop) :
+Lemma Lemmas_Model_arith_ordered (ordered : Arith -> Z -> Z -> Z -> Prop) :
   Computes.computed (Conforms.run Code_classes) r_Arith (p_cons r_Z (p_cons r_Z (p_cons r_Z p_nil))) r_prop
     (Member "frflow.eval.agree.Pure$.PlainArith" "ordered"
        "scala.math.BigInt,scala.math.BigInt,scala.math.BigInt:scala.Boolean")

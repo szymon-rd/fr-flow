@@ -13,6 +13,13 @@ final class LowerObligation(props: LowerProp[LExpr]):
     Decl.Namespace(Names.path("Obl"), List(Decl.Documented(o.doc, decl)))
 
 object LowerObligation:
+  /** How a theorem of the obligation is proven: as `next`, each member it is met through the model lemma of
+    * (`Discharge.Modelled`) first replaced by the function that lemma says the code computes.
+    */
+  def modelled(o: Obligation, next: Proof): Proof = o.discharge.modelled match
+    case Nil     => next
+    case members => Proof.Modelled(members.map(m => Names.builtin(ProverNames.model(m))), next)
+
   /** The theorem's name: `complete`, `needed_GrantLetsIn`, `restates_2_Visibility`, `eval_0`. */
   def name(o: ObligationName): ProverName = Names.builtin(o match
     case ObligationName.Complete      => "complete"

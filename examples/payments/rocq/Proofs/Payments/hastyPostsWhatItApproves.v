@@ -9,6 +9,6 @@ Proof.
   destruct Lemmas_spent_computed as [spent Cspent]. destruct Lemmas_dailyLimit_computed as [dailyLimit Climit].
   destruct Lemmas_authorise_computed as [authorise Cauth].
   destruct Lemmas_commit_computed as [commit Ccommit].
-  rewrite !(Lemmas_hasty_is _ _ _ _ _ _ Chandle Cspent Climit Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_hasty_handle _ _ _ _ _ _ Chandle Cspent Climit Cauth Cpost Ccommit).
   unfold checkThenActHandler_ledger_held. cbn. intros fits. rewrite (ite_true _ _ _ fits). apply marked.
 Qed.

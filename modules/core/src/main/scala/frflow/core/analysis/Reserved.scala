@@ -10,4 +10,4 @@ object Reserved:
     "frflow_example", "frflow_evaluate", "frflow_values", "frflow_rewrite", "frflow_backward", "Frflow_def",
     "frflow_def", "frflow_true", "frflow_false", "frflow_run", "frflow_cbv", "frflow_code", "frflow_alone",
     "frflow_refuted", "frflow_feasible", "frflow_at_rest", "frflow_rest_witness", "frflow_rest_break",
-    "frflow_rest_part", "frflow_by_hand")
+    "frflow_rest_part", "frflow_by_hand", "frflow_modelled", "modelled_by")

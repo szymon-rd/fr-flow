@@ -7,14 +7,16 @@ import frflow.proof.obligation.{Obligation, Prop, Supplied}
 
 /** An obligation FrFlow met with the witnesses it derived, as its theorem: `theorem consistent_0 : Obl.consistent_0
   * :=\n  fun grants => ⟨w₁, …, by frflow_witness⟩` (the values provided taken first; every witness printed by the one
-  * printer of terms, or as a constant), the proof left to FrFlow's own tactic.
+  * printer of terms, or as a constant), the proof left to FrFlow's own tactic. Of a statement met through model
+  * lemmas, the witnesses are given once each member is replaced by its function, which takes what it binds.
   */
 final class LowerWitness(env: LowerEnv, naming: Naming, props: LowerProp[LExpr]):
   def apply(o: Obligation, by: List[Supplied]): Decl =
     val name = LowerObligation.name(o.name)
     val met = LExpr.Anonymous(ordered(o.goal, by) :+ LExpr.By(Names.builtin("frflow_witness")))
-    Decl.Theorem(Nil, name, Nil, LExpr.Const(List(Names.builtin("Obl"), name)), Proof.Below(provided(o.goal, met)),
-      Break.SameLine)
+    val terms = if o.discharge.modelled.isEmpty then provided(o.goal, met) else met
+    Decl.Theorem(Nil, name, Nil, LExpr.Const(List(Names.builtin("Obl"), name)),
+      LowerObligation.modelled(o, Proof.Below(terms)), Break.SameLine)
 
   /** `fun grants sessions _ => met`, for a statement for every value provided: what always holds of them taken too,
     * and what the assumptions about them alone say.
@@ -46,6 +48,7 @@ final class LowerWitness(env: LowerEnv, naming: Naming, props: LowerProp[LExpr])
 
   /** The values the statement binds by `∃`, in order. */
   private def bound(p: Prop): Option[List[SymbolName]] = p match
+    case Prop.OfCode(_, body)   => bound(body)
     case Prop.ForEvery(_, body) => bound(body)
     case Prop.Implies(_, body)  => bound(body)
     case Prop.ForSome(ss, _)    => Some(ss)

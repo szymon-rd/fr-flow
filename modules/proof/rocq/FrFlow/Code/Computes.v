@@ -13,7 +13,7 @@
     function gives (`Total.total`), and reason about that function: any function the method computes is then
     that one (`computed_model`). *)
 
-From Stdlib Require Import String List Lia.
+From Stdlib Require Import String List Lia FunctionalExtensionality.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Value.
 Require Import FrFlow.Scala.Table.
@@ -393,3 +393,53 @@ Definition calls_of (T : table) (ms : list sym) (c : code) : bool :=
         end) ms
   | _ => false
   end.
+
+(** ** A member replaced by the function a lemma says the code computes
+
+    A statement of the theory as a whole (an example, a condition shown possible) binds each member a method
+    computes as a function, with what computes it. A model lemma says which function that is: for the member
+    and for each member its method calls, each taken to be computed by its method, what the member gives of
+    every object and arguments. *)
+
+Require FrFlow.Base.
+
+(** The member a model lemma is of, bound in the goal with what computes it, replaced by the function the lemma
+    gives. The lemma's functions are found among what the goal binds; where the lemma is given the functions of
+    the members its method calls, it is used before theirs. *)
+Ltac modelled_by lemma :=
+  let E := fresh "E" in
+  pose proof lemma as E;
+  repeat lazymatch type of E with
+    | computed _ _ _ _ _ _ -> _ => fail
+    | forall x : ?A, _ => let e := open_constr:(_ : A) in specialize (E e)
+    end;
+  repeat lazymatch type of E with
+    | computed _ _ _ _ _ _ -> _ => specialize (E ltac:(eassumption))
+    end;
+  let Ef := fresh "E" in
+  lazymatch type of E with
+  | forall s a b c d, ?f s a b c d = _ =>
+      assert (Ef := functional_extensionality _ _ (fun s => functional_extensionality _ _ (fun a =>
+        functional_extensionality _ _ (fun b => functional_extensionality _ _ (fun c =>
+        functional_extensionality _ _ (E s a b c))))))
+  | forall s a b c, ?f s a b c = _ =>
+      assert (Ef := functional_extensionality _ _ (fun s => functional_extensionality _ _ (fun a =>
+        functional_extensionality _ _ (fun b => functional_extensionality _ _ (E s a b)))))
+  | forall s a b, ?f s a b = _ =>
+      assert (Ef := functional_extensionality _ _ (fun s => functional_extensionality _ _ (fun a =>
+        functional_extensionality _ _ (E s a))))
+  | forall s a, ?f s a = _ =>
+      assert (Ef := functional_extensionality _ _ (fun s => functional_extensionality _ _ (E s)))
+  | forall s, ?f s = _ => assert (Ef := functional_extensionality _ _ E)
+  | _ => fail "the lemma does not say, of a member the statement binds, what it gives of every object and arguments"
+  end;
+  clear E; lazymatch type of Ef with ?f = _ => subst f end.
+
+(** A statement of members the code computes: what it binds taken, each member replaced as `models` says (one
+    `modelled_by` after another), and what computes each taken no further. A tactic with a name, not a notation:
+    a generated file loads this library and does not import it. *)
+Ltac frflow_modelled models :=
+  lazymatch goal with
+  | |- ?g => let f := Base.frflow_head g in tryif Base.frflow_is_def f then cbv beta delta [f] else idtac
+  end;
+  intros; models; repeat match goal with H : computed _ _ _ _ _ _ |- _ => clear H end; cbv beta.

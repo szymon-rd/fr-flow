@@ -7,8 +7,8 @@ Lemma fittingIsAuthorised_Proofs_impl : fittingIsAuthorised_Obl_impl.
 Proof.
   unfold fittingIsAuthorised_Obl_impl, fittingIsAuthorised_claim.
   intros decided spent dailyLimit authorise decides spends limits authorises s p [undecided fits].
-  rewrite (Lemmas_decided_is _ decides) in undecided.
-  rewrite (Lemmas_spent_is _ spends), (Lemmas_dailyLimit_is _ limits) in fits.
+  rewrite (Lemmas_Model_limits_decided _ decides) in undecided.
+  rewrite (Lemmas_Model_limits_spent _ spends), (Lemmas_Model_limits_dailyLimit _ limits) in fits.
   destruct (Lemmas_authorise_cases _ authorises s p) as [[was e] | [wasnt (dec & hid & _ & _ & _ & fitting & e)]];
     rewrite e; cbn [fst].
   - contradiction.

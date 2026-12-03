@@ -5,5 +5,5 @@ Lemma ringingKeepsThePriceList_Proofs_impl : ringingKeepsThePriceList_Obl_impl.
 Proof.
   unfold ringingKeepsThePriceList_Obl_impl, ringingKeepsThePriceList_claim.
   intros price ring due add prices rings _ _ _ s i.
-  rewrite !(Lemmas_price_is _ prices), (Lemmas_ring_is _ rings). reflexivity.
+  rewrite !(Lemmas_Model_pricing_price _ prices), (Lemmas_Model_counter_ring _ rings). reflexivity.
 Qed.

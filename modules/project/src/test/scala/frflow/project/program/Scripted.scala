@@ -13,7 +13,7 @@ import frflow.proof.verdict.ProverRun
   */
 final case class Scripted(a: Analysis, failing: Set[String], proving: Set[String]):
   private val tries: Set[String] =
-    (a.obligations.flatMap(_.tried).map(_.name) ++ a.whole.collect { case o if attempt(o.discharge) => o.name })
+    (a.obligations.flatMap(_.tried).map(_.name) ++ a.whole.collect { case o if attempt(o.discharge.last) => o.name })
       .map(LowerObligation.name(_).text).toSet
 
   def answer(m: ModuleName): ProverRun =

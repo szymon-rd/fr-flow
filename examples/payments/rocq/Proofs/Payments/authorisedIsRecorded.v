@@ -7,7 +7,7 @@ Lemma authorisedIsRecorded_Proofs_impl : authorisedIsRecorded_Obl_impl.
 Proof.
   unfold authorisedIsRecorded_Obl_impl, authorisedIsRecorded_claim.
   intros decided authorise approved decides authorises approves s p.
-  rewrite !(Lemmas_decided_is _ decides), !(Lemmas_approved_is _ approves).
+  rewrite !(Lemmas_Model_limits_decided _ decides), !(Lemmas_Model_limits_approved _ approves).
   destruct (Lemmas_authorise_cases _ authorises s p) as [[was e] | [wasnt (dec & hid & _ & _ & _ & _ & e)]];
     rewrite e; cbn [fst snd CardLimits_decisions].
   - split; [exact was | reflexivity].

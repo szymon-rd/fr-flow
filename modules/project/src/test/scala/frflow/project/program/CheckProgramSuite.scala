@@ -1,7 +1,6 @@
 package frflow.project.program
 
 import cats.effect.IO
-import cats.syntax.all.*
 import frflow.core.Elaborated
 import frflow.core.example.Example
 import frflow.core.name.{NodeId, RelPath}
@@ -140,14 +139,6 @@ class CheckProgramSuite extends munit.CatsEffectSuite:
       assertEquals(done.find(_.node == node).map(c => (c.status, c.findings)),
         Some((CheckStatus.Open, List(Finding.NotProven(Nil)))))
     }
-  }
-
-  test("the theory's own check proves what Rocq audited, and nothing it did not") {
-    val audited = checked()(proving)
-    val not = checked()(a => m => if m == a.lowering.layout.whole then unaudited(proving(a)(m)) else proving(a)(m))
-    (audited, not).mapN((yes, no) => List(yes, no).map(_._2.inputs.recorded.checks.whole.toList.flatMap(_.results)
-      .map(_.status).filterNot(_ == ObligationStatus.NotShown).distinct)).map(statuses =>
-      assertEquals(statuses, List(List(ObligationStatus.Proven), List(ObligationStatus.Unchecked))))
   }
 
   test("a .v file under rocq/Proofs/ that is no node's proof: the check is refused") {

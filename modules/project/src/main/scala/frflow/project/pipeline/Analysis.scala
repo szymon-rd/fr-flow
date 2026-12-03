@@ -2,7 +2,7 @@ package frflow.project.pipeline
 
 import frflow.core.analysis.resolution.{Resolve, Resolved, Valid}
 import frflow.core.consistency.{Consistency, Group}
-import frflow.core.name.{NodeId, RelPath}
+import frflow.core.name.{NodeId, ProverNames, RelPath, SymbolName}
 import frflow.decision.content.CodeNow
 import frflow.decision.review.{Reading, Standing, Subjects}
 import frflow.eval.run.Broken
@@ -12,7 +12,7 @@ import frflow.proof.audit.Obligations
 import frflow.proof.layout.{Layout, Lowering, RootImplModule}
 import frflow.proof.prover.ast.ProverModule
 import frflow.proof.obligation.{Discharge, NodeObligations, Obligation, ObligationName}
-import frflow.proof.reading.{ProofFile, ProofRules}
+import frflow.proof.reading.{ProofFile, ProofRules, RocqSource}
 import frflow.proof.rocq.RocqProject
 import frflow.proof.terms.TermTable
 import frflow.proof.verdict.{CheckKey, NodeCheck, WholeCheck}
@@ -28,8 +28,16 @@ final class Analysis(val valid: Valid, val inputs: Inputs, val computed: Compute
     * the developer's proof file (`Proofs/<Model>/Whole.v`) proves, authored (owner §39).
     */
   lazy val whole: List[Obligation] =
-    (Joint.of(decided) ++ Possible.of(decided, computed.found) ++ ExampleGoals.of(decided, computed.examples.map(_._1)))
+    (Joint.of(decided) ++ Possible.of(decided, computed.found, models) ++
+      ExampleGoals.of(decided, computed.examples.map(_._1), models))
       .map(o => if wholeProven(o.name) then o.copy(discharge = Discharge.Authored) else o)
+  /** The developer's shared lemmas (`Proofs/<Model>/Lemmas.v`), if there are any. */
+  lazy val lemmas: Option[ProofFile] = inputs.proofs.files.collectFirst {
+    case (id, f) if Layout(decided.theory.name).proofs(id) == Layout(decided.theory.name).lemmas => f
+  }
+  /** The members a model lemma among them says what the code read computes for (`Lemmas_Model_<member>`). */
+  lazy val models: Set[SymbolName] =
+    lemmas.toList.flatMap(f => RocqSource.lemmas(f.source)).flatMap(l => ProverNames.modelOf(l.name)).toSet
   /** The developer's proof file of the theory's own obligations, if there is one. */
   lazy val wholeProof: Option[ProofFile] = inputs.proofs.files.collectFirst {
     case (id, f) if Layout(decided.theory.name).proofs(id) == Layout(decided.theory.name).wholeProofs => f

@@ -52,13 +52,13 @@ Proof.
   eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
-Lemma Lemmas_committed_is (committed : ConsumerOffsets -> Z) :
+Lemma Lemmas_Model_offsets_committed (committed : ConsumerOffsets -> Z) :
   Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets p_nil r_Z
     (Member "payments.CommittedOffset" "committed" "") (fun st a => (committed st, st)) ->
   forall s, committed s = ConsumerOffsets_committed s.
 Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_committed_runs H eq_refl s tt)). Qed.
 
-Lemma Lemmas_commit_is (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
+Lemma Lemmas_Model_offsets_commit (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
   Computes.computed (Conforms.run Code_classes) r_ConsumerOffsets (p_cons r_Z p_nil) r_unit
     (Member "payments.CommittedOffset" "commit" "scala.math.BigInt:scala.Unit") (fun st a => commit st (fst a)) ->
   forall s off, commit s off = (tt, ite (ConsumerOffsets_committed s = off) (ConsumerOffsets_mk (off + 1)) s).
@@ -374,14 +374,14 @@ Proof.
   eexists. split; [reflexivity |]. split; [apply read_prop_of; exact Hb | exact Hst].
 Qed.
 
-Lemma Lemmas_decided_is (decided : CardLimits -> string -> Prop) :
+Lemma Lemmas_Model_limits_decided (decided : CardLimits -> string -> Prop) :
   Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_string p_nil) r_prop
     (Member "payments.RecordedLimits" "decided" "java.lang.String:scala.Boolean")
     (fun st a => (decided st (fst a), st)) ->
   forall s id, decided s id = exists d, In d (CardLimits_decisions s) /\ Decision_id_ d = id.
 Proof. intros H s id. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_decided_runs H eq_refl s (id, tt))). Qed.
 
-Lemma Lemmas_approved_is (approved : CardLimits -> string -> Prop) :
+Lemma Lemmas_Model_limits_approved (approved : CardLimits -> string -> Prop) :
   Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_string p_nil) r_prop
     (Member "payments.RecordedLimits" "approved" "java.lang.String:scala.Boolean")
     (fun st a => (approved st (fst a), st)) ->
@@ -389,7 +389,7 @@ Lemma Lemmas_approved_is (approved : CardLimits -> string -> Prop) :
     exists d, In d (CardLimits_decisions s) /\ Decision_id_ d = id /\ Decision_approved d.
 Proof. intros H s id. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_approved_runs H eq_refl s (id, tt))). Qed.
 
-Lemma Lemmas_spent_is (spent : CardLimits -> string -> Z -> Z) :
+Lemma Lemmas_Model_limits_spent (spent : CardLimits -> string -> Z -> Z) :
   Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_string (p_cons r_Z p_nil)) r_Z
     (Member "payments.RecordedLimits" "spent" "java.lang.String,scala.math.BigInt:scala.math.BigInt")
     (fun st a => (spent st (fst a) (fst (snd a)), st)) ->
@@ -401,13 +401,13 @@ Proof.
   intros H s card day. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_spent_runs H eq_refl s (card, (day, tt)))).
 Qed.
 
-Lemma Lemmas_dailyLimit_is (dailyLimit : CardLimits -> Z) :
+Lemma Lemmas_Model_limits_dailyLimit (dailyLimit : CardLimits -> Z) :
   Computes.computed (Conforms.run Code_classes) r_CardLimits p_nil r_Z
     (Member "payments.RecordedLimits" "dailyLimit" "") (fun st a => (dailyLimit st, st)) ->
   forall s, dailyLimit s = CardLimits_dailyLimit s.
 Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_dailyLimit_runs H eq_refl s tt)). Qed.
 
-Lemma Lemmas_authorise_is (authorise : CardLimits -> Payment -> Prop * CardLimits) :
+Lemma Lemmas_Model_limits_authorise (authorise : CardLimits -> Payment -> Prop * CardLimits) :
   Computes.computed (Conforms.run Code_classes) r_CardLimits (p_cons r_Payment p_nil) r_prop
     (Member "payments.RecordedLimits" "authorise" "payments.Payment:scala.Boolean")
     (fun st a => authorise st (fst a)) ->
@@ -447,7 +447,7 @@ Lemma Lemmas_authorise_cases (authorise : CardLimits -> Payment -> Prop * CardLi
              Decision_approved d),
           CardLimits_mk (CardLimits_dailyLimit s) (CardLimits_decisions s ++ [dec])%list)).
 Proof.
-  intros H s p. rewrite (Lemmas_authorise_is _ H). cbv zeta.
+  intros H s p. rewrite (Lemmas_Model_limits_authorise _ H). cbv zeta.
   destruct (classic (exists d, In d (CardLimits_decisions s) /\ Decision_id_ d = Payment_id_ p))
     as [was | wasnt].
   - left. split; [exact was |]. rewrite (ite_true _ _ _ was). reflexivity.
@@ -735,27 +735,27 @@ Proof.
   eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
-Lemma Lemmas_posted_is (posted : Ledger -> string -> Prop) :
+Lemma Lemmas_Model_ledger_posted (posted : Ledger -> string -> Prop) :
   Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_string p_nil) r_prop
     (Member "payments.PostingLedger" "posted" "java.lang.String:scala.Boolean")
     (fun st a => (posted st (fst a), st)) ->
   forall s id, posted s id = In id (Ledger_marked s).
 Proof. intros H s id. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_posted_runs H eq_refl s (id, tt))). Qed.
 
-Lemma Lemmas_postingsOf_is (postingsOf : Ledger -> string -> list Posting) :
+Lemma Lemmas_Model_ledger_postingsOf (postingsOf : Ledger -> string -> list Posting) :
   Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_string p_nil) (r_list r_Posting)
     (Member "payments.PostingLedger" "postingsOf" "java.lang.String:scala.collection.immutable.List")
     (fun st a => (postingsOf st (fst a), st)) ->
   forall s id, postingsOf s id = List_filter (fun x => Posting_payment x = id) (Ledger_postings s).
 Proof. intros H s id. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_postingsOf_runs H eq_refl s (id, tt))). Qed.
 
-Lemma Lemmas_total_is (total : Ledger -> Z) :
+Lemma Lemmas_Model_ledger_total (total : Ledger -> Z) :
   Computes.computed (Conforms.run Code_classes) r_Ledger p_nil r_Z
     (Member "payments.PostingLedger" "total" ":scala.math.BigInt") (fun st a => (total st, st)) ->
   forall s, total s = List_foldl (fun sum x => sum + Posting_amount x) 0 (Ledger_postings s).
 Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_total_runs H eq_refl s tt)). Qed.
 
-Lemma Lemmas_post_is (post : Ledger -> Payment -> unit * Ledger) :
+Lemma Lemmas_Model_ledger_post (post : Ledger -> Payment -> unit * Ledger) :
   Computes.computed (Conforms.run Code_classes) r_Ledger (p_cons r_Payment p_nil) r_unit
     (Member "payments.PostingLedger" "post" "payments.Payment:scala.Unit") (fun st a => post st (fst a)) ->
   forall s p, post s p = (tt, ite (In (Payment_id_ p) (Ledger_marked s)) s
@@ -778,7 +778,7 @@ Lemma Lemmas_post_cases (post : Ledger -> Payment -> unit * Ledger) :
         Posting_mk (Payment_id_ p) (Account_OfMerchant (Payment_merchant p)) (Payment_amount p)])%list
        (Payment_id_ p :: Ledger_marked s)).
 Proof.
-  intros H s p. rewrite (Lemmas_post_is _ H). cbn [snd].
+  intros H s p. rewrite (Lemmas_Model_ledger_post _ H). cbn [snd].
   destruct (classic (In (Payment_id_ p) (Ledger_marked s))) as [was | wasnt].
   - left. split; [exact was | apply ite_true; exact was].
   - right. split; [exact wasnt | apply ite_false; exact wasnt].
@@ -799,7 +799,7 @@ Lemma Lemmas_authorise_called (authorise : CardLimits -> Payment -> Prop * CardL
        read r_CardLimits (s_obj σ') on = Some (snd (authorise st p)) /\
        forall cs, existsb (String.eqb "payments.RecordedLimits") cs = false -> agree cs (s_obj σ) (s_obj σ')).
 Proof.
-  intros C t σ on vp st p Hs Hv. rewrite (Lemmas_authorise_is _ C).
+  intros C t σ on vp st p Hs Hv. rewrite (Lemmas_Model_limits_authorise _ C).
   eapply total_wand; [eapply Lemmas_authorise; [exact Hs | exact Hv] |]. intros res σ' H. exact H.
 Qed.
 
@@ -814,7 +814,7 @@ Lemma Lemmas_post_called (post : Ledger -> Payment -> unit * Ledger) :
     (fun res σ' => res = inr VUnit /\ read r_Ledger (s_obj σ') on = Some (snd (post st p)) /\
        forall cs, existsb (String.eqb "payments.PostingLedger") cs = false -> agree cs (s_obj σ) (s_obj σ')).
 Proof.
-  intros C t σ on vp st p Hs Hv. rewrite (Lemmas_post_is _ C).
+  intros C t σ on vp st p Hs Hv. rewrite (Lemmas_Model_ledger_post _ C).
   eapply total_wand; [eapply Lemmas_post; [exact Hs | exact Hv] |]. intros res σ' H. exact H.
 Qed.
 
@@ -829,7 +829,7 @@ Lemma Lemmas_commit_called (commit : ConsumerOffsets -> Z -> unit * ConsumerOffs
     (fun res σ' => res = inr VUnit /\ read r_ConsumerOffsets (s_obj σ') on = Some (snd (commit st off)) /\
        forall cs, existsb (String.eqb "payments.CommittedOffset") cs = false -> agree cs (s_obj σ) (s_obj σ')).
 Proof.
-  intros C t σ on st off Hs. rewrite (Lemmas_commit_is _ C).
+  intros C t σ on st off Hs. rewrite (Lemmas_Model_offsets_commit _ C).
   eapply total_wand; [eapply Lemmas_commit; exact Hs |]. intros res σ' H. exact H.
 Qed.
 
@@ -845,7 +845,7 @@ Lemma Lemmas_spent_called (spent : CardLimits -> string -> Z -> Z) :
        (VList [on; vstr card; vbig day])) σ
     (fun res σ' => σ' = σ /\ res = inr (vbig (spent st card day))).
 Proof.
-  intros C t σ on st card day Hs. rewrite (Lemmas_spent_is _ C).
+  intros C t σ on st card day Hs. rewrite (Lemmas_Model_limits_spent _ C).
   eapply total_wand; [eapply Lemmas_spent; exact Hs |]. intros res σ' H. exact H.
 Qed.
 
@@ -963,7 +963,7 @@ Proof.
     read_close; assumption.
 Qed.
 
-Lemma Lemmas_handle_is (handle : PaymentHandler -> Payment -> Prop * PaymentHandler)
+Lemma Lemmas_Model_handler_handle (handle : PaymentHandler -> Payment -> Prop * PaymentHandler)
     (authorise : CardLimits -> Payment -> Prop * CardLimits) (post : Ledger -> Payment -> unit * Ledger)
     (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
   Computes.computed (Conforms.run Code_classes) r_PaymentHandler (p_cons r_Payment p_nil) r_prop
@@ -1047,7 +1047,7 @@ Proof.
     read_close; assumption.
 Qed.
 
-Lemma Lemmas_eager_is (handle : EagerHandler -> Payment -> Prop * EagerHandler)
+Lemma Lemmas_Model_eager_handle (handle : EagerHandler -> Payment -> Prop * EagerHandler)
     (authorise : CardLimits -> Payment -> Prop * CardLimits) (post : Ledger -> Payment -> unit * Ledger)
     (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :
   Computes.computed (Conforms.run Code_classes) r_EagerHandler (p_cons r_Payment p_nil) r_prop
@@ -1098,7 +1098,7 @@ Lemma Lemmas_hasty_runs (spent : CardLimits -> string -> Z -> Z) (dailyLimit : C
           (snd (commit (HastyHandler_offsets s) (Payment_offset (fst a)))))).
 Proof.
   intros Cspent Climit Cauth Cpost Ccommit t σ on args st a (_ & Hs & Hargs). read_args Hargs. rename v into vp.
-  cbv zeta. rewrite (Lemmas_dailyLimit_is _ Climit).
+  cbv zeta. rewrite (Lemmas_Model_limits_dailyLimit _ Climit).
   read_open Hs. rename Hv0 into Hlim, Hv1 into Hled, Hv2 into Hoff, Hv into Hpay.
   read_ref Hlim. read_ref Hled. read_ref Hoff. pose proof Hpay as Hpayment. read_open Hpayment. read_plain.
   match type of Hpay with _ = Some ?x => set (p := x) in * end.
@@ -1153,7 +1153,7 @@ Proof.
     read_close; assumption.
 Qed.
 
-Lemma Lemmas_hasty_is (handle : HastyHandler -> Payment -> Prop * HastyHandler)
+Lemma Lemmas_Model_hasty_handle (handle : HastyHandler -> Payment -> Prop * HastyHandler)
     (spent : CardLimits -> string -> Z -> Z) (dailyLimit : CardLimits -> Z)
     (authorise : CardLimits -> Payment -> Prop * CardLimits) (post : Ledger -> Payment -> unit * Ledger)
     (commit : ConsumerOffsets -> Z -> unit * ConsumerOffsets) :

@@ -230,8 +230,10 @@ rests on is audited (`Print Assumptions`): classical logic and extensionality on
 
 A claim about a member of a class whose values all have a reading is stated over the class's code as it runs, and is
 proven by hand ([LIFTED.md](LIFTED.md), "A claim proven of the code as it runs"): `Lemmas.v` holds, for each method,
-a lemma that goes through its code (`Lemmas_<member>_runs`) and the function it computes (`Lemmas_<member>_is`), and
-a claim's proof file rewrites with the second. `examples/links` and `examples/payments` are written this way.
+a lemma that goes through its code (`Lemmas_<member>_runs`) and the function it computes, its model lemma
+(`Lemmas_Model_<member>`, as `limits_authorise`), and a claim's proof file rewrites with the second. Rocq shows an
+example or a condition about such members through their model lemmas; one about a member with none is not
+shown. `examples/links` and `examples/payments` are written this way.
 
 **Consistency gates the proof.** A group not proven is a failure: the whole model's proof is red, and so is every
 statement proven from parts over a Declaration while a group below it is not proven. Witnesses are derived where they

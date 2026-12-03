@@ -7,8 +7,8 @@ Require Import FrFlow.Rules.Sequential.
 
     First, what its code computes. Each function of the code is gone through as it runs, alone, from a state
     in which its arguments are read as typed values: what it gives is read as what a function on those typed
-    values gives. Of the three members this says which function each computes (`Lemmas_resolve_is`,
-    `Lemmas_remove_is`, `Lemmas_shorten_is`). Then, what those functions do: what finding in a list gives,
+    values gives. Of the three members this says which function each computes (`Lemmas_Model_shortener_resolve`,
+    `Lemmas_Model_shortener_remove`, `Lemmas_Model_shortener_shorten`). Then, what those functions do: what finding in a list gives,
     what filtering out a code leaves to find, that a new code's number is above every code it is computed
     from, and the two cases of shortening. *)
 
@@ -466,14 +466,14 @@ Proof.
 Qed.
 
 (** A function `resolve` computes is that one: where the code's first link leads. *)
-Lemma Lemmas_resolve_is (resolve : Links -> Code -> option Url) :
+Lemma Lemmas_Model_shortener_resolve (resolve : Links -> Code -> option Url) :
   Computes.computed (Conforms.run Code_classes) r_Links (p_cons r_Code p_nil) (r_option r_Url)
     (Member "links.RetiringLinks" "resolve" "links.Code:scala.Option") (fun st a => (resolve st (fst a), st)) ->
   forall s c, resolve s c = option_map Link_url (List_find (fun l => Link_code l = c) (Links_issued s)).
 Proof. intros H s c. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_resolve_runs H eq_refl s (c, tt))). Qed.
 
 (** A function `remove` computes is that one. *)
-Lemma Lemmas_remove_is (remove : Links -> Code -> unit * Links) :
+Lemma Lemmas_Model_shortener_remove (remove : Links -> Code -> unit * Links) :
   Computes.computed (Conforms.run Code_classes) r_Links (p_cons r_Code p_nil) r_unit
     (Member "links.RetiringLinks" "remove" "links.Code:scala.Unit") (fun st a => remove st (fst a)) ->
   forall s c, remove s c =
@@ -481,7 +481,7 @@ Lemma Lemmas_remove_is (remove : Links -> Code -> unit * Links) :
 Proof. intros H s c. exact (computed_model _ _ _ _ _ _ _ Lemmas_remove_runs H eq_refl s (c, tt)). Qed.
 
 (** A function `shorten` computes is that one. *)
-Lemma Lemmas_shorten_is (shorten : Links -> Url -> Code * Links) :
+Lemma Lemmas_Model_shortener_shorten (shorten : Links -> Url -> Code * Links) :
   Computes.computed (Conforms.run Code_classes) r_Links (p_cons r_Url p_nil) r_Code
     (Member "links.RetiringLinks" "shorten" "links.Url:links.Code") (fun st a => shorten st (fst a)) ->
   forall s u, shorten s u =
@@ -520,7 +520,7 @@ Lemma Lemmas_shorten_cases (shorten : Links -> Url -> Code * Links) :
      exists k, (forall x, In x (map Link_code (Links_issued s) ++ Links_retired s)%list -> k <> x) /\
        shorten s u = (k, Links_mk (Link_mk k u :: Links_issued s) (Links_retired s))).
 Proof.
-  intros H s u. rewrite (Lemmas_shorten_is _ H).
+  intros H s u. rewrite (Lemmas_Model_shortener_shorten _ H).
   match goal with |- context [List_find ?p (Links_issued s)] =>
     destruct (List_find p (Links_issued s)) as [l |] eqn:hk end.
   - left. exists l. apply Lemmas_find_some in hk. destruct hk as [i hp]. auto.
@@ -534,6 +534,6 @@ Lemma Lemmas_shorten_first (shorten : Links -> Url -> Code * Links) :
     (Member "links.RetiringLinks" "shorten" "links.Url:links.Code") (fun st a => shorten st (fst a)) ->
   forall k u xs r, shorten (Links_mk (Link_mk k u :: xs) r) u = (k, Links_mk (Link_mk k u :: xs) r).
 Proof.
-  intros H k u xs r. rewrite (Lemmas_shorten_is _ H). cbn [Links_issued].
+  intros H k u xs r. rewrite (Lemmas_Model_shortener_shorten _ H). cbn [Links_issued].
   erewrite Lemmas_find_head; [reflexivity |]. cbn [Link_code]. erewrite Lemmas_find_head; reflexivity.
 Qed.

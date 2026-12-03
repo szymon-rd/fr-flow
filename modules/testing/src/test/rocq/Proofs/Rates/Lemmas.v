@@ -13,7 +13,7 @@ Proof.
   eexists. split; [reflexivity |]. split; [exact Hv | exact Hst].
 Qed.
 
-Lemma Lemmas_least_is (least : Rating -> Z) :
+Lemma Lemmas_Model_rates_least (least : Rating -> Z) :
   Computes.computed (Conforms.run Code_classes) r_Rating p_nil r_Z
     (Member "frflow.eval.prices.Rates$.ListedRates" "least" "") (fun st a => (least st, st)) ->
   forall s, least s = Rating_least s.
@@ -62,7 +62,7 @@ Proof.
   intros r σ' [-> ->]. eexists. split; [reflexivity |]. split; [reflexivity | exact Hs].
 Qed.
 
-Lemma Lemmas_fee_is (fee : Rating -> Parcel -> Z) :
+Lemma Lemmas_Model_rates_fee (fee : Rating -> Parcel -> Z) :
   Computes.computed (Conforms.run Code_classes) r_Rating (p_cons r_Parcel p_nil) r_Z
     (Member "frflow.eval.prices.Rates$.ListedRates" "fee" "frflow.eval.prices.Rates$.Parcel:scala.math.BigInt")
     (fun st a => (fee st (fst a), st)) ->
@@ -102,7 +102,7 @@ Proof.
     alone_end. eexists. split; [reflexivity |]. split; [reflexivity | exact Hst].
 Qed.
 
-Lemma Lemmas_charge_is (charge : Rating -> Parcel -> Z) :
+Lemma Lemmas_Model_rates_charge (charge : Rating -> Parcel -> Z) :
   Computes.computed (Conforms.run Code_classes) r_Rating (p_cons r_Parcel p_nil) r_Z
     (Member "frflow.eval.prices.Rates$.ListedRates" "charge" "frflow.eval.prices.Rates$.Parcel:scala.math.BigInt")
     (fun st a => (charge st (fst a), st)) ->
@@ -128,6 +128,34 @@ Lemma Lemmas_charge_is (charge : Rating -> Parcel -> Z) :
               end
     end.
 Proof. intros H s p. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_charge_runs H eq_refl s (p, tt))). Qed.
+
+(** `brought`, of a parcel: whether it is anything but collected. The match compares the parcel's delivery
+    with the object the enum's module holds for `Collected`. Nothing is changed. *)
+Lemma Lemmas_brought_runs :
+  Computes.models (Conforms.run Code_classes) r_Rating (p_cons r_Parcel p_nil) r_prop
+    (Member "frflow.eval.prices.Rates$.ListedRates" "brought" "frflow.eval.prices.Rates$.Parcel:scala.Boolean")
+    (fun s a => (match Parcel_delivery (fst a) with Delivery_Collected => False | _ => True end, s)).
+Proof.
+  intros t σ on args st a ((_ & Hcased) & Hs & Hargs). read_args Hargs. rename Hv into Hp.
+  pose proof (Hcased e_Delivery ltac:(lazy; tauto)) as Hd. pose proof Hs as Hst.
+  read_ref Hs. read_open Hp. cased_open Hd e_Delivery. read_enum Hv; read_plain;
+    alone_enter Code_table Code_classes t Code_functions; alone_run Code_table.
+  - alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
+    apply read_prop_of. cbn. split; [discriminate | intros []].
+  - alone_compare Code_table Code_classes t Code_functions. alone_run Code_table. alone_compared.
+    alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
+    apply read_prop_of. cbn. tauto.
+  - alone_compare Code_table Code_classes t Code_functions. alone_run Code_table. alone_compared.
+    alone_run Code_table. alone_end. eexists. split; [reflexivity |]. split; [| exact Hst].
+    apply read_prop_of. cbn. tauto.
+Qed.
+
+Lemma Lemmas_Model_rates_brought (brought : Rating -> Parcel -> Prop) :
+  Computes.computed (Conforms.run Code_classes) r_Rating (p_cons r_Parcel p_nil) r_prop
+    (Member "frflow.eval.prices.Rates$.ListedRates" "brought" "frflow.eval.prices.Rates$.Parcel:scala.Boolean")
+    (fun st a => (brought st (fst a), st)) ->
+  forall s p, brought s p = match Parcel_delivery p with Delivery_Collected => False | _ => True end.
+Proof. intros H s p. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_brought_runs H eq_refl s (p, tt))). Qed.
 
 (** `Delivery`'s module, named for the first time by a thread alone, from the state a run starts in (its
     object with the fields its class gives it, `Run.state0`): its initialiser makes the case `Collected` and

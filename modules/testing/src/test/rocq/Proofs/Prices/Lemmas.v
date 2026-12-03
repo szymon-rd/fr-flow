@@ -82,26 +82,26 @@ Qed.
 
 (** ** What each member is *)
 
-Lemma Lemmas_price_is (price : Pricing -> Item -> Z) :
+Lemma Lemmas_Model_pricing_price (price : Pricing -> Item -> Z) :
   Computes.computed (Conforms.run Code_classes) r_Pricing (p_cons r_Item p_nil) r_Z
     (Member "frflow.eval.prices.Prices$.FlatPricing" "price" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")
     (fun st a => (price st (fst a), st)) ->
   forall s i, price s i = Item_net i + Pricing_tax s.
 Proof. intros H s i. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_price_runs H eq_refl s (i, tt))). Qed.
 
-Lemma Lemmas_tax_is (tax : Pricing -> Z) :
+Lemma Lemmas_Model_pricing_tax (tax : Pricing -> Z) :
   Computes.computed (Conforms.run Code_classes) r_Pricing p_nil r_Z
     (Member "frflow.eval.prices.Prices$.FlatPricing" "tax" "") (fun st a => (tax st, st)) ->
   forall s, tax s = Pricing_tax s.
 Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_tax_runs H eq_refl s tt)). Qed.
 
-Lemma Lemmas_due_is (due : Basket -> Z) :
+Lemma Lemmas_Model_basket_due (due : Basket -> Z) :
   Computes.computed (Conforms.run Code_classes) r_Basket p_nil r_Z
     (Member "frflow.eval.prices.Prices$.PricedBasket" "due" ":scala.math.BigInt") (fun st a => (due st, st)) ->
   forall s, due s = Basket_total s.
 Proof. intros H s. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_due_runs H eq_refl s tt)). Qed.
 
-Lemma Lemmas_add_is (add : Basket -> Item -> Z * Basket) :
+Lemma Lemmas_Model_basket_add (add : Basket -> Item -> Z * Basket) :
   Computes.computed (Conforms.run Code_classes) r_Basket (p_cons r_Item p_nil) r_Z
     (Member "frflow.eval.prices.Prices$.PricedBasket" "add" "frflow.eval.prices.Prices$.Item:scala.math.BigInt")
     (fun st a => add st (fst a)) ->

@@ -6,7 +6,7 @@ Lemma postKeepsMarks_Proofs_impl : postKeepsMarks_Obl_impl.
 Proof.
   unfold postKeepsMarks_Obl_impl, postKeepsMarks_claim.
   intros postingsOf posted post CpostingsOf Cposted Cpost s id_ p.
-  rewrite !(Lemmas_postingsOf_is _ CpostingsOf), !(Lemmas_posted_is _ Cposted). intros H.
+  rewrite !(Lemmas_Model_ledger_postingsOf _ CpostingsOf), !(Lemmas_Model_ledger_posted _ Cposted). intros H.
   destruct (Lemmas_post_cases _ Cpost s p) as [[was e] | [wasnt e]]; rewrite e; [exact H |].
   cbn [Ledger_postings Ledger_marked].
   destruct (classic (Payment_id_ p = id_)) as [same | other]; [right; left; exact same |].

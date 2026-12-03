@@ -341,9 +341,11 @@ A try is `shown` (Rocq proved it) or `not shown`. Never write that Rocq shows a 
    `FrFlowGen.<Model>.Code.Functions`, `FrFlow.Rules.Sequential`), once per method: `Lemmas_<member>_runs :
    Computes.models … (fun s a => …)`, proven by going through the method's code (`alone_enter`, `alone_run`,
    `alone_branch`, `alone_called`, `alone_called_as` for a call through a trait, `alone_assign`, `alone_make`,
-   `alone_end`; `read_args`, `read_open`, `read_ref`, `read_close` for the typed values), and `Lemmas_<member>_is`
-   by `computed_model`. A claim's proof is then `unfold`, `intros` the functions and what ties each to the code,
-   `rewrite (Lemmas_<member>_is _ H)`, and ordinary reasoning. A class that holds structures: state its
+   `alone_end`; `read_args`, `read_open`, `read_ref`, `read_close` for the typed values), and the member's model
+   lemma, `Lemmas_Model_<member>` (the member as the statement binds it, `limits_authorise`), by
+   `computed_model`: Rocq shows the examples and conditions about a member through it. A claim's proof is then
+   `unfold`, `intros` the functions and what ties each to the code, `rewrite (Lemmas_Model_<member> _ H)`, and
+   ordinary reasoning. A class that holds structures: state its
    method's `_runs` over any functions the held methods compute, give each held method a lemma of its run that
    says every object of another class is as it was, and prove the holder's claims from its parts' claims
    (`examples/payments/rocq/Proofs/Payments`). Naming a function is optional: a proof that only goes through

@@ -7,7 +7,7 @@ Lemma authoriseKeepsWithinLimit_Proofs_impl : authoriseKeepsWithinLimit_Obl_impl
 Proof.
   unfold authoriseKeepsWithinLimit_Obl_impl, authoriseKeepsWithinLimit_claim.
   intros spent dailyLimit authorise spends limits authorises s card day p within.
-  rewrite !(Lemmas_spent_is _ spends), !(Lemmas_dailyLimit_is _ limits) in *.
+  rewrite !(Lemmas_Model_limits_spent _ spends), !(Lemmas_Model_limits_dailyLimit _ limits) in *.
   destruct (Lemmas_authorise_cases _ authorises s p)
     as [[was e] | [wasnt (dec & hid & hcard & hday & hamount & fitting & e)]];
     rewrite e; cbn [snd CardLimits_decisions CardLimits_dailyLimit]; [exact within |].

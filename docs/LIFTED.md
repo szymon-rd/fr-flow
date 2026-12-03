@@ -350,10 +350,30 @@ open at once (`frflow_by_hand`); no search is run on it. A proof may use either 
    method from a readable state ends with what a named function gives. Where it is proven, any function the
    method computes is that one (`Computes.computed_model`), and the claim is then a statement about a function
    written in Rocq. The shared lemmas of a model (`Proofs/<Model>/Lemmas.v`) hold these: for each member a lemma
-   that it is modelled (`Lemmas_<member>_runs`) and the equation that follows (`Lemmas_<member>_is`).
+   that it is modelled (`Lemmas_<member>_runs`) and the equation that follows, its model lemma
+   (`Lemmas_Model_<member>`, the member named as statements bind it: `Lemmas_Model_limits_authorise`).
 
 The second is a tool, not a requirement: the statement does not mention the named function, and a proof that
 never names one is as good.
+
+**Examples and conditions.** An example, and a condition shown possible, about such a member are asked the same
+way: of every function the code computes for it (`Whole/Spec.v`, `forall member…, Computes.computed … ->`). No
+term compiled from the member's body stands in them. FrFlow's automation does not go through code, so Rocq
+decides such a statement only where it is told what the code computes: where every member the statement
+reaches has a model lemma, each is replaced by the function its lemma gives (`frflow_modelled`, `modelled_by`,
+in `FrFlow/Code/Computes.v`), a member before the members its code calls, and the statement is then decided as
+one about functions written in Rocq. Where a member has none, an example is not tried and a condition is not
+shown. A model lemma is of the member and of the members its method calls, each taken to be
+computed by its method:
+
+```coq
+Lemma Lemmas_Model_handler_handle handle authorise post commit :
+  Computes.computed … (Member "payments.StreamPaymentHandler" "handle" …) (fun st a => handle st (fst a)) ->
+  Computes.computed … (fun st a => authorise st (fst a)) -> … ->
+  forall s p, handle s p = ….
+```
+
+What is met through model lemmas counts only while every shared lemma is proven.
 
 **A class that holds structures.** Where the holder's own member is stated over the code, so is each member of a
 held structure that the claim or one of its parts mentions: it is tied to the code of the class given for that
@@ -365,7 +385,7 @@ Proof.
   unfold moneyIsConserved_Obl_impl, moneyIsConserved_claim.
   intros total handle post Ctotal Chandle Cpost keeps h p.
   destruct Lemmas_authorise_computed as [authorise Cauth]. destruct Lemmas_commit_computed as [commit Ccommit].
-  rewrite !(Lemmas_handle_is _ _ _ _ Chandle Cauth Cpost Ccommit).
+  rewrite !(Lemmas_Model_handler_handle _ _ _ _ Chandle Cauth Cpost Ccommit).
   unfold streamPaymentHandler_ledger_held. cbn.
   destruct (classic (fst (authorise (PaymentHandler_limits h) p))) as [yes | no].
   - rewrite (ite_true _ _ _ yes). apply keeps.
@@ -373,7 +393,7 @@ Proof.
 Qed.
 ```
 
-`Lemmas_handle_is` says what `handle` computes by any functions the code of the limits, the ledger and the
+`Lemmas_Model_handler_handle` says what `handle` computes by any functions the code of the limits, the ledger and the
 offsets computes; it is proven once, by going through `handle`'s code and applying at each call the lemma about
 that method's run (its result, the object after it, and that every object of another class is as it was). `keeps`
 is the part `postKeepsTotal`, said of `post`. The claim is proven of the classes the model gives: a structure

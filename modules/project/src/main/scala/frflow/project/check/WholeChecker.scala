@@ -18,15 +18,30 @@ import frflow.proof.verdict.{Judge, ObligationStatus, ProverRun, Result, WholeCh
   * owner §39; one nothing meets stays open, "consistency not proven" or "not shown"), then each example tried
   * against the claims beside it (shown or not); a module Rocq did not run judges nothing; a proof is proven only with
   * its audit, on the axioms allowed; a proof file holding what it may not is failed. None when nothing is asked.
+  * What is met through model lemmas (`Discharge.Modelled`) counts only when the shared lemmas hold what they may
+  * and every one of them is proven: a lemma Rocq does not accept is given up where it is built, and would
+  * stand as proven in what imports it.
   */
 final class WholeChecker[F[_]: Monad: Clock](prover: Prover[F]):
   def apply(a: Analysis): F[Option[WholeCheck]] =
     val layout = Layout(a.decided.theory.name)
     a.whole.toNel.traverse { asked =>
-      (built(a, layout.whole), built(a, layout.wholeChecks), authored(a, layout), Clock[F].realTimeInstant)
-        .mapN((whole, checks, proofs, at) =>
-          WholeCheck(a.keys.whole, asked.toList.map(o => judged(o, whole, checks, proofs)), at))
+      (models(a, layout), built(a, layout.whole), built(a, layout.wholeChecks), authored(a, layout),
+        Clock[F].realTimeInstant).mapN((models, whole, checks, proofs, at) =>
+          WholeCheck(a.keys.whole, asked.toList.map(o =>
+            if o.discharge.modelled.nonEmpty && !models then unmodelled(o) else judged(o, whole, checks, proofs)), at))
     }
+
+  /** Whether the shared lemmas stand: asked when something is met through a model lemma, built before what
+    * imports them.
+    */
+  private def models(a: Analysis, layout: Layout): F[Boolean] =
+    a.lemmas.filter(_ => a.whole.exists(_.discharge.modelled.nonEmpty)).fold(false.pure[F])(f =>
+      prover.build(NonEmptyList.one(layout.lemmas)).map(Judge.lemmas(f, _).isEmpty))
+
+  private def unmodelled(o: Obligation): Result = Result(o.name, o.discharge.last match
+    case Discharge.Attempt(_) => ObligationStatus.NotShown
+    case _                    => ObligationStatus.Open, Nil)
 
   private type Ran = Option[(ProverRun, Option[Elaboration])]
 
@@ -45,8 +60,9 @@ final class WholeChecker[F[_]: Monad: Clock](prover: Prover[F]):
     }
 
   private def judged(o: Obligation, whole: Ran, checks: Ran, proofs: Option[Authored]): Result =
-    o.discharge match
+    o.discharge.last match
       case Discharge.Attempt(_) => ran(o, checks)(Judge.tried(o.name, _))
+      case Discharge.Untried    => Result(o.name, ObligationStatus.NotShown, Nil)
       case Discharge.Authored   => proofs.fold(Result(o.name, ObligationStatus.Unchecked, Nil))(p =>
           if !p.allowed then Result(o.name, ObligationStatus.Failed, Nil)
           else p.proof.fold(Result(o.name, ObligationStatus.Unchecked, Nil))(e =>
@@ -56,7 +72,7 @@ final class WholeChecker[F[_]: Monad: Clock](prover: Prover[F]):
   private def ran(o: Obligation, in: Ran)(judge: Elaboration => Result): Result = in match
     case None                            => Result(o.name, ObligationStatus.Unchecked, Nil)
     case Some((ProverRun.TimedOut(_), _)) => Result(o.name, ObligationStatus.Timeout, Nil)
-    case Some((_, None))                 => Result(o.name, o.discharge match
+    case Some((_, None))                 => Result(o.name, o.discharge.last match
         case Discharge.Attempt(_) => ObligationStatus.NotShown
         case _                    => ObligationStatus.Unchecked, Nil)
     case Some((_, Some(e)))              => judge(e)
