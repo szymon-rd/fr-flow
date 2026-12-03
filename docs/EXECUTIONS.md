@@ -174,7 +174,7 @@ the compiler typed; nothing of it is written again:
 ```scala
 val latch: FrModel = FrModel("Latch")(
   enterFindsItOpen, …,
-  history.executing(Read.of(classOf[Latch], _.endsWith("latch/Latch.tasty"))))
+  history.executing(lifted[Latch]))
 ```
 
 FrFlow then generates, beside the model's statements, the trees (`FrFlowGen/<Model>/Code/<file>.v`), the

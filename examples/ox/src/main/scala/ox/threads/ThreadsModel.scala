@@ -1,7 +1,6 @@
 package ox.threads
 
 import frflow.*
-import frflow.code.Read
 import frflow.executions.*
 import ox.internal.ThreadHerd
 import ox.live.*
@@ -60,8 +59,8 @@ private val once: List[FrModel.Part] = List(
 
   // The execution is one of Ox's `ThreadHerd`, of its scopes, of `unsupervised` and of `supervised`, as its jar
   // has them.
-  history.executing(Read.of(classOf[ThreadHerd], Set("ox/internal/ThreadHerd.tasty", "ox/OxError.tasty",
-    "ox/unsupervised$package.tasty", "ox/supervised$package.tasty", "ox/fork$package.tasty"))))
+  history.executing(lifted[ThreadHerd], lifted[ox.OxError[?, ?]], lifted[ox.`unsupervised$package`.type],
+    lifted[ox.`supervised$package`.type], lifted[ox.`fork$package`.type]))
 
 val oxThreads: FrModel =
   FrModel("OxThreads")((roots ++ withoutRaces ++ scopesWithoutRaces ++ inTime ++ ofScopes ++ once)*)

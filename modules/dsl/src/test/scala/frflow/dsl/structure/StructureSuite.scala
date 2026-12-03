@@ -3,6 +3,7 @@ package frflow.dsl.structure
 import frflow.core.name.SymbolName
 import frflow.core.ty.Ty
 import frflow.dsl.lifted.NotRead
+import frflow.dsl.compiled.steps.ClassSyntax
 import frflow.dsl.compiled.steps.ClassSyntax.lifted
 import scala.annotation.experimental
 
@@ -41,7 +42,7 @@ import scala.annotation.experimental
   }
 
   test("a class is lifted by its type, with the word of each structure it holds: any other number is refused") {
-    val refused = intercept[NotRead](lifted[Till.CashTill](TillModel.till))
+    val refused = intercept[NotRead](ClassSyntax.compiled(lifted[Till.CashTill](TillModel.till)))
     assert(refused.getMessage.contains("CashTill holds 0 structures and is given 1 words"), refused.getMessage)
     val made = compileErrors("""
       import frflow.dsl.compiled.steps.ClassSyntax.lifted
@@ -50,7 +51,7 @@ import scala.annotation.experimental
   }
 
   test("a class is read from its TASTy as the model is built: Scala the reader does not read is said with its place") {
-    val refused = intercept[NotRead](lifted[Unread.Looping])
+    val refused = intercept[NotRead](ClassSyntax.compiled(lifted[Unread.Looping]))
     assert(refused.getMessage.contains("Unread.scala:"), refused.getMessage)
     assert(refused.getMessage.contains("lifted code cannot hold"), refused.getMessage)
   }

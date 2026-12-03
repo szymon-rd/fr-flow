@@ -3,9 +3,10 @@ package frflow.dsl.kb
 import frflow.core.code.{Attachment, Code, ReadUnit, Values}
 import frflow.core.name.RelPath
 import frflow.dsl.build.{Deferred, Site, Source}
-import frflow.dsl.lifted.steps.StructureCode
+import frflow.dsl.compiled.source.ReadCode
+import frflow.dsl.compiled.steps.ClassSyntax
 import frflow.dsl.node.Spans
-import frflow.dsl.structure.StructureDeclaration
+import frflow.dsl.structure.{Lifted, StructureDeclaration}
 import frflow.dsl.shape.Defines
 import frflow.dsl.term.Reify
 import frflow.dsl.vocab.{Declaration, Definition}
@@ -23,6 +24,10 @@ final class Defined[A] @publicInBinary private[kb] (val of: Declaration[A], priv
   * `defineValue` (a value fixed in the model), `provided` (a value provided where the code runs).
   */
 object Defining:
+  /** The files the classes named were compiled into, each once, by name. */
+  def read(code: List[Lifted[?]]): List[ReadUnit] =
+    code.flatMap(l => ReadCode.of(l.cls)).distinctBy(_.name).sortBy(_.name)
+
   extension [A](d: Declaration[A])
     /** `d` is `code`, which Rocq proves meets each claim mentioning `d`; the files `code` is written in are the
       * model's own.
@@ -55,18 +60,19 @@ object Defining:
     inline def provided: Definition[A] = Defined(d, Implementing.attach(FrModel.part, d.word,
       Deferred.pure(Attachment(Code.Provided, Spans.relative(Source.file)))))
 
-    /** `d` is an execution of `code`, read from its TASTy as trees: every statement about `d` is stated of an
-      * execution of that code.
+    /** `d` is an execution of the code of the classes named (`history.executing(lifted[Latch])`), each read from
+      * its TASTy: every statement about `d` is stated of an execution of that code. Nothing of the code is
+      * written again or changed, and the order the classes are named in does not matter.
       */
-    inline def executing(code: List[ReadUnit]): Definition[A] = Defined(d, FrModel.part.executing(d.name,
-      Deferred.pure(Attachment(Code.Executing(code), Spans.relative(Source.file)))))
+    inline def executing(code: Lifted[?]*): Definition[A] = Defined(d, FrModel.part.executing(d.name,
+      Deferred.pure(Attachment(Code.Executing(Defining.read(code.toList)), Spans.relative(Source.file)))))
 
   extension [T](d: StructureDeclaration[T])
     /** The structure `d` is the class read here (`limits.define(lifted[RecordedLimits])`): each member's code, which
       * Rocq proves meets each claim mentioning the member.
       */
-    inline def define[C <: T](code: StructureCode[C]): Definition[T] =
-      Defined(d, Implementing.proven(FrModel.part, d, code, Spans.relative(Source.file)))
+    inline def define[C <: T](code: Lifted[C]): Definition[T] =
+      Defined(d, Implementing.proven(FrModel.part, d, ClassSyntax.compiled(code), Spans.relative(Source.file)))
     /** The structure `d` is provided where the code runs (a library's, a remote service): no class is read for it.
       * It is known by what is assumed of it, and Rocq states every claim of a structure that holds it for each
       * such structure.
