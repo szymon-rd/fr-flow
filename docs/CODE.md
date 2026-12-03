@@ -309,9 +309,11 @@ of a call) and `FrFlow/Rules/Live.v` (what a call does in time).
 A proof about a method called by one thread, alone, from a state where its object and arguments are read as
 typed values uses the rules of total correctness instead (`FrFlow/Rules/Total.v`: every run from the state ends,
 and ends in the postcondition): `Alone.v` (one rule per kind of step, and the tactics that apply them),
-`Collections.v` (the list operations that take a function) and `Sequential.v`, which exports them. What such a
-proof establishes of a method, and how a claim of a model is stated over it, is in
-[LIFTED.md](LIFTED.md), "A claim proven of the code as it runs".
+`Collections.v` (the list operations that take a function) and `Sequential.v`, which exports them. A call made
+among other callers is a run in which the others move before each of its steps (`FrFlow/Rules/Among.v`); the
+same rules hold of it, with what is relied on of the others and guaranteed of each step
+(`Total.interference`). What such a proof establishes of a method, and how a claim of a model is stated over
+it, is in [LIFTED.md](LIFTED.md), "A claim proven of the code as it runs" and "A call among other callers".
 
 ## 11. Generated files
 

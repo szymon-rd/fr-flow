@@ -1,7 +1,9 @@
 package frflow.dsl.structure
 
+import frflow.core.term.Bound
 import frflow.core.term.language.Sym
-import frflow.dsl.term.{RocqType, Lift, Term, Terms, TermSyntax}
+import frflow.core.ty.Ty
+import frflow.dsl.term.{RocqType, Lift, Notes, Term, TermSyntax}
 import frflow.dsl.build.{Failure, Fault}
 import frflow.dsl.vocab.{Called, Definition, Held, Stating}
 import frflow.dsl.term.TermSyntax.{===, &&}
@@ -61,11 +63,12 @@ final class Call[T, R] private (made: Call.Made[T], ran: Call.Ran[T, R])
     * `between` holds however the call's steps interleave with other calls'.
     */
   def among(between: Term[Map[BigInt, T]]): Call[T, R] = Call.over(made.copy(between = Some(between)))
-  /** What holds of the call made among other calls, whatever they do: `holds` of the call under every schedule
-    * (`handler.handle(p).amongOthers(run => run.steps.forall(step => …))`).
+  /** What holds of the call made among other calls, whatever they do: `holds` of every such call
+    * (`handler.handle(p).amongOthers(run => run.steps.forall(step => …))`). Of a member that does not change
+    * the structure, of the call itself.
     */
   def amongOthers(holds: Call[T, R] => Term[Boolean]): Term[Boolean] =
-    Terms.forall[Map[BigInt, T]]("between", between => holds(among(between)))(using made.schedule)
+    if made.member.changes then Call.amongOthers(made, holds) else holds(this)
   /** Each step the call takes, in order: the structure as the step found it, and as it left it. */
   def steps: Term[List[(T, T)]] = TermSyntax._1(traces)(using made.steps)
   /** What other calls did before each step but the first: the structure as the call last left it, and as they left
@@ -116,6 +119,21 @@ object Call:
       case (true, Some(between)) =>
         val did = applied[((R, T), Traces[T])](made.structure.among(made.called), made.state :: between :: made.args)
         Ran(TermSyntax._1(TermSyntax._1(did)), TermSyntax._2(TermSyntax._1(did)), Some(TermSyntax._2(did))))
+
+  /** What is asked of every call made among others: the member's word for it (`StructureDeclaration.amongOthers`)
+    * on the state, the arguments, and `holds` as a function of what such a call gives and does.
+    */
+  private def amongOthers[T, R](made: Made[T], holds: Call[T, R] => Term[Boolean]): Term[Boolean] =
+    type Run = ((R, T), Traces[T])
+    import made.given
+    given RocqType[R] = made.member.result.asInstanceOf[RocqType[R]]
+    val run = RocqType[Run]
+    val among = (did: Term[Run]) => holds(new Call(made, Ran(TermSyntax._1(TermSyntax._1(did)),
+      TermSyntax._2(TermSyntax._1(did)), Some(TermSyntax._2(did)))))
+    val asked = Term.noted[Run => Boolean](Notes.of(run.declares))([U[_]] => (s: Sym[U]) =>
+      s.lam(Bound[Run]("run", run.ty))(Term.body(s, among)(using run)))(using
+      RocqType.of(Ty.FnOf(List(run.ty), Ty.Bool), run))
+    applied[Boolean](made.structure.amongOthers(made.called), made.state :: made.args ::: List(asked))
 
   /** A structure as the structure in the state `holder` holds it: by the one way down the model has from a
     * structure of the holder's type (`held`), through the structures it holds in turn. Where the model has none

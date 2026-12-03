@@ -13,6 +13,13 @@ import scala.annotation.publicInBinary
 final case class Member(name: String, changes: Boolean, params: List[RocqType[?]], result: RocqType[?])
 
 object StructureDeclaration:
+  /** What a call made among other calls gives, as a type: its result with the structure after it, its steps, and
+    * what the others did before each (`Call.Traces`).
+    */
+  def run(state: Ty, result: Ty): Ty =
+    val moves = Ty.ListOf(Ty.TupleOf(List(state, state)))
+    Ty.TupleOf(List(Ty.TupleOf(List(result, state)), Ty.TupleOf(List(moves, moves))))
+
   /** What a structure of the type `holder` holds as the word `part`: a word of its own
     * (`paymentHandler_holds_ledger`), a function from the holder to what it holds. It has its code where the
     * holder's class is given the words of what it holds (`lifted[StreamHandler](limits, ledger, offsets)`).
@@ -51,8 +58,8 @@ final class StructureDeclaration[T] @publicInBinary private[dsl] (val name: Symb
     RocqType[Map[BigInt, T]].asInstanceOf[RocqType[Map[BigInt, Is]]]) // a state is typed by the structure's name
 
   /** The words of its members, and of those that change it among other calls. */
-  def words: List[SymbolName] =
-    members.map(m => member(m.name).name) ++ members.filter(_.changes).map(m => among(m.name).name)
+  def words: List[SymbolName] = members.map(m => member(m.name).name) ++
+    members.filter(_.changes).flatMap(m => List(among(m.name).name, amongOthers(m.name).name))
 
   /** The Definition a member is: named after the structure's and the member's. */
   def member(called: String): Definition[Any] =
@@ -72,6 +79,18 @@ final class StructureDeclaration[T] @publicInBinary private[dsl] (val name: Symb
     new Definition[Any](SymbolName(s"${name.value}_${called}_among"), s"$called of ${name.value}, among other " +
       "calls", None, at)(using RocqType.of[Any](Ty.FnOf(t.ty :: Ty.MapOf(Ty.Num(NumKind.Big), t.ty) ::
       m.params.map(_.ty), gives), (t :: m.result :: m.params)*))
+
+  /** What holds of every call of a member that changes the structure, made among other calls
+    * (`Call.amongOthers`): from the structure, the member's inputs and what is asked of such a call (of what it
+    * gives with the structure after it, and what was done, `Call.Traces`), whether every such call meets it. Its
+    * meaning is the code's, as it runs.
+    */
+  def amongOthers(called: String): Definition[Any] =
+    val m = members.find(_.name == called).getOrElse(throw IllegalStateException(s"FrFlow bug: no member $called"))
+    val asked = Ty.FnOf(List(StructureDeclaration.run(t.ty, m.result.ty)), Ty.Bool)
+    new Definition[Any](SymbolName(s"${name.value}_${called}_amongOthers"), s"what holds of every $called of " +
+      s"${name.value} among other calls", None, at)(using RocqType.of[Any](
+      Ty.FnOf(t.ty :: m.params.map(_.ty) ::: List(asked), Ty.Bool), (t :: m.result :: m.params)*))
 
   /** A member called on the structure as it stands (`limits.authorise(p)`), as Scala's structural types call one. */
   def applyDynamic(called: String)(args: Any*)(using st: Stating): Any =

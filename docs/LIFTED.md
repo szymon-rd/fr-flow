@@ -229,7 +229,7 @@ FrModel("Shortener")(…, shortener.define(lifted[RetiringLinks]))
   gives each member's word its code, and Rocq proves the code meets every claim that mentions the member. Where
   the member's values all have a reading, the claim is stated and proven of the class's code as it runs
   ("A claim proven of the code as it runs", below); the function read from the body is then what the evaluator
-  and the examples run, and what a claim over a call's steps (`call.steps`, `call.amongOthers`) is stated over.
+  and the examples run, and what a call under one schedule (`call.among(between)`) is stated over.
 - A class made with other structures is given their words, in the order its constructor takes them:
   `lifted[StreamPaymentHandler](limits, ledger, offsets)`. A call of a member of a structure it holds is a call of
   that word's member, written as a statement of its own in a member that changes the class (`val cost =
@@ -251,12 +251,16 @@ FrModel("Shortener")(…, shortener.define(lifted[RetiringLinks]))
   holder is refused until the way is said. Such a claim is proven from the claims on what is held, which are
   stated as its parts (`.refines`). The test model is `CounterModel`, proven in `PricesRocqSuite`.
 - A member that changes the structure takes steps: a class that holds no structure makes its change in one, a
-  class made of structures takes one for each call it makes of them (a query too). `call.steps` is each step that
-  changes the structure, as the step found it and as it left it; a crash leaves the structure as one of them did.
-  `call.among(between)` is the call made among other calls, which leave the structure as `between` says before a
-  step, by the step's number (any state at all: no rely is built in); `call.amongOthers(run => …)` says what holds
-  under every such schedule; `run.others` is what the others did before each step, for a claim to say what it
-  takes of them. What it takes, a claim over the structure's own steps shows it grants.
+  class made of structures takes one for each call it makes of a member that changes one of them. `call.steps`
+  is each step, the structure as the step found it and as it left it; a crash leaves the structure as one of
+  them did. `call.amongOthers(run => …)` says what holds of every call made among other callers, who may act
+  before each step; `run.steps` is its steps and `run.others` what the others did before each, for a claim to
+  say what it takes of them. What it takes, a claim over the structure's own steps shows it grants. Where the
+  member's values all have a reading, this is stated over the code as it runs ("A call among other callers",
+  below).
+- `call.among(between)` is the call under one schedule, for an example: the others leave the structure as
+  `between` says before a step, by the step's number. It is evaluated on the function read from the body, where
+  a step is each call the class makes of what it holds (a query too) and nobody acts before the first.
 - An example gives a state as an object of the class:
   `limits.holding(RecordedLimits(BigInt(100), Nil))`, and a schedule as `limits.nobody.updated(BigInt(2), left)`.
   The evaluator holds a state as its fields' values, so two states are equal when their fields are.
@@ -361,6 +365,48 @@ that method's run (its result, the object after it, and that every object of ano
 is the part `postKeepsTotal`, said of `post`. The claim is proven of the classes the model gives: a structure
 held is the class given for it, not any structure that meets the claims on it.
 
+**A call among other callers.** `call.amongOthers(run => body)` is a word of the member,
+`<structure>_<member>_amongOthers`, applied to the state, the arguments and `body` as a function of the run. In
+an obligation asked of the code the word stands as what the code's runs say (`Computes.among_all`):
+
+```coq
+noStepMakesMoney_claim
+  (fun st a0 => Computes.among_all (Conforms.run Code_classes) r_PaymentHandler (p_cons r_Payment p_nil) r_prop
+     (Member "payments.StreamPaymentHandler" "handle" "payments.Payment:scala.Boolean")
+     (Computes.calls_of Code_table [Member "payments.RecordedLimits" "authorise" …; …])
+     (Computes.vals Code_table) st (a0, tt))
+  ledger_total streamPaymentHandler_ledger_held
+```
+
+- *A step* is a call of a member that changes a structure the class holds (`Computes.calls_of`, by the methods
+  of the classes given for them); of a class that holds none, the call of the member itself.
+- *A run among others* (`FrFlow/Rules/Among.v`, `among`) is the thread's run on the machine in which, at each
+  step, the others move first and the step then runs alone to its return. Between two steps the thread moves as
+  the machine does. The run tells, for each step, the state the thread had come to, the state the others left
+  and the state the step left.
+- *What is taken of the others' moves* (`Computes.left_by`), and nothing more: the state they leave is one the
+  thread can go on from; every object is still there, of its class, each field the code declares a `val`
+  holding what it held (`Computes.vals`; the Scala Language Specification, 4.1); the arguments are read as
+  they were; the object is read as a typed value. What a claim takes beyond this it says of `run.others`.
+- `Computes.among_all st a B`: every such run of the member, on an object and arguments read as `st` and `a`,
+  that returns gives a result; the result, the object after, the steps and the others' moves are read as typed
+  values (`run`: `((result, after), (steps, others))`, a step from the object the others left to the object
+  the step left, a move from the object the thread had come to); and `B` holds of them.
+
+The proof is by rely and guarantee (Jones, "Tentative steps toward a development method for interfering
+programs", 1983). `Total.total` takes what is relied on of the others and guaranteed of each step
+(`Total.interference`): a call that is no step runs in place, and a step is proven from every state the others
+may leave, with its guarantee (`Total.total_apart`). `Computes.among_rg` gives `among_all` from the method gone
+through under them: in every run in which each of the others' moves is one relied on, each step is one
+guaranteed. The rules of `FrFlow/Rules/Alone.v` for it: `among_moved` (the others move: what is read again,
+and what a `val` still holds), `among_called_as` (a step, by a lemma proven of what it runs alone),
+`among_guarantee`. Of a member that is its own step, `Computes.among_one` gives `among_all` from the function
+the method computes: the others move once, before it.
+
+Three things differ from a schedule of an example (`call.among(between)`): the others may act before the first
+step too; what they leave is held to what is listed above, where a schedule may name any state; and only the
+calls that change a held structure are steps.
+
 **A call through a trait.** The trait a structure is declared by is not among the files read. A member called
 through it (`limits.authorise(payment)`, `limits.dailyLimit`) is run as the method the object's class has for
 it, or as the read of the value the class holds under that name (a `val` implements a member without parameters,
@@ -395,9 +441,12 @@ Rocq, and the property proven is not a contract annotation on the function but t
    pattern, generic functions, the rest of the collections.
 7. **More readings.** `Int` and `Long`, a map, a set, `Either`, a tuple of three or more, an enum with a case that
    has no field: a member over one of them is still stated over the term compiled from its body.
-8. **Steps and other callers over the machine's runs.** `call.steps` and `call.amongOthers` are stated over the
-   function read from the body, one step for each call a holder makes. Stating them over runs of the machine
-   (where a step is a step of the code, and the other callers are threads) is not built.
+8. **More of other callers.** A claim over other callers (`call.amongOthers`) is stated over the code as it
+   runs; a schedule of an example (`call.among(between)`) and the steps of a call not made among others are
+   still evaluated on the function read from the body. The other callers act only before a step, a step being
+   a whole call of a held structure's member: callers that are threads of the machine, acting inside a step,
+   are not built. Nothing is proven of whether a call among others returns, and a condition said inside
+   `amongOthers` (`A` in `A implies B`) is not shown possible: no run of the code is exhibited for it.
 9. **One reading of a class.** The evaluator and the examples run the function read from the body, not the code
    in A-normal form. Until they do, a class is read twice, and what holds the two readings together is the
    suite that runs both (above), not a proof.

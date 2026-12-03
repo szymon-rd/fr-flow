@@ -11,8 +11,8 @@ import scala.concurrent.duration.*
 /** The payment stream (`examples/payments`), checked by Rocq end to end: the class given for each word is
   * proven to meet the claims on it, the handler's from the claims on the card limits, the ledger and the offsets it is
   * made with; its examples hold on the code, those the two first versions fail on among them, and Rocq shows each
-  * by running the code on the values it gives; every condition of a claim is shown possible, eight of them by the
-  * values `Proofs/Payments/Whole.v` gives.
+  * by running the code on the values it gives; every condition of a claim is shown possible, two of them by the
+  * values `Proofs/Payments/Whole.v` gives. A condition said inside `amongOthers` is not asked.
   */
 @experimental class PaymentsRocqSuite extends munit.CatsEffectSuite:
   override val munitIOTimeout: Duration = 60.minutes
@@ -31,6 +31,6 @@ import scala.concurrent.duration.*
         assertEquals(status(ObligationName.ExampleOpposite(e.of, e.at)), Some(ObligationStatus.NotShown), e.name)
       }
       val possible = whole.collect { case Result(ObligationName.Satisfiable(_, _), status, _) => status }
-      assertEquals((possible.size, possible.count(_ == ObligationStatus.Proven)), (22, 22))
+      assertEquals((possible.size, possible.count(_ == ObligationStatus.Proven)), (15, 15))
     }
   }

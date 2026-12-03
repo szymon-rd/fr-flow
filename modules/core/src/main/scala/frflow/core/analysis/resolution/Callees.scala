@@ -1,6 +1,7 @@
 package frflow.core.analysis.resolution
 
 import cats.syntax.all.*
+import frflow.core.code.Code
 import frflow.core.expr.{Exprs, Mentions}
 import frflow.core.graph.Walk
 import frflow.core.name.{DefName, NodeId, SymbolName}
@@ -17,9 +18,13 @@ object Callees:
     Constrained.of(t, id).flatMap(op => ofDefinition(t, op).toList).reduceOption((a, b) =>
       Callees(a.standsFor ++ b.standsFor, a.calls |+| b.calls))
 
-  /** One Definition's proven code. */
-  def ofDefinition(t: Theory, op: SymbolName): Option[Callees] =
-    t.code.attached.get(op).flatMap(_.code.proven).map(d => Callees(Map(op -> d), calls(t, d)))
+  /** One Definition's proven code. Of what holds of a member's calls among others, no code stands for it: it
+    * reaches the member.
+    */
+  def ofDefinition(t: Theory, op: SymbolName): Option[Callees] = t.code.attached.get(op).map(_.code).flatMap {
+    case Code.Among(member, _) => Some(Callees(Map.empty, Mentions(List(member), Nil, Nil)))
+    case code                  => code.proven.map(d => Callees(Map(op -> d), calls(t, d)))
+  }
 
   /** A Definition's proven code and the proven code of everything it reaches (`reaching`), each standing for its
     * Definition: what a `cover_` puts in, as `impl` does.

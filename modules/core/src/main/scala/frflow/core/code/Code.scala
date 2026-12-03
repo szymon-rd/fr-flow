@@ -35,9 +35,10 @@ final case class Method(owner: String, name: String, signature: String, effect: 
 /** What gives a Definition its meaning (owner §15): proven code (a define), a member of a class whose code is
   * read (`Computed`: what the method of that code computes, in every statement asked of the code; `evaluated` is
   * the define that says the same, which evaluates it), plain Scala tested by properties, a value fixed in the
-  * model, a value provided where the code runs (bound by examples, drawn by tests, passed in production), or an
+  * model, a value provided where the code runs (bound by examples, drawn by tests, passed in production), an
   * execution of code read from its TASTy as trees (`Executing`: every statement about it is stated of an
-  * execution of that code, and Rocq says what that is).
+  * execution of that code, and Rocq says what that is), or what holds of every call of a member made among other
+  * calls (`Among`: the member's word, and the words of the members a call of which is one of its steps).
   */
 enum Code:
   case Proven(define: DefName)
@@ -46,6 +47,7 @@ enum Code:
   case Valued(value: Value)
   case Provided
   case Executing(units: List[ReadUnit])
+  case Among(member: SymbolName, steps: List[SymbolName])
 
   /** The define that says what it gives, if any: proven code's, or the one a computed member is evaluated by. */
   def proven: Option[DefName] = this match

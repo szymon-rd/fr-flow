@@ -26,3 +26,4 @@ object CodeTexts:
     case Code.Valued(v)       => s"the value ${Rows.shown(v)}"
     case Code.Provided        => "provided where the code runs"
     case Code.Executing(us)   => s"an execution of the code read from ${us.map(_.name).mkString(", ")}"
+    case Code.Among(m, _)     => s"every call of the code read for ${m.value}, made among other calls"

@@ -175,8 +175,8 @@ and no second Scala compilation in it:
 A claim holds of the structure in every state, not only in those the class reaches from an empty one, so the class
 must be right in all of them: a new code is a number above every code given and every code removed, not a counter
 a state could hold below a code already given. A class that holds other services is proven from the claims on
-them, not from their classes, and each `update` member is also compiled as its steps among other calls
-(`amongOthers`): before each step but the first, the others may have left any state ([docs/LIFTED.md](docs/LIFTED.md)).
+them, not from their classes, and a claim can say what holds of every step of an `update` member among other
+callers (`amongOthers`), who may act before each step ([docs/LIFTED.md](docs/LIFTED.md)).
 
 Rocq proves all seven claims of the example, each from a short proof by hand over shared lemmas on lists
 (`rocq/Proofs/Shortener`); each of the two conditions the claims are stated under is shown possible, and Rocq shows

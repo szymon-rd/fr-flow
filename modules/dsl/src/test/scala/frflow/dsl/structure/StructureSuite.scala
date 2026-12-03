@@ -1,5 +1,6 @@
 package frflow.dsl.structure
 
+import frflow.core.code.Code
 import frflow.core.name.SymbolName
 import frflow.core.ty.Ty
 import frflow.dsl.lifted.NotRead
@@ -34,11 +35,15 @@ import scala.annotation.experimental
   test("each member is given its code, one no claim mentions too, and one that changes it among other calls") {
     val elaborated = TillModel.model.elaborated.fold(es => fail(es.toChain.toList.mkString("; ")), identity)
     assertEquals(elaborated.theory.code.attached.keySet.map(_.value),
-      Set("till_take", "till_taken", "till_total", "till_count", "till_take_among"))
+      Set("till_take", "till_taken", "till_total", "till_count", "till_take_among", "till_take_amongOthers"))
     val (steps, sale) = (Ty.ListOf(Ty.TupleOf(List(structure, structure))), Ty.Data(frflow.core.name.TypeName("Sale")))
+    val run = Ty.TupleOf(List(Ty.TupleOf(List(Ty.Bool, structure)), Ty.TupleOf(List(steps, steps))))
     assertEquals(till.among("take").rocqType.ty, Ty.FnOf(
-      List(structure, Ty.MapOf(Ty.Num(frflow.core.ty.NumKind.Big), structure), sale),
-      Ty.TupleOf(List(Ty.TupleOf(List(Ty.Bool, structure)), Ty.TupleOf(List(steps, steps))))))
+      List(structure, Ty.MapOf(Ty.Num(frflow.core.ty.NumKind.Big), structure), sale), run))
+    assertEquals(till.amongOthers("take").rocqType.ty,
+      Ty.FnOf(List(structure, sale, Ty.FnOf(List(run), Ty.Bool)), Ty.Bool))
+    assertEquals(elaborated.theory.code.attached.get(till.amongOthers("take").name).map(_.code),
+      Some(Code.Among(till.member("take").name, List(till.member("take").name))))
   }
 
   test("a class is lifted by its type, with the word of each structure it holds: any other number is refused") {
@@ -61,7 +66,8 @@ import scala.annotation.experimental
     assertEquals(pricing.members.map(m => m.name -> m.changes), List("price" -> false, "tax" -> false))
     val elaborated = model.elaborated.fold(es => fail(es.toChain.toList.mkString("; ")), identity)
     assertEquals(elaborated.theory.code.attached.keySet.map(_.value),
-      Set("pricing_price", "pricing_tax", "basket_add", "basket_due", "basket_add_among", "basket_holds_pricing"))
+      Set("pricing_price", "pricing_tax", "basket_add", "basket_due", "basket_add_among", "basket_add_amongOthers",
+        "basket_holds_pricing"))
     assertEquals(basket.member("due").rocqType.ty,
       Ty.FnOf(List(Ty.Data(frflow.core.name.TypeName("Basket"))), Ty.Num(frflow.core.ty.NumKind.Big)))
     assertEquals(frflow.core.analysis.Validate(elaborated).fold(_.toChain.toList.map(_.toString), _ => Nil), Nil)

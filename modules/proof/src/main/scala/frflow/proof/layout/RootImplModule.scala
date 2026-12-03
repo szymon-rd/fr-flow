@@ -6,7 +6,7 @@ import frflow.core.name.{ProverNames, NodeId, SymbolName}
 import frflow.core.spec.Range
 import frflow.proof.prover.ast.*
 import frflow.proof.obligation.{Fixed, Hyp, Prop, Substitute}
-import frflow.proof.terms.{Computes, TermTable}
+import frflow.proof.terms.{Among, Computes, TermTable}
 
 /** `RootImpl.v`: `root_impl`, each root resting on proven code holds of that code (every Definition with proven
   * code standing as it, `σ`; a member a method of the code read computes standing as it is stated, taken to be
@@ -61,10 +61,12 @@ object RootImplModule:
   private def computed(l: Lowering): List[SymbolName] = Computes.all(l.resolved.theory).map(_.member)
 
   /** Each Definition with proven code, standing as that code, but a member the code read computes; each with a
-    * fixed value, as that value (as `impl` states it, `Fixed`).
+    * fixed value, as that value (as `impl` states it, `Fixed`); what holds of a member's calls among others, as
+    * what the code's runs say.
     */
   private def code(l: Lowering): Map[SymbolName, Substitute] =
     val t = l.resolved.theory
     t.code.attached.keys.toList.filterNot(computed(l).contains).flatMap(s =>
       Callees.ofDefinition(t, s).flatMap(_.standsFor.get(s)).map(s -> Substitute.Code(_))).toMap ++
-      Fixed.of(l.resolved, t.code.attached.keys)
+      Fixed.of(l.resolved, t.code.attached.keys) ++
+      Among.among(t, t.code.attached.keys.toList).map(_ -> Substitute.Among)

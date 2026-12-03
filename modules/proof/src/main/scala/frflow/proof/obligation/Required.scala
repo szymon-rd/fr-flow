@@ -6,7 +6,7 @@ import frflow.core.name.{NodeId, SymbolName}
 import frflow.core.spec.NodeKind
 import frflow.core.ty.Ty
 import frflow.core.vocab.SymbolType
-import frflow.proof.terms.Computes
+import frflow.proof.terms.{Among, Computes}
 
 /** What must hold of a node, each read off its statement, its place and the code (owner §15), in today's order:
   * `complete` (proven from its parts), `feasible`, `impl` (checked against the proven code of the Definitions it
@@ -61,30 +61,36 @@ object Required:
     * (`Computes`) is left as it is stated too, and taken to be what the method computes: the statement is of the
     * code read, not of the member's define. Where the holder's own member is such a one, so is each member the
     * claim mentions of a structure reached through it: the holder's code read calls that method. So is each
-    * such member a part mentions: the part is then a statement about what the same method computes.
+    * such member a part mentions: the part is then a statement about what the same method computes. What holds
+    * of a member's calls among others stands as what the code read says it is (`Among`), in the claim and in
+    * each part.
     */
   def impl(r: Resolved, n: NodeId): List[Obligation] =
     SaysWhat.checkedAgainst(r.theory, n).toList.map { all =>
-      val (c, computed) = ofCode(r, n, all)
       val hyps = hypotheses(r, n)
-      val fixed = Fixed.of(r, (n :: hyps).flatMap(Constrained.of(r.theory, _)) ++ c.standsFor.keys)
+      val among = Among.among(r.theory, (n :: hyps).flatMap(Constrained.of(r.theory, _)).distinct)
+      val (c, computed) = ofCode(r, n, all, among.nonEmpty)
+      val fixed = Fixed.of(r, (n :: hyps).flatMap(Constrained.of(r.theory, _)) ++ c.standsFor.keys) ++
+        among.map(_ -> Substitute.Among)
       val code = (c.standsFor -- computed).view.mapValues(Substitute.Code(_)).toMap ++ fixed
       val parts = r.theory.refinement.parts(n).toSet
       val assumed = hyps.map(h => if !parts(h) then Hyp.of(h)
         else Hyp(Hyp.of(h).name, Prop.ClaimOf(h, code.filter((s, _) => fixed.contains(s) || mentions(r, h, s)))))
       val goal = Prop.over(Nil, Prop.Implies(assumed, Prop.ClaimOf(n, code)))
-      Obligation(ObligationName.Impl, if computed.isEmpty then goal else Prop.OfCode(computed, goal), Discharge.Auto,
-        met(n, c, computed) + givenWhat(hyps))
+      Obligation(ObligationName.Impl, if computed.isEmpty && among.isEmpty then goal else Prop.OfCode(computed, goal),
+        Discharge.Auto, met(n, c, computed) + givenWhat(hyps))
     }
 
   /** The code a node is asked of, and the members a method of the code read computes: those among that code,
-    * and those the statements it is proven from mention, which are then statements about the same code.
+    * and those the statements it is proven from mention, which are then statements about the same code. A node
+    * that says what holds of a member's calls among others (`runs`) is of the code read as one whose own member
+    * is computed is.
     */
-  private def ofCode(r: Resolved, n: NodeId, all: Callees): (Callees, List[SymbolName]) =
+  private def ofCode(r: Resolved, n: NodeId, all: Callees, runs: Boolean): (Callees, List[SymbolName]) =
     def computed(ss: Iterable[SymbolName]) = ss.toList.filter(Computes.of(r.theory, _).nonEmpty)
     val own = reached(r, n, all)
     val among = computed(all.standsFor.keys)
-    if computed(own.standsFor.keys).isEmpty then (own, Nil)
+    if computed(own.standsFor.keys).isEmpty && !runs then (own, Nil)
     else (own.copy(standsFor = own.standsFor ++ all.standsFor.view.filterKeys(among.contains)),
       (among ++ computed(hypotheses(r, n).flatMap(Constrained.of(r.theory, _)))).distinct.sortBy(_.value))
 

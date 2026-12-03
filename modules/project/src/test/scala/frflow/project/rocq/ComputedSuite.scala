@@ -10,7 +10,8 @@ import scala.annotation.experimental
 
 /** A structure given a class (`lifted[C]`): what `impl` asks of its members is asked of the methods of the class's
   * code read, each value of the code read as the member's typed value. A member with a value the library has no
-  * reading of yet stays as its define; in a holder's `impl` the members its parts mention are tied to the code too.
+  * reading of yet stays as its define; in a holder's `impl` the members its parts mention are tied to the code too,
+  * and what holds of a member's calls among others is what the code's runs say.
   */
 @experimental class ComputedSuite extends munit.FunSuite:
   private lazy val links = Projects.bare(Projects.links)
@@ -72,6 +73,19 @@ import scala.annotation.experimental
     assert(asked.contains("(Tree.Member \"payments.RecordedLimits\"%string \"authorise\"%string " +
       "\"payments.Payment:scala.Boolean\"%string) (fun st a => (limits_authorise st (fst (a))))"), asked)
     assert(asked.contains("(authorisedIsRecorded_claim limits_decided limits_authorise limits_approved)"), asked)
+  }
+
+  test("what holds of a member's calls among others stands as what the runs of the code read say") {
+    val asked = impl(payments, "noStepMakesMoney")
+    assert(asked.contains("(noStepMakesMoney_claim (fun st a0 => (Computes.among_all (Conforms.run Code_classes) " +
+      "r_PaymentHandler (Computes.p_cons r_Payment Computes.p_nil) Reading.r_prop (Tree.Member " +
+      "\"payments.StreamPaymentHandler\"%string \"handle\"%string \"payments.Payment:scala.Boolean\"%string) " +
+      "(Computes.calls_of Code_table [(Tree.Member \"payments.RecordedLimits\"%string \"authorise\"%string"), asked)
+    assert(asked.contains("\"commit\"%string \"scala.math.BigInt:scala.Unit\"%string)]) (Computes.vals " +
+      "Code_table) st (a0, tt))) ledger_total streamPaymentHandler_ledger_held)."), asked)
+    assert(asked.contains("(postKeepsTotal_claim ledger_total ledger_post)"), asked)
+    assert(!asked.contains("forall (handler_handle_amongOthers"), asked)
+    assert(!asked.contains("\"total\"%string \":scala.math.BigInt\"%string);"), "a member that only asks is no step")
   }
 
   test("a type with a value the library has no reading of has no reading") {

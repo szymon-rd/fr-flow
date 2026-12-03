@@ -101,10 +101,11 @@ What `frflow check` gives of each example, from cold, with Rocq 9.3 (`sbt rocqTe
   (`examples/payments/rocq/Proofs/Payments`). `Lemmas.v` goes through each method's code once; a handler's goes
   through `handle` and applies, at each call of a structure it holds, the lemma about that method's run. A
   handler's claim is then proven from its parts' claims. The five claims about a call's steps and other callers
-  are stated over the function read from the body: four are proven by `frflow_auto`, `neverCommitsAhead` by its
-  proof file. The roots follow. Each of the 22 conditions is shown possible: 14 by the witnesses FrFlow finds and
-  eight by the values `Proofs/Payments/Whole.v` gives. The eight examples are shown by running the code, and none
-  is contradicted. About 8 minutes.
+  are stated over the runs of the code among other callers (`Computes.among_all`) and proven by their proof
+  files, from one lemma of `Lemmas.v` that goes through `handle` with the others moving before each step. The
+  roots follow. Each of the 15 conditions is shown possible: 13 by the witnesses FrFlow finds and two by the
+  values `Proofs/Payments/Whole.v` gives; a condition said inside `amongOthers` is not asked. The eight examples
+  are shown by running the code, and none is contradicted. About 12 minutes.
 - The test models (`PricesRocqSuite`, one of them a structure reached through the one that holds its holder;
   `SeededSuite`): proven, their examples shown from the claims.
 

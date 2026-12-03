@@ -16,7 +16,8 @@
 From Stdlib Require Import String List Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Value.
-Require Import FrFlow.Code.Reading FrFlow.Rules.Total.
+Require Import FrFlow.Scala.Table.
+Require Import FrFlow.Code.Reading FrFlow.Rules.Total FrFlow.Rules.Among.
 Import ListNotations.
 
 Definition state : Type := Machine.state code obj.
@@ -80,10 +81,11 @@ Proof. cbn. destruct vs; [reflexivity | discriminate]. Qed.
 (** The arguments read, taken apart: each with what it is read as. *)
 Ltac read_args H :=
   repeat lazymatch type of H with
-    | read_params (p_cons _ _) _ _ = Some ?a =>
+    | read_params (p_cons _ _) _ ?vs = Some ?a =>
         (tryif is_var a then destruct a as [? a] else idtac);
-        let v := fresh "v" in let Hv := fresh "Hv" in
-        apply read_param_inv in H as (v & ? & -> & Hv & H)
+        let v := fresh "v" in let Hv := fresh "Hv" in let E := fresh "E" in
+        apply read_param_inv in H as (v & ? & E & Hv & H);
+        (tryif is_var vs then subst vs else (injection E as <- <-))
     end;
   apply read_params_nil in H; subst.
 
@@ -145,7 +147,7 @@ Section Computes.
     ends interp t (call s on args) σ
       (fun r σ' => exists v, r = inr v /\ gave σ' on v (fst (model st a)) (snd (model st a))).
   Proof.
-    intros Hm Hc. apply ends_call. apply ends_bind.
+    intros Hm Hc. apply ends_call; [reflexivity |]. apply ends_bind.
     eapply ends_wand; [exact (Hm _ _ _ _ _ _ Hc (proj1 (proj1 Hc))) |].
     intros r σ' [_ H]. apply ends_ret. exact H.
   Qed.
@@ -187,4 +189,190 @@ Section Computes.
     destruct (m st a), (model st a). cbn in Er, Es. congruence.
   Qed.
 
+  (** ** A call among others
+
+      Other callers act between the steps of a call: the calls named steps (`is_step`) that it makes, or that
+      it is. Its runs are those of `Among.among`. What a run tells is read as typed values: the result, the
+      object after, and for each step the object as the call had it, as the others left it and as the step
+      left it. *)
+
+  Variable is_step : code -> bool.
+
+  (** The fields assigned once, by their object's initialiser (a `val`): by class and name. *)
+  Variable fixed : string -> string -> bool.
+
+  (** Every object is still there, of its class, and holds in each such field what it held. *)
+  Definition persists (h h1 : heap) : Prop :=
+    forall r cls fields, h r = Some (cls, fields) ->
+      exists fields1, h1 r = Some (cls, fields1) /\
+        forall name v, fixed cls name = true -> plain fields name = Some v -> plain fields1 name = Some v.
+
+  (** A field assigned once, of an object that persists, holds what it held. *)
+  Lemma persists_plain (h h1 : heap) r cls cls1 fields fields1 name v v1 :
+    persists h h1 -> h r = Some (cls, fields) -> h1 r = Some (cls1, fields1) -> fixed cls name = true ->
+    plain fields name = Some v -> plain fields1 name = Some v1 -> v1 = v.
+  Proof.
+    intros Hk Hr Hr1 Hf Hp Hp1. destruct (Hk r cls fields Hr) as (fs & E & Hsame). rewrite E in Hr1.
+    injection Hr1 as _ <-. rewrite (Hsame name v Hf Hp) in Hp1. injection Hp1 as <-. reflexivity.
+  Qed.
+
+  (** What a run among others is read as: the result and the object after; its steps, each from the object
+      it was taken on to the object it left; the others' moves, each from the object the call had come to. *)
+  Definition among_run : Type := ((R * S) * (list (S * S) * list (S * S)))%type.
+
+  Inductive seen (on : val) : list event -> list (S * S) -> list (S * S) -> Prop :=
+    | seen_none : seen on [] [] []
+    | seen_step σ σ1 σ2 st st1 st2 es ss os :
+        read holds (s_obj σ) on = Some st -> read holds (s_obj σ1) on = Some st1 ->
+        read holds (s_obj σ2) on = Some st2 -> seen on es ss os ->
+        seen on (Step σ σ1 σ2 :: es) ((st1, st2) :: ss) ((st, st1) :: os).
+
+  (** What the others leave: a state the thread can go on from, in which every object persists, the arguments
+      are read as they were and the object is read. *)
+  Definition left_by (t : tid) (on : val) (args : list val) (a : A) (e : event) : Prop :=
+    match e with
+    | Step σ σ1 _ =>
+        callable t σ1 /\ persists (s_obj σ) (s_obj σ1) /\ read_params given (s_obj σ1) args = Some a /\
+        exists st1, read holds (s_obj σ1) on = Some st1
+    end.
+
+  (** Every run of the method among others, on an object and arguments read as `st` and `a`, returns a result,
+      is read, and what it is read as meets `B`. *)
+  Definition among_all (st : S) (a : A) (B : among_run -> Prop) : Prop :=
+    forall t σ on args r σ' es, called t σ on args st a ->
+      among interp t is_step (call s on args) σ r σ' es ->
+      Forall (left_by t on args a) es ->
+      exists v res st' ss os, r = inr v /\ gave σ' on v res st' /\ seen on es ss os /\ B ((res, st'), (ss, os)).
+
+  Lemma among_all_wand (st : S) (a : A) (B B' : among_run -> Prop) :
+    among_all st a B -> (forall x, B x -> B' x) -> among_all st a B'.
+  Proof.
+    intros H HB t σ on args r σ' es Hc Hrun Hleft.
+    destruct (H t σ on args r σ' es Hc Hrun Hleft) as (v & res & st' & ss & os & Hr & Hg & Hs & Hb).
+    exists v, res, st', ss, os. auto.
+  Qed.
+
+  (** Of a method that is itself the step. The others move once, before it, and it runs whole: where a function
+      is proven to be what the method computes (`models`), the run is what that function gives of the object
+      as the others left it. *)
+  Theorem among_one (model : S -> A -> R * S) (st : S) (a : A) (B : among_run -> Prop) :
+    is_step (Method s) = true -> models model ->
+    (forall st1, B (model st1 a, ([(st1, snd (model st1 a))], [(st, st1)]))) -> among_all st a B.
+  Proof.
+    intros Hs Hm HB t σ on args r σ' es Hc Hrun Hleft.
+    apply among_inv in Hrun. cbn in Hrun. rewrite Hs in Hrun.
+    destruct Hrun as (σ1 & v & σ2 & es' & Hret & Hrest & ->).
+    apply among_inv in Hrest. destruct Hrest as (-> & -> & ->).
+    inversion Hleft as [| e l Hh _]; subst. destruct Hh as (Hcall & _ & Hp & st1 & Hst1).
+    assert (called t σ1 on args st1 a) as Hc1 by (repeat split; assumption || apply Hcall).
+    destruct (ends_returns _ _ _ _ _ (Hm _ _ _ _ _ _ Hc1 (proj1 Hcall)) _ _ Hret) as (_ & w & -> & Hres & Hafter).
+    specialize (HB st1). destruct (model st1 a) as [res st2]. cbn [fst snd] in *.
+    exists w, res, st2, [(st1, st2)], [(st, st1)]. split; [reflexivity |]. split; [split; assumption |].
+    split; [| exact HB]. constructor; [apply Hc | exact Hst1 | exact Hafter | constructor].
+  Qed.
+
+  (** *** By rely and guarantee
+
+      What is relied on of the others and guaranteed of each step, over typed values. *)
+
+  Definition relies (t : tid) (on : val) (args : list val) (a : A) (Rt : S -> S -> Prop) : state -> state -> Prop :=
+    fun σ σ1 =>
+      callable t σ1 /\ persists (s_obj σ) (s_obj σ1) /\ read_params given (s_obj σ1) args = Some a /\
+      exists st1, read holds (s_obj σ1) on = Some st1 /\
+        forall st, read holds (s_obj σ) on = Some st -> Rt st st1.
+
+  Definition guarantees (on : val) (Gt : S -> S -> Prop) : state -> state -> state -> Prop :=
+    fun σ σ1 σ2 =>
+      exists st st1 st2, read holds (s_obj σ) on = Some st /\ read holds (s_obj σ1) on = Some st1 /\
+        read holds (s_obj σ2) on = Some st2 /\ Gt st1 st2.
+
+  Lemma left_relied t on args a es :
+    Forall (left_by t on args a) es -> Forall (relied (relies t on args a (fun _ _ => True))) es.
+  Proof.
+    apply Forall_impl. intros [σ σ1 σ2] (Hc & Hk & Hp & st1 & Hst1). cbn. unfold relies. eauto 8.
+  Qed.
+
+  Lemma seen_some on es :
+    Forall (guaranteed (guarantees on (fun _ _ => True))) es -> exists ss os, seen on es ss os.
+  Proof.
+    induction 1 as [| [σ σ1 σ2] es (st & st1 & st2 & H0 & H1 & H2 & _) _ (ss & os & IH)].
+    - exists [], []. constructor.
+    - exists ((st1, st2) :: ss), ((st, st1) :: os). constructor; assumption.
+  Qed.
+
+  Lemma seen_relied t on args a (Rt : S -> S -> Prop) es ss os :
+    seen on es ss os -> Forall (left_by t on args a) es -> (forall m, In m os -> Rt (fst m) (snd m)) ->
+    Forall (relied (relies t on args a Rt)) es.
+  Proof.
+    induction 1 as [| σ σ1 σ2 st st1 st2 es ss os H0 H1 H2 Hs IH]; intros Hl HR; [constructor |].
+    inversion Hl as [| e l Hh Hl']; subst. destruct Hh as (Hc & Hk & Hp & _). constructor.
+    - cbn. split; [exact Hc |]. split; [exact Hk |]. split; [exact Hp |]. exists st1. split; [exact H1 |].
+      intros st' E. rewrite H0 in E. injection E as <-. exact (HR (st, st1) (or_introl eq_refl)).
+    - apply IH; [exact Hl' |]. intros m Hm. apply HR. right. exact Hm.
+  Qed.
+
+  Lemma seen_guaranteed on (Gt : S -> S -> Prop) es ss os :
+    seen on es ss os -> Forall (guaranteed (guarantees on Gt)) es -> forall m, In m ss -> Gt (fst m) (snd m).
+  Proof.
+    induction 1 as [| σ σ1 σ2 st st1 st2 es ss os H0 H1 H2 Hs IH]; intros Hg m Hm; [destruct Hm |].
+    inversion Hg as [| e l Hh Hg']; subst. destruct Hh as (st' & st1' & st2' & _ & E1 & E2 & HG).
+    destruct Hm as [<- | Hm]; [| exact (IH Hg' m Hm)].
+    rewrite H1 in E1. rewrite H2 in E2. injection E1 as <-. injection E2 as <-. exact HG.
+  Qed.
+
+  Lemma among_ends RR G t σ on args (Q : Machine.res code obj -> state -> Prop) :
+    is_step (Method s) = false ->
+    total interp t (others := stepping is_step RR G) (interp (Method s) (VList (on :: args))) σ Q -> finite σ ->
+    ends interp t (others := stepping is_step RR G) (call s on args) σ (fun r σ' => finite σ' /\ Q r σ').
+  Proof.
+    intros Hn H F. apply ends_call; [exact Hn |]. apply ends_bind. eapply ends_wand; [exact (H F) |].
+    intros r σ' HQ. apply ends_ret. exact HQ.
+  Qed.
+
+  (** Of a method that is not itself a step. Where each step is guaranteed whenever the others' moves are
+      relied on, in every run in which each of the others' moves is one relied on, each step is one
+      guaranteed. The method is gone through twice: once relying on nothing, for the run to be read; once
+      relying on `Rt`, for the steps. *)
+  Theorem among_rg (st : S) (a : A) (Rt Gt : S -> S -> Prop) :
+    is_step (Method s) = false ->
+    (forall t σ on args, called t σ on args st a ->
+       total interp t
+         (others := stepping is_step (relies t on args a (fun _ _ => True)) (guarantees on (fun _ _ => True)))
+         (interp (Method s) (VList (on :: args))) σ
+         (fun r σ' => exists v res st', r = inr v /\ gave σ' on v res st')) ->
+    (forall t σ on args, called t σ on args st a ->
+       total interp t (others := stepping is_step (relies t on args a Rt) (guarantees on Gt))
+         (interp (Method s) (VList (on :: args))) σ (fun _ _ => True)) ->
+    among_all st a (fun x =>
+      (forall m, In m (snd (snd x)) -> Rt (fst m) (snd m)) -> forall m, In m (fst (snd x)) -> Gt (fst m) (snd m)).
+  Proof.
+    intros Hn H1 H2 t σ on args r σ' es Hc Hrun Hleft. pose proof (proj1 (proj1 Hc)) as F.
+    destruct (ends_among _ _ _ _ _ _ _ _ (among_ends _ _ _ _ _ _ _ Hn (H1 t σ on args Hc) F) _ _ _ Hrun
+      (left_relied _ _ _ _ _ Hleft))
+      as [Hg (_ & v & res & st' & -> & Hgave)].
+    destruct (seen_some _ _ Hg) as (ss & os & Hseen).
+    exists v, res, st', ss, os. split; [reflexivity |]. split; [exact Hgave |]. split; [exact Hseen |].
+    cbn [fst snd]. intros HR.
+    destruct (ends_among _ _ _ _ _ _ _ _ (among_ends _ _ _ _ _ _ _ Hn (H2 t σ on args Hc) F) _ _ _ Hrun
+      (seen_relied _ _ _ _ _ _ _ _ Hseen Hleft HR)) as [Hg2 _].
+    exact (seen_guaranteed _ _ _ _ _ Hseen Hg2).
+  Qed.
+
 End Computes.
+
+(** The fields of the classes read that are assigned once, by their object's initialiser: each `val` (the
+    Scala Language Specification, 4.1). *)
+Definition vals (T : table) (cls name : string) : bool :=
+  match named T cls name with Some (ValDef _ flags _ _) => negb (flagged "Mutable" flags) | _ => false end.
+
+(** The calls that run one of the methods named, each a method of a class read: a call by the method's name, or
+    by the name of one it overrides. *)
+Definition calls_of (T : table) (ms : list sym) (c : code) : bool :=
+  match c with
+  | Method s =>
+      existsb (fun m => match m with
+        | Member cls _ _ => match impl T cls s with Some d => sym_eqb (def_sym d) m | None => false end
+        | _ => false
+        end) ms
+  | _ => false
+  end.

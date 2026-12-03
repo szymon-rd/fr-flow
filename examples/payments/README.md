@@ -107,11 +107,13 @@ val noStepMakesMoney = Node.claim("No step of handling a payment makes money or 
 
 - `call.steps` is each step that changes the structure: the structure as the step found it, and as it left it. A
   class that holds no structure makes its change in one step; a class made of structures takes one for each call
-  it makes of them.
-- `call.amongOthers(run => …)` says what holds of the call whatever other calls do between its steps: before each
-  step but the first they may have left the structure in any state at all. `run.others` is what they did, so a claim
-  can say what it takes of them (`neverCommitsAhead`: they leave a payment decided as it was, and posted if it
-  was). `call.among(between)` is the same under one schedule.
+  it makes of a member that changes one of them.
+- `call.amongOthers(run => …)` says what holds of every call made among other callers, whatever they do before
+  each of its steps: they may have changed the limits, the ledger and the offsets, and nothing is taken of what
+  they left there. `run.others` is what they did, so a claim can say what it takes of them (`neverCommitsAhead`:
+  they leave a payment decided as it was, and posted if it was). These claims are proven of the classes' code as
+  it runs ([docs/LIFTED.md](../../docs/LIFTED.md), "A call among other callers"). `call.among(between)` is a
+  call under one schedule, for an example.
 - What a call takes of the others, each of its own steps grants (`everyStepLeavesOthersUndisturbed`): so it holds
   among calls of the same structure.
 
@@ -120,30 +122,32 @@ state the crash left, and `handledIsApplied` holds from any state.
 
 ## What is proven
 
-| Claim | Says | Proof |
-| --- | --- | --- |
-| `PaymentHandler.handledIsApplied` | A payment handled is decided, and posted if approved, from any state | automatic |
-| `PaymentHandler.appliedStaysApplied` | Handling a payment leaves every payment applied before applied | automatic |
-| `PaymentHandler.offsetMovesPastTheHandled` | Handling the payment at the committed offset moves it one past | automatic |
-| `PaymentHandler.redeliveryChangesNothing` | Handled again, a payment gets the answer it got and changes nothing | by hand |
-| `PaymentHandler.fittingIsApproved` | A new payment that fits the limit is approved | automatic |
-| `PaymentHandler.handlingKeepsWithinLimit` | A card within its limit of a day stays within it | automatic |
-| `PaymentHandler.moneyIsConserved` | Handling a payment makes no money and destroys none | automatic |
-| `PaymentHandler.handlingKeepsMarks`, `postedOnce` | A payment with postings stays marked, and gets no more | automatic |
-| `PaymentHandler.everyStepKeepsWithinLimit` | No step takes a card over its limit, whatever other calls do between | automatic |
-| `PaymentHandler.noStepMakesMoney` | No step makes money or destroys it | automatic |
-| `PaymentHandler.noStepPostsTwice` | No step adds to the postings of a payment that has some | automatic |
-| `PaymentHandler.everyStepLeavesOthersUndisturbed` | Each step leaves what was decided decided, what was posted posted | automatic |
-| `PaymentHandler.neverCommitsAhead` | No step moves the committed offset but one that leaves the payment applied: a crash after any step loses no payment | by hand |
-| `CardLimits.authorisedIsRecorded`, `authoriseIsRepeatable` | The answer is what is recorded; a second call changes nothing | automatic |
-| `CardLimits` (3 more), `Ledger` (6), `ConsumerOffsets` (2) | What each call does and keeps | automatic |
-| `EagerHandler.eagerAppliesThePayment`, `HastyHandler.hastyPostsWhatItApproves` | What each first version does right | automatic |
+| Claim | Says |
+| --- | --- |
+| `PaymentHandler.handledIsApplied` | A payment handled is decided, and posted if approved, from any state |
+| `PaymentHandler.appliedStaysApplied` | Handling a payment leaves every payment applied before applied |
+| `PaymentHandler.offsetMovesPastTheHandled` | Handling the payment at the committed offset moves it one past |
+| `PaymentHandler.redeliveryChangesNothing` | Handled again, a payment gets the answer it got and changes nothing |
+| `PaymentHandler.fittingIsApproved` | A new payment that fits the limit is approved |
+| `PaymentHandler.handlingKeepsWithinLimit` | A card within its limit of a day stays within it |
+| `PaymentHandler.moneyIsConserved` | Handling a payment makes no money and destroys none |
+| `PaymentHandler.handlingKeepsMarks`, `postedOnce` | A payment with postings stays marked, and gets no more |
+| `PaymentHandler.everyStepKeepsWithinLimit` | No step takes a card over its limit, whatever other calls do between |
+| `PaymentHandler.noStepMakesMoney` | No step makes money or destroys it |
+| `PaymentHandler.noStepPostsTwice` | No step adds to the postings of a payment that has some |
+| `PaymentHandler.everyStepLeavesOthersUndisturbed` | Each step leaves what was decided decided, what was posted posted |
+| `PaymentHandler.neverCommitsAhead` | No step moves the committed offset but one that leaves the payment applied: a crash after any step loses no payment |
+| `CardLimits.authorisedIsRecorded`, `authoriseIsRepeatable` | The answer is what is recorded; a second call changes nothing |
+| `CardLimits` (3 more), `Ledger` (6), `ConsumerOffsets` (2) | What each call does and keeps |
+| `EagerHandler.eagerAppliesThePayment`, `HastyHandler.hastyPostsWhatItApproves` | What each first version does right |
 
-29 claims: 27 by FrFlow's own tactic, 2 by hand (`redeliveryChangesNothing`, `neverCommitsAhead`). The hand
-proofs are under `rocq/Proofs/Payments/`. Rocq checks both kinds; no proof is given up (`Admitted`) or rests on
-anything but classical logic and extensionality (`docs/ROCQ.md`). Each of the 22 conditions the claims are
-stated under is shown possible, eight of them of values `rocq/Proofs/Payments/Whole.v` gives, and Rocq shows
-each of the eight examples by running the handler's code on the values it gives.
+29 claims, each proven by hand of the classes' code as it runs: a proof for each under `rocq/Proofs/Payments/`,
+over the shared lemmas of `Lemmas.v`, which go through each method's code once. No proof is given up
+(`Admitted`) or rests on anything but classical logic and extensionality (`docs/ROCQ.md`). Each of the 15
+conditions the claims are stated under is shown possible, two of them of values
+`rocq/Proofs/Payments/Whole.v` gives (a condition said inside `amongOthers` is not among them: it is said of
+runs of the code, and no run is exhibited for it), and Rocq shows each of the eight examples by running the
+handler's code on the values it gives.
 
 Two statements are trusted and marked as design decisions in the model, for the developer to accept or reject:
 `deliveryIsAtLeastOnce`, that the log delivers every payment, in order from the committed position, and again

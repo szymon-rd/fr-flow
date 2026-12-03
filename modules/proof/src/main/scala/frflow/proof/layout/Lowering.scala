@@ -14,7 +14,7 @@ import frflow.proof.obligation.Prop
 import frflow.proof.prover.ast.{LExpr, ModuleName, Names}
 import frflow.proof.prover.lower.{LowerComputes, LowerEnv, LowerProp, Naming}
 import frflow.proof.prover.term.Printed
-import frflow.proof.terms.{Computes, TermTable}
+import frflow.proof.terms.{Among, Computes, TermTable}
 
 /** How one FrModel is lowered, computed once for every module: its environment, the names a binder may not take
   * (every symbol, every domain type), what always holds of what each statement is about, and the lowering of
@@ -43,9 +43,10 @@ final class Lowering(val resolved: Resolved, val table: TermTable, canonical: Bo
   def provided(n: NodeId): List[(SymbolName, Ty)] = Reads.provided(resolved.theory, n)
   val props: LowerProp[LExpr] = LowerProp[LExpr](table, env, naming, LowerProp.Values(fromOutside,
     s => resolved.theory.code.attached.get(s).exists(a => a.code.proven.nonEmpty || (a.code match
-      case Code.Valued(_) | Code.Provided => true
-      case _                              => false)),
-    s => Computes.of(resolved.theory, s).map(LowerComputes[LExpr](kb, naming)(_)).toList))
+      case Code.Valued(_) | Code.Provided | Code.Among(_, _) => true
+      case _                                                 => false)),
+    s => Computes.of(resolved.theory, s).map(LowerComputes[LExpr](kb, naming)(_)).toList,
+    s => Among.of(resolved.theory, s).map(LowerComputes[LExpr](kb, naming).among(_))))
 
   /** What a module holding these statements imports for those of the code read: the code, how its values are
     * read, and the library's modules they name.

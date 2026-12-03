@@ -2,7 +2,7 @@ package frflow.dsl.kb
 
 import cats.syntax.all.*
 import frflow.core.code.{Attachment, Code, Method}
-import frflow.core.name.RelPath
+import frflow.core.name.{RelPath, SymbolName}
 import frflow.core.ty.Ty
 import frflow.dsl.build.{Declarations, Deferred, Fault, Site}
 import frflow.dsl.lifted.steps.StructureCode
@@ -14,8 +14,8 @@ import frflow.dsl.vocab.{Declaration, Definition}
   */
 object Implementing:
   /** `d` given `proven`: a define or a program; or, of a structure, the class that implements it, each member's
-    * Definition given the member's code, and of a member that changes the structure, its Definition among other
-    * calls given that code, whether or not a statement mentions it; and of each structure the class holds, the
+    * Definition given the member's code, and of a member that changes the structure, its Definitions among other
+    * calls given theirs, whether or not a statement mentions it; and of each structure the class holds, the
     * word that is what it holds given the field read. The structure itself has no value in the model: a claim on
     * it is said of the structure in every state (`Standing`).
     */
@@ -29,13 +29,26 @@ object Implementing:
       val held = given_.held.map(h => h.word.asInstanceOf[Definition[Any]] -> Option(h.code))
       val holding = kb.holding(given_.held.map(h =>
         FrModel.Holding(structure.name, h.part, h.word.name, h.members)(h.word)))
-      (members ++ among ++ held).foldLeft(holding) { case (k, (symbol, read)) =>
+      val coded = (members ++ among ++ held).foldLeft(holding) { case (k, (symbol, read)) =>
         k.attachMember(symbol.name, declared(symbol, code(symbol, read, at).andThen(a =>
           Deferred((given_.state.declares |+| symbol.notes.declares,
             a.copy(code = computed(given_.ran, methods.get(symbol.name))(a.code))).validNec))))
       }
+      amongOthers(coded, structure, given_.held.flatMap(_.members), at)
     case _                                                                   =>
       attach(kb, d.word, code(d.word, Some(proven), at))
+
+  /** Of each member that changes the structure, what holds of its calls among others (`Code.Among`). A step of
+    * such a call is a call it makes of a member of a structure the class holds (`held`, those members' words);
+    * of a class that holds none, the call itself.
+    */
+  private def amongOthers(kb: FrModel, structure: StructureDeclaration[?], held: List[SymbolName], at: RelPath)
+      : FrModel =
+    structure.members.filter(_.changes).foldLeft(kb) { (k, m) =>
+      val (word, member) = (structure.amongOthers(m.name), structure.member(m.name).name)
+      k.attachMember(word.name, declared(word, Deferred((structure.rocqType.declares |+| word.notes.declares,
+        Attachment(Code.Among(member, if held.isEmpty then List(member) else held), at)).validNec)))
+    }
 
   /** A member's code as a method of the class's code read, evaluated by its define: of a word that is a member's,
     * not of one among other calls, nor of what the class holds.

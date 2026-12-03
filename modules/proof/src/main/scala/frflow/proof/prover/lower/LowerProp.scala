@@ -159,6 +159,7 @@ final class LowerProp[E](table: TermTable, env: LowerEnv, naming: Naming, values
     case Some(Substitute.Code(d)) => applied(define(d), table.defines.getOrElse(d, OpenTerms.empty), σ)
     case Some(Substitute.Fixed(c)) => Writer.value(constant(c))
     case Some(Substitute.Nothing) => Writer.value(atoms.nothing(naming, table.typeOf(s)))
+    case Some(Substitute.Among)   => Writer.value(values.among(s).getOrElse(syntax.name(Names.ident(s.value))))
     case None                     => Writer.tell(leaf(s)).as(syntax.name(Names.ident(s.value)))
 
   private def leaf(s: SymbolName): OpenTerms =
@@ -189,8 +190,10 @@ final class LowerProp[E](table: TermTable, env: LowerEnv, naming: Naming, values
       .toList ++ opens.symbols.map(s => Binding.Explicit(Names.ident(s.value), types.binder(table.typeOf(s))))
 
 object LowerProp:
-  /** What always holds of a value provided where the code runs, whether a Definition has a meaning of its own, and
-    * of a member of a structure a method of the code read computes, that it does.
+  /** What always holds of a value provided where the code runs, whether a Definition has a meaning of its own, of
+    * a member of a structure a method of the code read computes, that it does, and what stands for what holds of
+    * a member's calls among others.
     */
   final case class Values[E](fromOutside: SymbolName => List[E], meant: SymbolName => Boolean = _ => false,
-      computed: SymbolName => List[E] = (_: SymbolName) => Nil)
+      computed: SymbolName => List[E] = (_: SymbolName) => Nil,
+      among: SymbolName => Option[E] = (_: SymbolName) => None)

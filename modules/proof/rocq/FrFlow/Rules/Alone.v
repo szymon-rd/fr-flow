@@ -10,7 +10,8 @@ Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
 Require Import FrFlow.Code.Conforms FrFlow.Code.Outside FrFlow.Code.Reading.
 Require FrFlow.Code.Anf FrFlow.Code.Prims.
-Require Import FrFlow.Rules.Walk FrFlow.Rules.Total FrFlow.Rules.Functions.
+Require Import FrFlow.Code.Computes.
+Require Import FrFlow.Rules.Walk FrFlow.Rules.Total FrFlow.Rules.Among FrFlow.Rules.Functions.
 Import ListNotations.
 
 Definition state : Type := Machine.state code obj.
@@ -31,8 +32,15 @@ Section Alone.
   Variable known : classes.
   Variable t : tid.
 
+  (** The rules of a function's steps and of the machine's operations hold whatever the others do
+      (`Total.interference`); `alone` is the thread with the others of the statement, `quiet` the thread with
+      none. A call is run in place where there are none (`alone_call`), and apart among others
+      (`alone_apart`). *)
+  Context {others : interference}.
+
   Abbreviation P := (Machine.P code obj).
   Abbreviation alone := (total (Conforms.run known) t).
+  Abbreviation quiet := (total (Conforms.run known) t (others := no_others)).
 
   (** ** The steps of a function *)
 
@@ -146,52 +154,20 @@ Section Alone.
     - intros x σ' F [-> ->]. auto.
   Qed.
 
-  (** A call: the function the code has for it. *)
-  Lemma alone_call {A} (c : code) arg (k : Machine.res code obj -> P A) σ (Q : A -> state -> Prop) :
-    alone (pbind (Conforms.run known c arg) k) σ Q -> alone (Call c arg k) σ Q.
-  Proof. apply total_call. Qed.
+  (** A call among others that is no step: run in place. *)
+  Lemma alone_inplace {A} (c : code) arg (k : Machine.res code obj -> P A) σ (Q : A -> state -> Prop) :
+    steps c = false -> alone (pbind (Conforms.run known c arg) k) σ Q -> alone (Call c arg k) σ Q.
+  Proof. apply total_inplace. Qed.
 
-  (** Two objects of a class of the code compared, where they are not the same object: by the class's
-      `equals`. *)
-  Lemma alone_equals (c : string) (r1 r2 : nat) (d : tree) (σ : state) (R : bool -> state -> Prop) :
-    Nat.eqb r1 r2 = false -> named T c "equals" = Some d ->
-    alone (Conforms.run known (Method (def_sym d)) (VList [VObj (Ref c r1); VObj (Ref c r2)])) σ
-      (fun r σ' => exists b, r = inr (VBool b) /\ R b σ') ->
-    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c r2))) σ R.
-  Proof.
-    intros Hne Hd H. unfold equal, same_place. rewrite Hne, Hd. cbn [andb]. unfold by_equals.
-    apply yields_bind, total_call, total_bind. eapply total_wand; [exact H |].
-    intros r σ' (b & -> & Hb). apply total_ret. apply yields_ret. exact Hb.
-  Qed.
-
-  (** Two options compared, each of an object of a class with its own `equals`: as the two objects compare. *)
-  Lemma yields_equal_some (c : string) (r1 r2 : nat) d (σ : state) (R : bool -> state -> Prop) :
-    named T c "equals" = Some d ->
-    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c r2))) σ R ->
-    yields (Conforms.run known) t (equal T (Library.some (VObj (Ref c r1))) (Library.some (VObj (Ref c r2)))) σ R.
-  Proof.
-    intros Hd H. unfold equal in H. unfold equal, Library.some, vdata.
-    cbn [same_val deep_equal String.eqb Ascii.eqb Bool.eqb Library.c_some] in *.
-    rewrite String.eqb_refl, Hd in *. destruct (same_place r1 r2); cbn [andb] in *; [exact H |].
-    apply yields_bind. eapply yields_wand; [exact H |]. intros [|] σ' HR; apply yields_ret; exact HR.
-  Qed.
-
-  (** Two values compared (`==`, `!=`): what their comparison yields, then what follows. *)
-  Lemma alone_eq {A} (a b : val) (k : outcome val -> P A) (σ : state) (Q : A -> state -> Prop) :
-    yields (Conforms.run known) t (equal T a b) σ (fun r σ' => alone (k (Ok (VBool r))) σ' Q) ->
-    alone (pbind (Prims.eq_ T a b) k) σ Q.
-  Proof.
-    intros H. apply total_after. unfold Prims.eq_, Prims.truth. apply yields_bind.
-    eapply yields_wand; [exact H |]. intros r σ' Hr. apply yields_ret. exact Hr.
-  Qed.
-
-  Lemma alone_ne {A} (a b : val) (k : outcome val -> P A) (σ : state) (Q : A -> state -> Prop) :
-    yields (Conforms.run known) t (equal T a b) σ (fun r σ' => alone (k (Ok (VBool (negb r)))) σ' Q) ->
-    alone (pbind (Prims.ne_ T a b) k) σ Q.
-  Proof.
-    intros H. apply total_after. unfold Prims.ne_, Prims.truth. apply yields_bind, yields_bind.
-    eapply yields_wand; [exact H |]. intros r σ' Hr. apply yields_ret, yields_ret. exact Hr.
-  Qed.
+  (** A step among others: the others move first, as relied on; the call is run apart, with none, from the
+      state they leave, which has room; what it leaves is as guaranteed, and the program goes on. *)
+  Lemma alone_apart {A} (c : code) arg (k : Machine.res code obj -> P A) σ (Q : A -> state -> Prop) :
+    steps c = true ->
+    (forall σ1, finite σ -> rely σ σ1 ->
+       finite σ1 /\
+       quiet (Conforms.run known c arg) σ1 (fun r σ2 => guarantee σ σ1 σ2 /\ alone (k r) σ2 Q)) ->
+    alone (Call c arg k) σ Q.
+  Proof. apply total_apart. Qed.
 
   (** ** A function of the code, begun *)
 
@@ -229,33 +205,6 @@ Section Alone.
       with (Conforms.run known (Method s') (VList (on :: args))); [exact H |].
     unfold Conforms.run. rewrite coded. cbn [Anf.bodies]. unfold Anf.member.
     destruct on; try contradiction; rewrite Hcls, Hs, Hs', Hfn; reflexivity.
-  Qed.
-
-  (** A member without parameters called, by a name the code read does not settle, on an object whose class
-      holds it as a value: the value is read. *)
-  Lemma alone_val {A} owner name sig cls r targs (k : outcome val -> P A) x flags ty rhs c fields v (σ : state)
-      (Q : A -> state -> Prop) :
-    impl T cls (Member owner name sig) = None -> named T cls name = Some (ValDef x flags ty rhs) ->
-    flagged "Module" flags = false -> flagged "Lazy" flags = false ->
-    s_obj σ r = Some (c, fields) -> plain fields name = Some v ->
-    alone (k (Ok v)) σ Q ->
-    alone (pbind (Prims.call_override T (Member owner name sig) (VObj (Ref cls r)) targs []) k) σ Q.
-  Proof.
-    intros Himpl Hnamed Hmodule Hlazy Ho Hp H.
-    unfold Prims.call_override, Meaning.implemented, Prims.val_member. rewrite Himpl, Hnamed, Hmodule.
-    cbn [negb]. unfold Prims.call_method, Meaning.call_method, ocall. cbn [pbind].
-    apply alone_call, total_bind.
-    match goal with |- alone ?p _ _ =>
-      replace p with (Anf.member T u (Member owner name sig) (VObj (Ref cls r)) [])
-        by (unfold Conforms.run; rewrite coded; reflexivity)
-    end.
-    assert (class_of_object (VObj (Ref cls r)) = Some cls) as Hcls by reflexivity.
-    unfold Anf.member. rewrite Hcls, Himpl. lazy zeta beta iota. rewrite Hnamed.
-    assert (alone (leave "" (Meaning.get_field (VObj (Ref cls r)) name)) σ
-      (fun res σ' => alone (pbind (match res with inl e => Ret (Exc e) | inr w => Ret (Ok w) end) k) σ' Q)) as Hread.
-    { unfold leave, Meaning.get_field, oop. cbn [pbind]. eapply alone_read; [exact Ho | exact Hp |].
-      cbn [pbind]. apply total_ret. cbn [pbind]. exact H. }
-    destruct rhs; [rewrite Hlazy |]; exact Hread.
   Qed.
 
   (** A value of an object's class called as a member: the field read. *)
@@ -312,6 +261,98 @@ Section Alone.
 
 End Alone.
 
+(** ** With no others
+
+    A call is run in place; two values are compared by what their comparison yields. *)
+
+Section Quiet.
+
+  Variable T : table.
+  Variable known : classes.
+  Variable t : tid.
+
+  Abbreviation P := (Machine.P code obj).
+  Abbreviation quiet := (total (Conforms.run known) t (others := no_others)).
+
+  (** A call: the function the code has for it. *)
+  Lemma alone_call {A} (c : code) arg (k : Machine.res code obj -> P A) σ (Q : A -> state -> Prop) :
+    quiet (pbind (Conforms.run known c arg) k) σ Q -> quiet (Call c arg k) σ Q.
+  Proof. apply total_call. Qed.
+
+  (** Two objects of a class of the code compared, where they are not the same object: by the class's
+      `equals`. *)
+  Lemma alone_equals (c : string) (r1 r2 : nat) (d : tree) (σ : state) (R : bool -> state -> Prop) :
+    Nat.eqb r1 r2 = false -> named T c "equals" = Some d ->
+    quiet (Conforms.run known (Method (def_sym d)) (VList [VObj (Ref c r1); VObj (Ref c r2)])) σ
+      (fun r σ' => exists b, r = inr (VBool b) /\ R b σ') ->
+    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c r2))) σ R.
+  Proof.
+    intros Hne Hd H. unfold equal, same_place. rewrite Hne, Hd. cbn [andb]. unfold by_equals.
+    apply yields_bind, total_call, total_bind. eapply total_wand; [exact H |].
+    intros r σ' (b & -> & Hb). apply total_ret. apply yields_ret. exact Hb.
+  Qed.
+
+  (** Two options compared, each of an object of a class with its own `equals`: as the two objects compare. *)
+  Lemma yields_equal_some (c : string) (r1 r2 : nat) d (σ : state) (R : bool -> state -> Prop) :
+    named T c "equals" = Some d ->
+    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c r2))) σ R ->
+    yields (Conforms.run known) t (equal T (Library.some (VObj (Ref c r1))) (Library.some (VObj (Ref c r2)))) σ R.
+  Proof.
+    intros Hd H. unfold equal in H. unfold equal, Library.some, vdata.
+    cbn [same_val deep_equal String.eqb Ascii.eqb Bool.eqb Library.c_some] in *.
+    rewrite String.eqb_refl, Hd in *. destruct (same_place r1 r2); cbn [andb] in *; [exact H |].
+    apply yields_bind. eapply yields_wand; [exact H |]. intros [|] σ' HR; apply yields_ret; exact HR.
+  Qed.
+
+  (** Two values compared (`==`, `!=`): what their comparison yields, then what follows. *)
+  Lemma alone_eq {A} (a b : val) (k : outcome val -> P A) (σ : state) (Q : A -> state -> Prop) :
+    yields (Conforms.run known) t (equal T a b) σ (fun r σ' => quiet (k (Ok (VBool r))) σ' Q) ->
+    quiet (pbind (Prims.eq_ T a b) k) σ Q.
+  Proof.
+    intros H. apply total_after. unfold Prims.eq_, Prims.truth. apply yields_bind.
+    eapply yields_wand; [exact H |]. intros r σ' Hr. apply yields_ret. exact Hr.
+  Qed.
+
+  Lemma alone_ne {A} (a b : val) (k : outcome val -> P A) (σ : state) (Q : A -> state -> Prop) :
+    yields (Conforms.run known) t (equal T a b) σ (fun r σ' => quiet (k (Ok (VBool (negb r)))) σ' Q) ->
+    quiet (pbind (Prims.ne_ T a b) k) σ Q.
+  Proof.
+    intros H. apply total_after. unfold Prims.ne_, Prims.truth. apply yields_bind, yields_bind.
+    eapply yields_wand; [exact H |]. intros r σ' Hr. apply yields_ret, yields_ret. exact Hr.
+  Qed.
+
+  Variable u : Anf.functions.
+  Hypothesis coded : bodies known = Anf.bodies T u.
+
+  (** A member without parameters called, by a name the code read does not settle, on an object whose class
+      holds it as a value: the value is read. *)
+  Lemma alone_val {A} owner name sig cls r targs (k : outcome val -> P A) x flags ty rhs c fields v (σ : state)
+      (Q : A -> state -> Prop) :
+    impl T cls (Member owner name sig) = None -> named T cls name = Some (ValDef x flags ty rhs) ->
+    flagged "Module" flags = false -> flagged "Lazy" flags = false ->
+    s_obj σ r = Some (c, fields) -> plain fields name = Some v ->
+    quiet (k (Ok v)) σ Q ->
+    quiet (pbind (Prims.call_override T (Member owner name sig) (VObj (Ref cls r)) targs []) k) σ Q.
+  Proof.
+    intros Himpl Hnamed Hmodule Hlazy Ho Hp H.
+    unfold Prims.call_override, Meaning.implemented, Prims.val_member. rewrite Himpl, Hnamed, Hmodule.
+    cbn [negb]. unfold Prims.call_method, Meaning.call_method, ocall. cbn [pbind].
+    apply alone_call, total_bind.
+    match goal with |- total _ _ ?p _ _ =>
+      replace p with (Anf.member T u (Member owner name sig) (VObj (Ref cls r)) [])
+        by (unfold Conforms.run; rewrite coded; reflexivity)
+    end.
+    assert (class_of_object (VObj (Ref cls r)) = Some cls) as Hcls by reflexivity.
+    unfold Anf.member. rewrite Hcls, Himpl. lazy zeta beta iota. rewrite Hnamed.
+    assert (quiet (leave "" (Meaning.get_field (VObj (Ref cls r)) name)) σ
+      (fun res σ' => quiet (pbind (match res with inl e => Ret (Exc e) | inr w => Ret (Ok w) end) k) σ' Q)) as Hread.
+    { unfold leave, Meaning.get_field, oop. cbn [pbind]. eapply alone_read; [exact Ho | exact Hp |].
+      cbn [pbind]. apply total_ret. cbn [pbind]. exact H. }
+    destruct rhs; [rewrite Hlazy |]; exact Hread.
+  Qed.
+
+End Quiet.
+
 (** ** Going through a function
 
     A proof goes through a function as it runs: `alone_steps` to the operation it runs next, `alone_op` to what
@@ -342,14 +383,14 @@ Ltac alone_steps T :=
           apply (alone_stepped T _ _ 400);
           lazymatch goal with |- context [Anf.skip T 400 ?c0] => change (Anf.skip T 400 c0) with c' end;
           lazymatch goal with
-          | |- total ?i ?t ?p ?σ ?Q =>
+          | |- @total ?i ?t ?o ?A ?p ?σ ?Q =>
               let p' := eval lazy beta iota zeta delta [Anf.stepped Anf.step Anf.step_eval Anf.step_cont Anf.run
                 Anf.cont Anf.abort Anf.eval_atom Anf.eval_atoms Anf.eval_captures Anf.captured_scope
                 Anf.eval_prim Anf.with_val Anf.with_vals Anf.with_exn Anf.with_join Anf.joined Anf.bound
                 Anf.prim_atoms Anf.unbound forallb Anf.assoc Anf.c_env Anf.c_focus Anf.c_kont Anf.e_captured
                 Anf.e_locals Anf.e_exns Anf.e_joins Value.lookup Prims.captured_value String.eqb Ascii.eqb
                 Bool.eqb Nat.eqb length map app negb andb orb fst snd Anf.exec_prim] in p in
-              change_no_check (total i t p' σ Q)
+              change_no_check (@total i t o A p' σ Q)
           end
       end
   end.
@@ -358,11 +399,11 @@ Ltac alone_steps T :=
     is asked of a value, stay as they are. *)
 Ltac alone_op :=
   lazymatch goal with
-  | |- total ?i ?t (pbind ?p ?f) ?σ ?Q =>
+  | |- @total ?i ?t ?o ?A (pbind ?p ?f) ?σ ?Q =>
       let p' := eval lazy beta iota zeta delta -[Z.gtb Z.ltb Z.leb Z.geb Z.eqb Z.add Z.sub Z.mul Z.opp Z.div
         Z.modulo Z.pow wrap Meaning.implemented Meaning.held val_eqb Meaning.volatile Nat.eqb
         List.app List.rev] in p in
-      change (total i t (pbind p' f) σ Q); cbn [pbind List.app List.rev]
+      change (@total i t o A (pbind p' f) σ Q); cbn [pbind List.app List.rev]
   end.
 
 (** A call, by what is proven of what it runs: the goal is left at what follows it. *)
@@ -373,6 +414,96 @@ Ltac alone_called_as T known t u lemma :=
   apply alone_call, total_bind; eapply total_wand;
     [eapply (alone_overridden T known t u eq_refl);
        [eapply lemma | reflexivity | exact I | vm_compute; reflexivity | vm_compute; reflexivity | reflexivity] |].
+
+(** A step among others (`Total.interference`). The others move first: the state they leave, with what is
+    relied on of them (`Computes.relies`): the thread can go on from it, every object persists, the arguments
+    are read as they were, the object is read, and what it is read as is as relied on. The goal is left at
+    the call, with no others, from that state. *)
+Ltac among_step :=
+  lazymatch goal with
+  | |- @total ?i ?t ?o ?A (Call ?c ?arg ?k) ?σ ?Q =>
+      eapply alone_apart; [reflexivity |];
+      let σ1 := fresh "σ" in let F := fresh "F" in let H := fresh "Hrely" in
+      intros σ1 F H; lazy beta iota delta [rely Among.stepping relies] in H;
+      let Hc := fresh "Hcallable" in let Hk := fresh "Hkept" in let Ha := fresh "Hargs" in
+      let s1 := fresh "st" in let Hs := fresh "Hs" in let Hm := fresh "Hmoved" in
+      destruct H as (Hc & Hk & Ha & s1 & Hs & Hm); split; [exact (proj1 Hc) |]
+  end.
+
+(** After the others moved: a field assigned once holds what it held (`Computes.persists`), so what an
+    object's field is known to hold in the state they left is what it held. *)
+Ltac among_kept Hkept :=
+  repeat match goal with
+    | Hr : s_obj ?σ ?r = Some (?cls, ?fs), Hr1 : s_obj ?σ1 ?r = Some (_, ?fs1),
+      Hp : plain ?fs ?n = Some ?v, Hp1 : plain ?fs1 ?n = Some ?v1 |- _ =>
+        lazymatch type of Hkept with persists _ (s_obj σ) (s_obj σ1) => idtac end;
+        is_var v1;
+        let E := fresh "E" in
+        assert (v1 = v) as E
+          by (eapply persists_plain; [exact Hkept | exact Hr | exact Hr1 | | exact Hp | exact Hp1]; vm_compute; reflexivity);
+        subst v1
+    end.
+
+(** An object whose reading is known, in the state the others left: its place there, and what each of its
+    fields assigned once holds, which is what it held. *)
+Ltac among_carried Hkept :=
+  repeat match goal with
+    | Hr : s_obj ?σ ?r = Some (?cls, ?fs) |- _ =>
+        lazymatch type of Hkept with
+        | persists _ (s_obj σ) (s_obj ?σ1) =>
+            lazymatch goal with
+            | _ : s_obj σ1 r = Some _ |- _ => fail
+            | _ => idtac
+            end;
+            let fs1 := fresh "fs" in let Hr1 := fresh "Hr" in let Hsame := fresh "Hsame" in
+            destruct (Hkept r cls fs Hr) as (fs1 & Hr1 & Hsame);
+            repeat match goal with
+              | Hp : plain fs ?n = Some ?v |- _ =>
+                  lazymatch goal with _ : plain fs1 n = Some _ |- _ => fail | _ => idtac end;
+                  let Hp1 := fresh "Hp" in
+                  assert (plain fs1 n = Some v) as Hp1 by (apply Hsame; [vm_compute; reflexivity | exact Hp])
+              end;
+            clear Hsame
+        end
+    end.
+
+(** A step among others, from a state in which the object is read (`Hbefore`): the others have moved
+    (`among_step`); what the object is read as is as relied on (`Hrelied`); it is read in the state they left
+    (`Hleft`), and its reading there is taken apart; each field assigned once holds what it held, in it and in
+    every object whose place is known. *)
+Ltac among_moved Hbefore :=
+  among_step;
+  match goal with
+  | Hm : forall st0, read _ (s_obj ?σ) _ = Some st0 -> _, Hk : persists _ (s_obj ?σ) (s_obj ?σ1),
+    Hs : read _ (s_obj ?σ1) _ = Some _, Ha : read_params _ (s_obj ?σ1) _ = Some _ |- _ =>
+      let HR := fresh "Hrelied" in let Hafter := fresh "Hleft" in
+      pose proof (Hm _ Hbefore) as HR; clear Hm; pose proof Hs as Hafter;
+      read_open Hs; among_kept Hk; among_carried Hk; read_args Ha; clear Hk
+  end.
+
+(** After a call that leaves the objects of every class but its own as they were (`Hframe`): each object whose
+    place is known is there as it was. *)
+Ltac alone_untouched Hframe :=
+  repeat match goal with
+    | Hr : s_obj ?σ ?r = Some (?cls, ?fs) |- _ =>
+        lazymatch type of Hframe with
+        | forall cs, _ -> agree cs (s_obj σ) (s_obj ?σ1) =>
+            lazymatch goal with _ : s_obj σ1 r = Some _ |- _ => fail | _ => idtac end;
+            let H := fresh "Hr" in
+            assert (s_obj σ1 r = Some (cls, fs)) as H by (apply (Hframe [cls] eq_refl _ _ _ Hr); left; reflexivity)
+        end
+    end.
+
+(** The call of a step, by the name of a method the object's class overrides, by what is proven of the class's
+    own method: the goal is left at what is guaranteed of the step, and what follows it. *)
+Ltac among_called_as T known t u lemma :=
+  eapply total_wand;
+    [eapply (alone_overridden T known t u eq_refl);
+       [eapply lemma | reflexivity | exact I | vm_compute; reflexivity | vm_compute; reflexivity | reflexivity] |].
+
+(** What is guaranteed of a step (`Computes.guarantees`): the object read before the others moved, as they
+    left it and as the step leaves it. *)
+Ltac among_guarantee := lazy beta iota delta [guarantee Among.stepping guarantees].
 
 (** A branch on a truth value that is not known: both ways. *)
 Ltac alone_branch :=
