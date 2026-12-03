@@ -48,7 +48,8 @@ object OxClients:
     "bigNumbers" -> Plain.bigNumbers,
     "book" -> Plain.book,
     "equalNotSame" -> Plain.equalNotSame,
-    "found" -> Plain.found)
+    "found" -> Plain.found,
+    "parted" -> Plain.parted)
 
   val all: List[Program] = joins ++ failures ++ scopes ++ observed ++ plain
 

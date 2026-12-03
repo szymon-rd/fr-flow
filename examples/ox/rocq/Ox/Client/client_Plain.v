@@ -2281,4 +2281,413 @@ Definition client_Plain : tree :=
                                         (Closure (Ident (Local "$anonfun" 64)) None))])
                                   (Member "scala.Option" "isEmpty" ":scala.Boolean"))])])));
                     (CaseDef (Ident (Member "scala" "None" "")) None (Block [] (Literal (CInt (0)%Z))))])))
+            []);
+          (DefDef
+            (Member "frflow.project.rocq.clients.Plain$" "sum" "scala.collection.immutable.List:scala.math.BigInt")
+            ["Local"; "Method"; "Private"; "PrivateLocal"]
+            [
+              [
+                (ValDef
+                  (Local "of" 66)
+                  ["Param"]
+                  (TyApp
+                    (TyRef "scala.collection.immutable.List")
+                    [(TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))])
+                  None)]]
+            (TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))
+            (Some
+              (Apply
+                (Apply
+                  (TypeApply
+                    (Select
+                      (Ident (Local "of" 66))
+                      (Member
+                        "scala.collection.LinearSeqOps"
+                        "foldLeft"
+                        "1,java.lang.Object,scala.Function2:java.lang.Object"))
+                    [(TyRef "scala.math.BigInt")])
+                  [
+                    (Apply
+                      (Select
+                        (Ident (Member "scala.package$" "BigInt" ""))
+                        (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                      [(Literal (CInt (0)%Z))])])
+                [
+                  (Block
+                    [
+                      (DefDef
+                        (Local "$anonfun" 67)
+                        ["Artifact"; "Method"; "Synthetic"]
+                        [
+                          [
+                            (ValDef (Local "a" 68) ["Param"] (TyRef "scala.math.BigInt") None);
+                            (ValDef
+                              (Local "b" 69)
+                              ["Param"]
+                              (TyAlias "scala.package$.BigInt" (TyRef "scala.math.BigInt"))
+                              None)]]
+                        (TyRef "scala.math.BigInt")
+                        (Some
+                          (Apply
+                            (Select
+                              (Ident (Local "a" 68))
+                              (Member "scala.math.BigInt" "+" "scala.math.BigInt:scala.math.BigInt"))
+                            [(Ident (Local "b" 69))]))
+                        [])]
+                    (Closure (Ident (Local "$anonfun" 67)) None))]))
+            []);
+          (DefDef
+            (Member "frflow.project.rocq.clients.Plain$" "parted" ":scala.Int")
+            ["Method"]
+            [[]]
+            (TyRef "scala.Int")
+            (Some
+              (Block
+                [
+                  (ValDef
+                    (Local "xs" 70)
+                    []
+                    (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")])
+                    (Some
+                      (Apply
+                        (TypeApply
+                          (Select
+                            (Ident (Member "scala.package$" "List" ""))
+                            (Member
+                              "scala.collection.IterableFactory"
+                              "apply"
+                              "1,scala.collection.immutable.Seq:java.lang.Object"))
+                          [(TyRef "scala.math.BigInt")])
+                        [
+                          (Typed
+                            (Repeated
+                              [
+                                (Apply
+                                  (Select
+                                    (Ident (Member "scala.package$" "BigInt" ""))
+                                    (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                                  [(Literal (CInt (1)%Z))]);
+                                (Apply
+                                  (Select
+                                    (Ident (Member "scala.package$" "BigInt" ""))
+                                    (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                                  [(Literal (CInt (2)%Z))]);
+                                (Apply
+                                  (Select
+                                    (Ident (Member "scala.package$" "BigInt" ""))
+                                    (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                                  [(Literal (CInt (3)%Z))]);
+                                (Apply
+                                  (Select
+                                    (Ident (Member "scala.package$" "BigInt" ""))
+                                    (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                                  [(Literal (CInt (4)%Z))]);
+                                (Apply
+                                  (Select
+                                    (Ident (Member "scala.package$" "BigInt" ""))
+                                    (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                                  [(Literal (CInt (5)%Z))])]
+                              (TyRef "scala.math.BigInt"))
+                            (TyApp (TyRef "scala.<repeated>") [(TyRef "scala.math.BigInt")]))])));
+                  (ValDef
+                    (Local "$2$" 71)
+                    ["Synthetic"]
+                    (TyApp
+                      (TyRef "scala.Tuple2")
+                      [
+                        (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")]);
+                        (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")])])
+                    (Some
+                      (Match
+                        false
+                        (Typed
+                          (Apply
+                            (Select
+                              (Ident (Local "xs" 70))
+                              (Member "scala.collection.immutable.List" "splitAt" "scala.Int:scala.Tuple2"))
+                            [
+                              (Apply
+                                (Select
+                                  (Select
+                                    (Ident (Local "xs" 70))
+                                    (Member "scala.collection.immutable.List" "length" ":scala.Int"))
+                                  (Member "scala.Int" "/" "scala.Int:scala.Int"))
+                                [(Literal (CInt (2)%Z))])])
+                          (TyAnnot
+                            (TyApp
+                              (TyRef "scala.Tuple2")
+                              [
+                                (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")]);
+                                (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")])])
+                            "scala.annotation.internal.RuntimeChecked"))
+                        [
+                          (CaseDef
+                            (Bind
+                              (Local "$1$" 72)
+                              (Unapply
+                                (TypeApply
+                                  (Select
+                                    (Ident (Member "scala" "Tuple2" ""))
+                                    (Member "scala.Tuple2$" "unapply" "2,scala.Tuple2:scala.Option"))
+                                  [
+                                    (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")]);
+                                    (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")])])
+                                []
+                                [(Bind (Local "before" 73) Wildcard); (Bind (Local "from" 74) Wildcard)]))
+                            None
+                            (Typed
+                              (Ident (Local "$1$" 72))
+                              (TyApp
+                                (TyRef "scala.Tuple2")
+                                [
+                                  (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")]);
+                                  (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")])])))])));
+                  (ValDef
+                    (Local "before" 75)
+                    []
+                    (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")])
+                    (Some (Select (Ident (Local "$2$" 71)) (Member "scala.Tuple2" "_1" ""))));
+                  (ValDef
+                    (Local "from" 76)
+                    []
+                    (TyApp (TyRef "scala.collection.immutable.List") [(TyRef "scala.math.BigInt")])
+                    (Some (Select (Ident (Local "$2$" 71)) (Member "scala.Tuple2" "_2" ""))))]
+                (Apply
+                  (Select
+                    (Apply
+                      (Select
+                        (Apply
+                          (Select
+                            (Apply
+                              (Select
+                                (Apply
+                                  (Select
+                                    (Apply
+                                      (Ident
+                                        (Member
+                                          "frflow.project.rocq.clients.Plain$"
+                                          "digit"
+                                          "scala.Boolean:scala.Int"))
+                                      [
+                                        (Apply
+                                          (Select
+                                            (Apply
+                                              (Select
+                                                (Apply
+                                                  (Ident
+                                                    (Member
+                                                      "frflow.project.rocq.clients.Plain$"
+                                                      "sum"
+                                                      "scala.collection.immutable.List:scala.math.BigInt"))
+                                                  [
+                                                    (Apply
+                                                      (Select
+                                                        (Ident (Local "xs" 70))
+                                                        (Member
+                                                          "scala.collection.immutable.List"
+                                                          "take"
+                                                          "scala.Int:scala.collection.immutable.List"))
+                                                      [(Literal (CInt (2)%Z))])])
+                                                (Member "scala.Any" "==" "java.lang.Object:scala.Boolean"))
+                                              [
+                                                (Apply
+                                                  (Select
+                                                    (Ident (Member "scala.package$" "BigInt" ""))
+                                                    (Member
+                                                      "scala.math.BigInt$"
+                                                      "apply"
+                                                      "scala.Int:scala.math.BigInt"))
+                                                  [(Literal (CInt (3)%Z))])])
+                                            (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean"))
+                                          [
+                                            (Apply
+                                              (Select
+                                                (Select
+                                                  (Apply
+                                                    (Select
+                                                      (Ident (Local "xs" 70))
+                                                      (Member
+                                                        "scala.collection.immutable.List"
+                                                        "take"
+                                                        "scala.Int:scala.collection.immutable.List"))
+                                                    [(Literal (CInt (2)%Z))])
+                                                  (Member "scala.collection.immutable.List" "length" ":scala.Int"))
+                                                (Member "scala.Int" "==" "scala.Int:scala.Boolean"))
+                                              [(Literal (CInt (2)%Z))])])])
+                                    (Member "scala.Int" "*" "scala.Int:scala.Int"))
+                                  [(Literal (CInt (10000)%Z))])
+                                (Member "scala.Int" "+" "scala.Int:scala.Int"))
+                              [
+                                (Apply
+                                  (Select
+                                    (Apply
+                                      (Ident
+                                        (Member
+                                          "frflow.project.rocq.clients.Plain$"
+                                          "digit"
+                                          "scala.Boolean:scala.Int"))
+                                      [
+                                        (Apply
+                                          (Select
+                                            (Apply
+                                              (Select
+                                                (Apply
+                                                  (Ident
+                                                    (Member
+                                                      "frflow.project.rocq.clients.Plain$"
+                                                      "sum"
+                                                      "scala.collection.immutable.List:scala.math.BigInt"))
+                                                  [
+                                                    (Apply
+                                                      (Select
+                                                        (Ident (Local "xs" 70))
+                                                        (Member
+                                                          "scala.collection.StrictOptimizedLinearSeqOps"
+                                                          "drop"
+                                                          "scala.Int:scala.collection.LinearSeq"))
+                                                      [(Literal (CInt (2)%Z))])])
+                                                (Member "scala.Any" "==" "java.lang.Object:scala.Boolean"))
+                                              [
+                                                (Apply
+                                                  (Select
+                                                    (Ident (Member "scala.package$" "BigInt" ""))
+                                                    (Member
+                                                      "scala.math.BigInt$"
+                                                      "apply"
+                                                      "scala.Int:scala.math.BigInt"))
+                                                  [(Literal (CInt (12)%Z))])])
+                                            (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean"))
+                                          [
+                                            (Apply
+                                              (Select
+                                                (Select
+                                                  (Apply
+                                                    (Select
+                                                      (Ident (Local "xs" 70))
+                                                      (Member
+                                                        "scala.collection.StrictOptimizedLinearSeqOps"
+                                                        "drop"
+                                                        "scala.Int:scala.collection.LinearSeq"))
+                                                    [(Literal (CInt (2)%Z))])
+                                                  (Member "scala.collection.immutable.List" "length" ":scala.Int"))
+                                                (Member "scala.Int" "==" "scala.Int:scala.Boolean"))
+                                              [(Literal (CInt (3)%Z))])])])
+                                    (Member "scala.Int" "*" "scala.Int:scala.Int"))
+                                  [(Literal (CInt (1000)%Z))])])
+                            (Member "scala.Int" "+" "scala.Int:scala.Int"))
+                          [
+                            (Apply
+                              (Select
+                                (Apply
+                                  (Ident
+                                    (Member "frflow.project.rocq.clients.Plain$" "digit" "scala.Boolean:scala.Int"))
+                                  [
+                                    (Apply
+                                      (Select
+                                        (Apply
+                                          (Select
+                                            (Apply
+                                              (Ident
+                                                (Member
+                                                  "frflow.project.rocq.clients.Plain$"
+                                                  "sum"
+                                                  "scala.collection.immutable.List:scala.math.BigInt"))
+                                              [(Ident (Local "before" 75))])
+                                            (Member "scala.Any" "==" "java.lang.Object:scala.Boolean"))
+                                          [
+                                            (Apply
+                                              (Select
+                                                (Ident (Member "scala.package$" "BigInt" ""))
+                                                (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                                              [(Literal (CInt (3)%Z))])])
+                                        (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean"))
+                                      [
+                                        (Apply
+                                          (Select
+                                            (Apply
+                                              (Ident
+                                                (Member
+                                                  "frflow.project.rocq.clients.Plain$"
+                                                  "sum"
+                                                  "scala.collection.immutable.List:scala.math.BigInt"))
+                                              [(Ident (Local "from" 76))])
+                                            (Member "scala.Any" "==" "java.lang.Object:scala.Boolean"))
+                                          [
+                                            (Apply
+                                              (Select
+                                                (Ident (Member "scala.package$" "BigInt" ""))
+                                                (Member "scala.math.BigInt$" "apply" "scala.Int:scala.math.BigInt"))
+                                              [(Literal (CInt (12)%Z))])])])])
+                                (Member "scala.Int" "*" "scala.Int:scala.Int"))
+                              [(Literal (CInt (100)%Z))])])
+                        (Member "scala.Int" "+" "scala.Int:scala.Int"))
+                      [
+                        (Apply
+                          (Select
+                            (Apply
+                              (Ident (Member "frflow.project.rocq.clients.Plain$" "digit" "scala.Boolean:scala.Int"))
+                              [
+                                (Apply
+                                  (Select
+                                    (Select
+                                      (Apply
+                                        (Select
+                                          (Ident (Local "xs" 70))
+                                          (Member
+                                            "scala.collection.immutable.List"
+                                            "take"
+                                            "scala.Int:scala.collection.immutable.List"))
+                                        [(Literal (CInt (-1)%Z))])
+                                      (Member "scala.collection.immutable.List" "isEmpty" ":scala.Boolean"))
+                                    (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean"))
+                                  [
+                                    (Apply
+                                      (Select
+                                        (Select
+                                          (Apply
+                                            (Select
+                                              (Ident (Local "xs" 70))
+                                              (Member
+                                                "scala.collection.immutable.List"
+                                                "take"
+                                                "scala.Int:scala.collection.immutable.List"))
+                                            [(Literal (CInt (9)%Z))])
+                                          (Member "scala.collection.immutable.List" "length" ":scala.Int"))
+                                        (Member "scala.Int" "==" "scala.Int:scala.Boolean"))
+                                      [(Literal (CInt (5)%Z))])])])
+                            (Member "scala.Int" "*" "scala.Int:scala.Int"))
+                          [(Literal (CInt (10)%Z))])])
+                    (Member "scala.Int" "+" "scala.Int:scala.Int"))
+                  [
+                    (Apply
+                      (Ident (Member "frflow.project.rocq.clients.Plain$" "digit" "scala.Boolean:scala.Int"))
+                      [
+                        (Apply
+                          (Select
+                            (Apply
+                              (Select
+                                (Select
+                                  (Apply
+                                    (Select
+                                      (Ident (Local "xs" 70))
+                                      (Member
+                                        "scala.collection.StrictOptimizedLinearSeqOps"
+                                        "drop"
+                                        "scala.Int:scala.collection.LinearSeq"))
+                                    [(Literal (CInt (-1)%Z))])
+                                  (Member "scala.collection.immutable.List" "length" ":scala.Int"))
+                                (Member "scala.Int" "==" "scala.Int:scala.Boolean"))
+                              [(Literal (CInt (5)%Z))])
+                            (Member "scala.Boolean" "&&" "scala.Boolean:scala.Boolean"))
+                          [
+                            (Select
+                              (Apply
+                                (Select
+                                  (Ident (Local "xs" 70))
+                                  (Member
+                                    "scala.collection.StrictOptimizedLinearSeqOps"
+                                    "drop"
+                                    "scala.Int:scala.collection.LinearSeq"))
+                                [(Literal (CInt (9)%Z))])
+                              (Member "scala.collection.immutable.List" "isEmpty" ":scala.Boolean"))])])])))
             [])])]).

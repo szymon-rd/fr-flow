@@ -57,3 +57,17 @@ object Plain:
     es.find(e => e.id == "b") match
       case Some(e) => digit(e.amount == BigInt(2)) * 10 + digit(es.find(e => e.id == "c").isEmpty)
       case None    => 0
+
+  private def sum(of: List[BigInt]): BigInt = of.foldLeft(BigInt(0))((a, b) => a + b)
+
+  /** A list taken apart at a place: what is before it, what is from it, and both as a pair. A place before the
+    * first element takes nothing, and one past the last takes all.
+    */
+  def parted(): Int =
+    val xs = List(BigInt(1), BigInt(2), BigInt(3), BigInt(4), BigInt(5))
+    val (before, from) = xs.splitAt(xs.length / 2)
+    digit(sum(xs.take(2)) == BigInt(3) && xs.take(2).length == 2) * 10000 +
+      digit(sum(xs.drop(2)) == BigInt(12) && xs.drop(2).length == 3) * 1000 +
+      digit(sum(before) == BigInt(3) && sum(from) == BigInt(12)) * 100 +
+      digit(xs.take(-1).isEmpty && xs.take(9).length == 5) * 10 +
+      digit(xs.drop(-1).length == 5 && xs.drop(9).isEmpty)

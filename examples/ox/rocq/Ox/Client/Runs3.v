@@ -25,3 +25,6 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma Plain_bigNumbers : gives "frflow.project.rocq.clients.Plain$" "bigNumbers" (110)%Z = true.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma Plain_parted : gives "frflow.project.rocq.clients.Plain$" "parted" (11111)%Z = true.
+Proof. vm_compute. reflexivity. Qed.

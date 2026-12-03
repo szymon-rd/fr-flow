@@ -10,10 +10,10 @@ import frflow.proof.verdict.{CheckStatus, Checks, NodeCheck}
 
 /** `check`: the Rocq that changed written, then the nodes checked level by level (parts first, a level's nodes side
   * by side), each kept as recorded while its check is current (its key the node's now, its parts as proven as when
-  * it was made), then the theory's own check unless current; the checks recorded (`checks.json`). With `only`, that
-  * node is checked whatever its record. Refused while a `.v` file other than a node's proof sits under
-  * `rocq/Proofs/` (`FrFlowError.StrayProofs`). Asks only `MonadThrow`, `Parallel` and `Clock`; tested against a
-  * scripted `Prover` and memory.
+  * it was made), and beside them the theory's own check unless current (it reads no node's check, so it
+  * waits for none); the checks recorded (`checks.json`). With `only`, that node is checked whatever its record.
+  * Refused while a `.v` file other than a node's proof sits under `rocq/Proofs/` (`FrFlowError.StrayProofs`).
+  * Asks only `MonadThrow`, `Parallel` and `Clock`; tested against a scripted `Prover` and memory.
   */
 final class CheckProgram[F[_]: MonadThrow: Parallel: Clock](files: ProjectFiles[F], prover: Prover[F],
     code: RunCode[F]):
@@ -32,17 +32,23 @@ final class CheckProgram[F[_]: MonadThrow: Parallel: Clock](files: ProjectFiles[
     for
       _     <- refused(a, only)
       _     <- Render(files)(a)
-      done  <- levels.zipWithIndex.foldLeftM(Map.empty[NodeId, NodeCheck]) { case (done, (level, i)) =>
-                 started(i + 1, levels.size, level) >>
-                   level.parTraverse(n => kept(a, n, done, only).fold(nodes(a, n, parts(a, n, done)))(_.pure[F]))
-                     .map(done ++ _.map(c => c.node -> c))
-               }
-      whole <- a.wholeCheck.fold(WholeChecker(prover)(a))(w => w.some.pure[F])
+      both  <- (levelled(a, levels, only, started),
+                 a.wholeCheck.fold(WholeChecker(prover)(a))(w => w.some.pure[F])).parTupled
+      (done, whole) = both
       checks = Checks(a.inputs.recorded.checks.nodes.filter((id, _) => a.decided.theory.node(id).isDefined) ++ done,
                  whole)
       _     <- Records.writeChecks(files, checks)
     yield (levels.flatten.flatMap(done.get).filterNot(c => a.current(c.node).contains(c)),
       a.withRecorded(a.inputs.recorded.copy(checks = checks)))
+
+  /** The nodes checked level by level, a level's nodes side by side. */
+  private def levelled(a: Analysis, levels: List[List[NodeId]], only: Option[NodeId],
+      started: (Int, Int, List[NodeId]) => F[Unit]): F[Map[NodeId, NodeCheck]] =
+    levels.zipWithIndex.foldLeftM(Map.empty[NodeId, NodeCheck]) { case (done, (level, i)) =>
+      started(i + 1, levels.size, level) >>
+        level.parTraverse(n => kept(a, n, done, only).fold(nodes(a, n, parts(a, n, done)))(_.pure[F]))
+          .map(done ++ _.map(c => c.node -> c))
+    }
 
   /** Why no check runs: no Rocq; a node named that the model does not have; a stray proof file. */
   private def refused(a: Analysis, only: Option[NodeId]): F[Unit] =

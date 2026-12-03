@@ -148,6 +148,15 @@ Definition truth (v : val) : X bool :=
   match v with VBool b => oret b | _ => wrong "a function that gave no truth value" end.
 
 (** A method of a collection, by its name: the same for a list, a vector, a set, whatever declares it. *)
+(** Whether a collection keeps its elements in the order they are read here: a list, a vector. A set and a map
+    do not, so nothing is said of a part of one taken by place. *)
+Definition in_order (v : val) : bool :=
+  match v with
+  | VList _ => true
+  | VObj (Data c [VList _]) => String.eqb c c_vector
+  | _ => false
+  end.
+
 Definition collection (name : string) : option Run :=
   let on (f : Eq -> val -> list val -> list val -> X val) : option Run :=
     Some (fun ctx v _ args => match elems v with Some xs => f (c_eq ctx) v xs args | None => wrong name end) in
@@ -181,7 +190,7 @@ Definition collection (name : string) : option Run :=
     | _ => wrong name end)
   else if called "isEmpty" then on (fun _ _ xs _ => oret (VBool (match xs with [] => true | _ => false end)))
   else if called "nonEmpty" then on (fun _ _ xs _ => oret (VBool (match xs with [] => false | _ => true end)))
-  else if called "size" || called "length" then on (fun _ _ xs _ => oret (vint (Z.of_nat (List.length xs))))
+  else if called "size" || called "length" then on (fun _ _ xs _ => oret (int_of (Z.of_nat (List.length xs))))
   else if called "head" then on (fun _ _ xs _ => match xs with
     | x :: _ => oret x
     | [] => othrow NoSuchElementException end)
@@ -190,6 +199,18 @@ Definition collection (name : string) : option Run :=
     | _ :: rest => oret (rebuilt v rest)
     | [] => othrow (Machine.Other "java.lang.UnsupportedOperationException") end)
   else if called "reverse" then on (fun _ v xs _ => oret (rebuilt v (rev xs)))
+  else if called "take" then on (fun _ v xs args => match args with
+    | [VObj (Int n)] => if in_order v then oret (rebuilt v (firstn (Z.to_nat n) xs)) else wrong name
+    | _ => wrong name end)
+  else if called "drop" then on (fun _ v xs args => match args with
+    | [VObj (Int n)] => if in_order v then oret (rebuilt v (skipn (Z.to_nat n) xs)) else wrong name
+    | _ => wrong name end)
+  else if called "splitAt" then on (fun _ v xs args => match args with
+    | [VObj (Int n)] =>
+        if in_order v
+        then oret (pair (rebuilt v (firstn (Z.to_nat n) xs)) (rebuilt v (skipn (Z.to_nat n) xs)))
+        else wrong name
+    | _ => wrong name end)
   else if called "toList" then on (fun _ _ xs _ => oret (VList xs))
   else if called "toVector" then on (fun _ _ xs _ => oret (vdata c_vector [VList xs]))
   else if called "toSeq" then on (fun _ v _ _ => oret v)
