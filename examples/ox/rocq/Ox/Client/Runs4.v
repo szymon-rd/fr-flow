@@ -22,3 +22,6 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma Observed_unsupervisedWaits : gives "frflow.project.rocq.clients.Observed$" "unsupervisedWaits" (1)%Z = true.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma Plain_book : gives "frflow.project.rocq.clients.Plain$" "book" (110)%Z = true.
+Proof. vm_compute. reflexivity. Qed.

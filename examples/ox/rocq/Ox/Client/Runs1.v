@@ -25,3 +25,6 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma Observed_cancelWaits : gives "frflow.project.rocq.clients.Observed$" "cancelWaits" (1)%Z = true.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma Plain_equalNotSame : gives "frflow.project.rocq.clients.Plain$" "equalNotSame" (100)%Z = true.
+Proof. vm_compute. reflexivity. Qed.

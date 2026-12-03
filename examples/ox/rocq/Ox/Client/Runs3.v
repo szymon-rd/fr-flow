@@ -22,3 +22,6 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma Observed_finalizerAfterForks : gives "frflow.project.rocq.clients.Observed$" "finalizerAfterForks" (11)%Z = true.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma Plain_bigNumbers : gives "frflow.project.rocq.clients.Plain$" "bigNumbers" (110)%Z = true.
+Proof. vm_compute. reflexivity. Qed.

@@ -22,3 +22,9 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma Observed_innerEndsFirst : gives "frflow.project.rocq.clients.Observed$" "innerEndsFirst" (11)%Z = true.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma Plain_heldMember : gives "frflow.project.rocq.clients.Plain$" "heldMember" (110)%Z = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma Plain_found : gives "frflow.project.rocq.clients.Plain$" "found" (11)%Z = true.
+Proof. vm_compute. reflexivity. Qed.

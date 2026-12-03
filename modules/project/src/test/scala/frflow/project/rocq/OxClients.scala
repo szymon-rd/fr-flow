@@ -1,6 +1,6 @@
 package frflow.project.rocq
 
-import clients.{Failures, Joins, Observed, Scopes}
+import clients.{Failures, Joins, Observed, Plain, Scopes}
 import frflow.core.code.ClassFacts
 
 /** Programs written against Ox, each a method of an object that takes nothing and answers a number: the object,
@@ -43,7 +43,14 @@ object OxClients:
     "unsupervisedWaits" -> Observed.unsupervisedWaits,
     "cancelWaits" -> Observed.cancelWaits)
 
-  val all: List[Program] = joins ++ failures ++ scopes ++ observed
+  private val plain = of(Plain)(
+    "heldMember" -> Plain.heldMember,
+    "bigNumbers" -> Plain.bigNumbers,
+    "book" -> Plain.book,
+    "equalNotSame" -> Plain.equalNotSame,
+    "found" -> Plain.found)
+
+  val all: List[Program] = joins ++ failures ++ scopes ++ observed ++ plain
 
   private val said: String =
     """(** Programs written against Ox 1.1.0 (`frflow.project.rocq.clients`), run: their code and Ox's as
