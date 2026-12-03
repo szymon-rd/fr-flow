@@ -341,7 +341,8 @@ open at once (`frflow_by_hand`); no search is run on it. A proof may use either 
    what it runs; the second where the call names a trait's member), `alone_into` (a call, run in place),
    `alone_compare` and `alone_compared` (two objects of different classes compared, by the first's `equals`),
    `alone_assign` (a field written), `alone_make`, `alone_made` and `alone_parent` (an object made),
-   `alone_end`. A value read as an enum is taken apart by `read_enum`, a goal for each case, and what a call
+   `alone_entering` and `alone_reentered` (a class's initialisation, begun by the thread and met again by it),
+   `alone_init_among` (the initialiser of an object of a class written in a method), `alone_end`. A value read as an enum is taken apart by `read_enum`, a goal for each case, and what a call
    takes of an enum's module by `cased_open`. `FrFlow/Rules/Collections.v` has
    the rule of each operation of a list that takes a function (`alone_find`, `alone_filter`, `alone_exists`,
    `alone_map`, `alone_fold`, `alone_contains`).
@@ -454,7 +455,9 @@ Rocq, and the property proven is not a contract annotation on the function but t
    pattern, generic functions, the rest of the collections.
 7. **More readings.** `Int` and `Long`, a map, a set, `Either`, a tuple of three or more: a member over one of
    them is still stated over the term compiled from its body. That an enum's module, once named, holds its
-   cases as `e_<Type>` says is not proven by FrFlow: it is what a call is taken from.
+   cases as `e_<Type>` says is not proven by FrFlow: it is what a call is taken from. It can be proven of a
+   model's enum by running the module's initialiser (`Proofs/Rates/Lemmas.v`, `Lemmas_Delivery_made`, in
+   FrFlow's tests); no obligation asks it.
 8. **More of other callers.** A claim over other callers (`call.amongOthers`) is stated over the code as it
    runs; a schedule of an example (`call.among(between)`) and the steps of a call not made among others are
    still evaluated on the function read from the body. The other callers act only before a step, a step being

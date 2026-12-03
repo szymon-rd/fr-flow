@@ -26,6 +26,12 @@ Qed.
 Lemma finite_room (σ : state) : finite σ -> exists r, s_obj σ r = None.
 Proof. intros [n H]. exists n. apply (H n). lia. Qed.
 
+Lemma set_obj_same (σ : state) r o : s_obj (set_obj σ r o) r = Some o.
+Proof. cbn. unfold upd. destruct (Nat.eq_dec r r); [reflexivity | contradiction]. Qed.
+
+Lemma set_obj_other (σ : state) r r' o : r' <> r -> s_obj (set_obj σ r o) r' = s_obj σ r'.
+Proof. intros Hne. cbn. unfold upd. destruct (Nat.eq_dec r' r); [contradiction | reflexivity]. Qed.
+
 Section Alone.
 
   Variable T : table.
@@ -89,6 +95,31 @@ Section Alone.
     intros Ho Hf H. apply total_vis; [reflexivity | |]; cbn; rewrite Ho, Hf.
     - eauto.
     - intros x σ' F [-> ->]. auto.
+  Qed.
+
+  (** A class's initialisation or a lazy value entered, where it has no value and no thread evaluates it: the
+      thread is the one that evaluates it. *)
+  Lemma alone_entering {A} r name what cls fields (k : exn + option val -> P A) (σ : state)
+      (Q : A -> state -> Prop) :
+    s_obj σ r = Some (cls, fields) -> field fields name = None -> holder fields name = None ->
+    alone (k (inr None)) (set_obj σ r (cls, with_field fields (entered name) (VTid t))) Q ->
+    alone (Vis (Enter r name what) k) σ Q.
+  Proof.
+    intros Ho Hf Hh H. apply total_vis; [reflexivity | |]; cbn; rewrite Ho, Hf, Hh.
+    - eauto.
+    - intros x σ' F [-> ->]. split; [apply finite_set_obj; exact F | exact H].
+  Qed.
+
+  (** A class's initialisation entered by the thread that runs it: the class is to it as good as initialised
+      (JLS 12.4.2). *)
+  Lemma alone_reentered {A} r name cls fields (k : exn + option val -> P A) (σ : state)
+      (Q : A -> state -> Prop) :
+    s_obj σ r = Some (cls, fields) -> field fields name = None -> holder fields name = Some t ->
+    alone (k (inr (Some VUnit))) σ Q -> alone (Vis (Enter r name OfClass) k) σ Q.
+  Proof.
+    intros Ho Hf Hh H. apply total_vis; [reflexivity | |]; cbn; rewrite Ho, Hf, Hh.
+    - eauto.
+    - intros x σ' F (_ & -> & ->). auto.
   Qed.
 
   (** A field marked as being written. *)
@@ -256,6 +287,23 @@ Section Alone.
       by (unfold Conforms.run; rewrite coded; cbn [Anf.bodies]; rewrite Hfn; reflexivity).
     unfold Anf.on_object, Prims.captured. rewrite Hcap.
     unfold left, leave, Anf.exec, obind, oret in *; cbn [pbind] in *; exact H.
+  Qed.
+
+  (** A class's initialiser, run on an object of a class written inside a method: among the variables the object
+      was made among. *)
+  Lemma alone_init_among (cls c : string) (r : nat) fields (sc : val) (args : list val) b (σ : state) Q :
+    Anf.fn_init u cls = Some b -> Meaning.is_local c = true ->
+    s_obj σ r = Some (c, fields) -> plain fields scope_field = Some sc ->
+    alone (Iter (Anf.turn T) (Anf.initial (Some (VObj (Ref c r))) (val_scope sc) args b) (left "")) σ Q ->
+    alone (Conforms.run known (Init cls) (VList (VObj (Ref c r) :: args))) σ Q.
+  Proof.
+    intros Hfn Hloc Ho Hp H.
+    replace (Conforms.run known (Init cls) (VList (VObj (Ref c r) :: args)))
+      with (leave "" (Anf.on_object T (VObj (Ref c r)) args b))
+      by (unfold Conforms.run; rewrite coded; cbn [Anf.bodies]; rewrite Hfn; reflexivity).
+    unfold Anf.on_object, Prims.captured, Meaning.captured. rewrite Hloc.
+    unfold left, leave, Anf.exec, obind, oop, oret in *; cbn [pbind] in *.
+    eapply alone_read; [exact Ho | exact Hp |]. cbn [pbind]. exact H.
   Qed.
 
   (** An argument passed by name, run. *)

@@ -128,3 +128,57 @@ Lemma Lemmas_charge_is (charge : Rating -> Parcel -> Z) :
               end
     end.
 Proof. intros H s p. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_charge_runs H eq_refl s (p, tt))). Qed.
+
+(** `Delivery`'s module, named for the first time by a thread alone, from the state a run starts in (its
+    object with the fields its class gives it, `Run.state0`): its initialiser makes the case `Collected` and
+    the module holds it, as `e_Delivery` says. *)
+Lemma Lemmas_Delivery_made t (σ : state) :
+  s_obj σ 1 = Some ("frflow.eval.prices.Rates$.Delivery$",
+                    Meaning.fields_of Code_table "frflow.eval.prices.Rates$.Delivery$") ->
+  total (Conforms.run Code_classes) t (Meaning.module_obj Code_table "frflow.eval.prices.Rates$.Delivery$") σ
+    (fun r σ' => r = Ok (vref "frflow.eval.prices.Rates$.Delivery$" 1) /\ cases_made e_Delivery (s_obj σ')).
+Proof.
+  intros Hm. unfold Meaning.module_obj.
+  replace (Meaning.fields_of Code_table "frflow.eval.prices.Rates$.Delivery$")
+    with [("Collected", VObj Null : val)] in Hm by (vm_compute; reflexivity).
+  replace (module_at Code_table "frflow.eval.prices.Rates$.Delivery$") with (Some 1%nat)
+    by (vm_compute; reflexivity).
+  replace (needs_init Code_table "frflow.eval.prices.Rates$.Delivery$") with true by (vm_compute; reflexivity).
+  unfold Meaning.module_init, obind, oop. cbn [pbind].
+  (* The thread holds the initialisation, and runs the initialiser. *)
+  eapply alone_entering; [exact Hm | reflexivity | reflexivity |]. cbn [pbind].
+  pose proof (set_obj_same σ 1 ("frflow.eval.prices.Rates$.Delivery$",
+    with_field [("Collected", VObj Null)] (entered init_field) (VTid t))) as Hm1.
+  apply alone_call, total_bind.
+  eapply (alone_init Code_table Code_classes t Code_functions eq_refl); [reflexivity | reflexivity |].
+  alone_run Code_table.
+  (* The initialiser names the module it initialises: to the thread it is as good as initialised. *)
+  eapply alone_reentered; [exact Hm1 | reflexivity | reflexivity |]. cbn [pbind]. alone_run Code_table.
+  (* `$new` makes the case's object, of a class written in it; its initialisers run. *)
+  alone_into Code_table Code_classes t Code_functions. alone_run Code_table.
+  alone_op. apply alone_fresh. intros r σ2 Hnone Hput. pose proof (proj1 Hput) as Hr. cbn [pbind].
+  assert (r <> 1%nat) as Hne by (intros ->; rewrite set_obj_same in Hnone; discriminate Hnone).
+  pose proof (eq_trans (proj2 Hput 1%nat ltac:(congruence)) Hm1) as Hm2.
+  apply alone_call, total_bind.
+  eapply (alone_init_among Code_table Code_classes t Code_functions eq_refl);
+    [reflexivity | reflexivity | exact Hr | reflexivity |].
+  alone_run Code_table. apply alone_call, total_bind.
+  eapply (alone_init_among Code_table Code_classes t Code_functions eq_refl);
+    [reflexivity | reflexivity | exact Hr | reflexivity |].
+  alone_run Code_table. alone_made. alone_run Code_table. alone_made. alone_run Code_table.
+  apply total_ret. cbn [pbind]. alone_run Code_table.
+  (* The module's field is assigned the object, and the module is initialised. *)
+  unfold Prims.set_field, Meaning.set_field.
+  replace (Meaning.volatile Code_table "frflow.eval.prices.Rates$.Delivery$" "Collected") with false
+    by (vm_compute; reflexivity).
+  unfold obind, oop. cbn [pbind].
+  eapply alone_mark; [exact Hm2 | reflexivity |]. cbn [pbind].
+  eapply alone_set; [apply set_obj_same | left; reflexivity |]. cbn [pbind].
+  alone_run Code_table. apply total_ret. cbn [pbind].
+  eapply alone_set; [apply set_obj_same | right; reflexivity |]. cbn [pbind].
+  apply total_ret. split; [reflexivity |].
+  eexists. split; [apply set_obj_same |]. split; [reflexivity |]. split.
+  - intros n [<- | []]. exists r. eexists. split; [reflexivity |].
+    rewrite !set_obj_other by exact Hne. exact Hr.
+  - intros n n' v [<- | []] [<- | []] _ _. reflexivity.
+Qed.
