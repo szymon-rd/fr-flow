@@ -64,6 +64,32 @@ Proof.
     rewrite Hv, (params_kept rest _ _ _ _ Hvs (extends_agree _ _ _ He2)). reflexivity.
 Qed.
 
+Lemma read_param_inv {A B} (r : reading A) (rest : params B) h vs a b :
+  read_params (p_cons r rest) h vs = Some (a, b) ->
+  exists v more, vs = v :: more /\ read r h v = Some a /\ read_params rest h more = Some b.
+Proof.
+  intros H. cbn in H. destruct vs as [| v more]; [discriminate |].
+  destruct (read r h v) as [a' |] eqn:Ea; [| discriminate].
+  destruct (read_params rest h more) as [b' |] eqn:Eb; [| discriminate].
+  injection H as -> ->. exists v, more. auto.
+Qed.
+
+Lemma read_params_nil h vs x : read_params p_nil h vs = Some x -> vs = [].
+Proof. cbn. destruct vs; [reflexivity | discriminate]. Qed.
+
+(** The arguments read, taken apart: each with what it is read as. *)
+Ltac read_args H :=
+  repeat match type of H with
+    | read_params (p_cons _ _) _ _ = Some ?a =>
+        is_var a; destruct a as [? a]
+    end;
+  repeat lazymatch type of H with
+    | read_params (p_cons _ _) _ _ = Some (_, _) =>
+        let v := fresh "v" in let Hv := fresh "Hv" in
+        apply read_param_inv in H as (v & ? & -> & Hv & H)
+    end;
+  apply read_params_nil in H; subst.
+
 Section Computes.
 
   (** What each call runs: the machine's. *)

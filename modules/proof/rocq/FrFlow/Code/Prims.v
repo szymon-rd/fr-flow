@@ -79,9 +79,13 @@ Definition truth (m : X bool) : D := b <~ m ;; oret (VBool b).
 Definition eq_ (T : table) (a b : val) : D := truth (equal T a b).
 Definition ne_ (T : table) (a b : val) : D := truth (r <~ equal T a b ;; oret (negb r)).
 Definition ref_eq (T : table) (a b : val) : D :=
-  match same_val T 1 a b with
-  | Some r => oret (VBool r)
-  | None => stuck "two objects compared for identity that this meaning cannot tell apart"
+  match a, b with
+  | VObj (Ref c r), VObj (Ref c' r') => oret (VBool (same_place r r' && String.eqb c c'))
+  | _, _ =>
+      match same_val T 1 a b with
+      | Some r => oret (VBool r)
+      | None => stuck "two objects compared for identity that this meaning cannot tell apart"
+      end
   end.
 Definition instance_of (T : table) (v : val) (t : ty) : D :=
   match instance T Library.supers v t with

@@ -8,9 +8,9 @@
 From Stdlib Require Import String List ZArith Lia.
 Require Import FrFlow.Jvm.Prog FrFlow.Jvm.Machine.
 Require Import FrFlow.Scala.Tree FrFlow.Scala.Program FrFlow.Scala.Table FrFlow.Scala.Value FrFlow.Scala.Meaning.
-Require Import FrFlow.Code.Conforms FrFlow.Code.Outside.
+Require Import FrFlow.Code.Conforms FrFlow.Code.Outside FrFlow.Code.Reading.
 Require FrFlow.Code.Anf FrFlow.Code.Prims.
-Require Import FrFlow.Rules.Walk FrFlow.Rules.Total.
+Require Import FrFlow.Rules.Walk FrFlow.Rules.Total FrFlow.Rules.Functions.
 Import ListNotations.
 
 Definition state : Type := Machine.state code obj.
@@ -66,6 +66,12 @@ Section Alone.
     - intros x σ' F [-> ->]. auto.
   Qed.
 
+  (** A field read, of an object read while no thread writes it. *)
+  Lemma alone_read {A} r name cls fields v (k : exn + val -> P A) (σ : state) (Q : A -> state -> Prop) :
+    s_obj σ r = Some (cls, fields) -> plain fields name = Some v ->
+    alone (k (inr v)) σ Q -> alone (Vis (ObjGet r name) k) σ Q.
+  Proof. intros Ho Hp. destruct (plain_field _ _ _ Hp). eapply alone_get; eassumption. Qed.
+
   (** A field marked as being written. *)
   Lemma alone_mark {A} r name cls fields (k : exn + unit -> P A) (σ : state) (Q : A -> state -> Prop) :
     s_obj σ r = Some (cls, fields) -> writer fields name = None ->
@@ -99,6 +105,38 @@ Section Alone.
     - intros x σ' F (r & Hr & -> & ->). split; [apply finite_set_obj; exact F | exact (H r Hr)].
   Qed.
 
+  (** A field assigned (`Meaning.set_field`), of an object no thread writes: the heap is as it was but at the
+      object, which holds the value in the field and is as it was in the fields apart from it. *)
+  Lemma alone_write {A} cls r name (x old : val) fields (k : outcome val -> P A) (σ : state) Q :
+    Meaning.volatile T cls name = false -> s_obj σ r = Some (cls, fields) -> plain fields name = Some old ->
+    (forall σ' fields', put (s_obj σ) r (cls, fields') (s_obj σ') -> plain fields' name = Some x ->
+       (forall m, apart m name = true -> plain fields' m = plain fields m) -> alone (k (Ok VUnit)) σ' Q) ->
+    alone (pbind (Prims.set_field T (VObj (Ref cls r)) name x) k) σ Q.
+  Proof.
+    intros Hv Ho Hp H. destruct (plain_field _ _ _ Hp) as [Hw _].
+    unfold Prims.set_field, Meaning.set_field. rewrite Hv. cbn.
+    eapply alone_mark; [exact Ho | exact Hw |]. cbn.
+    eapply alone_set.
+    - cbn. unfold upd. destruct (Nat.eq_dec r r); [reflexivity | contradiction].
+    - left. unfold writer. rewrite field_with_same. reflexivity.
+    - cbn. apply (H _ (Machine.written (with_field fields (writing name) (VTid t)) name x)).
+      + split; cbn; unfold upd.
+        * destruct (Nat.eq_dec r r); [reflexivity | contradiction].
+        * intros r' Hne. destruct (Nat.eq_dec r' r); [contradiction | reflexivity].
+      + apply plain_written_same.
+      + intros m Hm. apply plain_written_other. exact Hm.
+  Qed.
+
+  (** An object made: at a place that held none, and the heap is otherwise as it was. *)
+  Lemma alone_fresh {A} cls fields (k : exn + nat -> P A) (σ : state) (Q : A -> state -> Prop) :
+    (forall r σ', s_obj σ r = None -> put (s_obj σ) r (cls, fields) (s_obj σ') -> alone (k (inr r)) σ' Q) ->
+    alone (Vis (ObjNew cls fields) k) σ Q.
+  Proof.
+    intros H. apply alone_new. intros r Hr. apply H; [exact Hr |]. split; cbn; unfold upd.
+    - destruct (Nat.eq_dec r r); [reflexivity | contradiction].
+    - intros r' Hne. destruct (Nat.eq_dec r' r); [contradiction | reflexivity].
+  Qed.
+
   (** An object's class. *)
   Lemma alone_class {A} r cls fields (k : exn + string -> P A) (σ : state) (Q : A -> state -> Prop) :
     s_obj σ r = Some (cls, fields) -> alone (k (inr cls)) σ Q -> alone (Vis (ObjClass r) k) σ Q.
@@ -112,6 +150,48 @@ Section Alone.
   Lemma alone_call {A} (c : code) arg (k : Machine.res code obj -> P A) σ (Q : A -> state -> Prop) :
     alone (pbind (Conforms.run known c arg) k) σ Q -> alone (Call c arg k) σ Q.
   Proof. apply total_call. Qed.
+
+  (** Two objects of a class of the code compared, where they are not the same object: by the class's
+      `equals`. *)
+  Lemma alone_equals (c : string) (r1 r2 : nat) (d : tree) (σ : state) (R : bool -> state -> Prop) :
+    Nat.eqb r1 r2 = false -> named T c "equals" = Some d ->
+    alone (Conforms.run known (Method (def_sym d)) (VList [VObj (Ref c r1); VObj (Ref c r2)])) σ
+      (fun r σ' => exists b, r = inr (VBool b) /\ R b σ') ->
+    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c r2))) σ R.
+  Proof.
+    intros Hne Hd H. unfold equal, same_place. rewrite Hne, Hd. cbn [andb]. unfold by_equals.
+    apply yields_bind, total_call, total_bind. eapply total_wand; [exact H |].
+    intros r σ' (b & -> & Hb). apply total_ret. apply yields_ret. exact Hb.
+  Qed.
+
+  (** Two options compared, each of an object of a class with its own `equals`: as the two objects compare. *)
+  Lemma yields_equal_some (c : string) (r1 r2 : nat) d (σ : state) (R : bool -> state -> Prop) :
+    named T c "equals" = Some d ->
+    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c r2))) σ R ->
+    yields (Conforms.run known) t (equal T (Library.some (VObj (Ref c r1))) (Library.some (VObj (Ref c r2)))) σ R.
+  Proof.
+    intros Hd H. unfold equal in H. unfold equal, Library.some, vdata.
+    cbn [same_val deep_equal String.eqb Ascii.eqb Bool.eqb Library.c_some] in *.
+    rewrite String.eqb_refl, Hd in *. destruct (same_place r1 r2); cbn [andb] in *; [exact H |].
+    apply yields_bind. eapply yields_wand; [exact H |]. intros [|] σ' HR; apply yields_ret; exact HR.
+  Qed.
+
+  (** Two values compared (`==`, `!=`): what their comparison yields, then what follows. *)
+  Lemma alone_eq {A} (a b : val) (k : outcome val -> P A) (σ : state) (Q : A -> state -> Prop) :
+    yields (Conforms.run known) t (equal T a b) σ (fun r σ' => alone (k (Ok (VBool r))) σ' Q) ->
+    alone (pbind (Prims.eq_ T a b) k) σ Q.
+  Proof.
+    intros H. apply total_after. unfold Prims.eq_, Prims.truth. apply yields_bind.
+    eapply yields_wand; [exact H |]. intros r σ' Hr. apply yields_ret. exact Hr.
+  Qed.
+
+  Lemma alone_ne {A} (a b : val) (k : outcome val -> P A) (σ : state) (Q : A -> state -> Prop) :
+    yields (Conforms.run known) t (equal T a b) σ (fun r σ' => alone (k (Ok (VBool (negb r)))) σ' Q) ->
+    alone (pbind (Prims.ne_ T a b) k) σ Q.
+  Proof.
+    intros H. apply total_after. unfold Prims.ne_, Prims.truth. apply yields_bind, yields_bind.
+    eapply yields_wand; [exact H |]. intros r σ' Hr. apply yields_ret, yields_ret. exact Hr.
+  Qed.
 
   (** ** A function of the code, begun *)
 
@@ -149,12 +229,44 @@ Section Alone.
     exact H.
   Qed.
 
+  (** A class's initialiser, run on an object just made. *)
+  Lemma alone_init (cls : string) (this : val) (args : list val) b (σ : state) Q :
+    Anf.fn_init u cls = Some b -> Meaning.captured this = oret [] ->
+    alone (Iter (Anf.turn T) (Anf.initial (Some this) [] args b) (left "")) σ Q ->
+    alone (Conforms.run known (Init cls) (VList (this :: args))) σ Q.
+  Proof.
+    intros Hfn Hcap H.
+    replace (Conforms.run known (Init cls) (VList (this :: args)))
+      with (leave "" (Anf.on_object T this args b))
+      by (unfold Conforms.run; rewrite coded; cbn [Anf.bodies]; rewrite Hfn; reflexivity).
+    unfold Anf.on_object, Prims.captured. rewrite Hcap.
+    unfold left, leave, Anf.exec, obind, oret in *; cbn [pbind] in *; exact H.
+  Qed.
+
+  (** An argument passed by name, run. *)
+  Lemma alone_thunk (s : sym) (sc : scope) (arg : val) b (σ : state) Q :
+    Anf.fn_thunk u s = Some b ->
+    alone (Iter (Anf.turn T) (Anf.initial None sc [] b) (left "")) σ Q ->
+    alone (Conforms.run known (Thunk (Ident s) sc) arg) σ Q.
+  Proof.
+    intros Hfn H.
+    replace (Conforms.run known (Thunk (Ident s) sc) arg) with (leave "" (Anf.exec T (Anf.initial None sc [] b)))
+      by (unfold Conforms.run; rewrite coded; cbn [Anf.bodies]; rewrite Hfn; reflexivity).
+    exact H.
+  Qed.
+
 End Alone.
 
 (** ** Going through a function
 
     A proof goes through a function as it runs: `alone_steps` to the operation it runs next, `alone_op` to what
     that operation is for the machine, the rule of each operation of the machine in it, and again. *)
+
+(** A method called: its function, from its first step. The method the object's class has for the call and
+    its function are computed. *)
+Ltac alone_enter T known t u :=
+  eapply (alone_method T known t u eq_refl);
+    [reflexivity | reflexivity | exact I | vm_compute; reflexivity | reflexivity |].
 
 (** The steps that only move data, computed (`Walk.anf_skipped`), then the step after them: the goal is left at
     the operation the function runs next, or at what it gives. *)
@@ -166,12 +278,16 @@ Ltac alone_steps T :=
       | (true, ?c') =>
           apply (alone_stepped T _ _ 400);
           lazymatch goal with |- context [Anf.skip T 400 ?c0] => change (Anf.skip T 400 c0) with c' end;
-          lazy beta iota zeta delta [Anf.stepped Anf.step Anf.step_eval Anf.step_cont Anf.run Anf.cont
-            Anf.abort Anf.eval_atom Anf.eval_atoms Anf.eval_captures Anf.captured_scope Anf.eval_prim
-            Anf.with_val Anf.with_vals Anf.with_exn Anf.with_join Anf.joined Anf.bound Anf.prim_atoms
-            Anf.unbound forallb Anf.assoc Anf.c_env Anf.c_focus
-            Anf.c_kont Anf.e_captured Anf.e_locals Anf.e_exns Anf.e_joins Value.lookup Prims.captured_value
-            String.eqb Ascii.eqb Bool.eqb Nat.eqb length map app negb andb orb fst snd Anf.exec_prim]
+          lazymatch goal with
+          | |- total ?i ?t ?p ?σ ?Q =>
+              let p' := eval lazy beta iota zeta delta [Anf.stepped Anf.step Anf.step_eval Anf.step_cont Anf.run
+                Anf.cont Anf.abort Anf.eval_atom Anf.eval_atoms Anf.eval_captures Anf.captured_scope
+                Anf.eval_prim Anf.with_val Anf.with_vals Anf.with_exn Anf.with_join Anf.joined Anf.bound
+                Anf.prim_atoms Anf.unbound forallb Anf.assoc Anf.c_env Anf.c_focus Anf.c_kont Anf.e_captured
+                Anf.e_locals Anf.e_exns Anf.e_joins Value.lookup Prims.captured_value String.eqb Ascii.eqb
+                Bool.eqb Nat.eqb length map app negb andb orb fst snd Anf.exec_prim] in p in
+              change_no_check (total i t p' σ Q)
+          end
       end
   end.
 
@@ -181,9 +297,112 @@ Ltac alone_op :=
   lazymatch goal with
   | |- total ?i ?t (pbind ?p ?f) ?σ ?Q =>
       let p' := eval lazy beta iota zeta delta -[Z.gtb Z.ltb Z.leb Z.geb Z.eqb Z.add Z.sub Z.mul Z.opp Z.div
-        Z.modulo Z.pow wrap Meaning.implemented Meaning.held Meaning.equal val_eqb Meaning.volatile] in p in
-      change (total i t (pbind p' f) σ Q); cbn [pbind]
+        Z.modulo Z.pow wrap Meaning.implemented Meaning.held val_eqb Meaning.volatile Nat.eqb
+        List.app List.rev] in p in
+      change (total i t (pbind p' f) σ Q); cbn [pbind List.app List.rev]
   end.
 
+(** A call, by what is proven of what it runs: the goal is left at what follows it. *)
+Ltac alone_called lemma := apply alone_call, total_bind; eapply total_wand; [eapply lemma |].
+
 (** A function's end: what its last step gives is what the call gives. *)
-Ltac alone_end := lazy beta iota zeta delta [left leave pbind String.eqb Ascii.eqb Bool.eqb]; apply total_ret.
+(** A branch on a truth value that is not known: both ways. *)
+Ltac alone_branch :=
+  lazymatch goal with
+  | |- total _ _ ?p _ _ =>
+      lazymatch p with context [if ?b then Anf.Tau _ else _] => let E := fresh "E" in destruct b eqn:E end
+  end.
+
+Ltac alone_end := unfold left, leave; cbn [pbind]; apply total_ret.
+
+(** A value that is compared as data alone: it is known, and no object of the code. *)
+Ltac alone_data v :=
+  tryif is_var v then fail else
+  lazymatch v with
+  | VObj (Ref _ _) => fail
+  | _ => idtac
+  end.
+
+(** What a list's function gives of a list that is not known is named, so that computing a step does not
+    unfold it. *)
+Ltac alone_name tm :=
+  let z := fresh "vs" in remember tm as z; lazymatch goal with |- context [z] => idtac end.
+
+Ltac alone_hide :=
+  repeat lazymatch goal with
+    | |- total _ _ ?p _ _ =>
+        match p with
+        | context [@List.app ?X ?a ?b] => first [is_var a | is_var b]; alone_name (@List.app X a b)
+        | context [@List.map ?X ?Y ?g ?a] => is_var a; alone_name (@List.map X Y g a)
+        | context [@List.filter ?X ?f ?a] => is_var a; alone_name (@List.filter X f a)
+        | context [@List.find ?X ?f ?a] => is_var a; alone_name (@List.find X f a)
+        | context [@List.existsb ?X ?f ?a] => is_var a; alone_name (@List.existsb X f a)
+        | context [@List.fold_left ?X ?Y ?f ?a ?z] => is_var a; alone_name (@List.fold_left X Y f a z)
+        end
+    end.
+
+(** What is known of an object's fields, after one of them is written: the fields apart from it. *)
+Ltac alone_carried Ho :=
+  repeat match goal with
+    | Hp : plain ?fs ?m = Some ?v |- _ =>
+        lazymatch type of Ho with
+        | forall m', apart m' _ = true -> plain ?fs' m' = plain fs m' =>
+            lazymatch goal with
+            | _ : plain fs' m = Some _ |- _ => fail
+            | _ => let Hn := fresh "Hp" in assert (plain fs' m = Some v) as Hn by (rewrite (Ho m eq_refl); exact Hp)
+            end
+        end
+    end.
+
+(** A field assigned, of an object that is known: the state after, the object in it, and its fields. *)
+Ltac alone_assign T known t :=
+  eapply (alone_write T known t); [vm_compute; reflexivity | eassumption | first [eassumption | reflexivity] |];
+  let σ' := fresh "σ" in let fs := fresh "fs" in let Hput := fresh "Hput" in let Hp := fresh "Hp" in
+  let Ho := fresh "Ho" in let Hr := fresh "Hr" in
+  intros σ' fs Hput Hp Ho; pose proof (proj1 Hput) as Hr; alone_carried Ho; clear Ho.
+
+(** What each field of an object just made holds. *)
+Ltac alone_fields Hr :=
+  lazymatch type of Hr with
+  | _ = Some (_, ?fields) =>
+      let rec go l :=
+        lazymatch l with
+        | (?n, ?v) :: ?rest =>
+            let H := fresh "Hp" in try (assert (plain fields n = Some v) as H by reflexivity); go rest
+        | _ => idtac
+        end in
+      go fields
+  end.
+
+(** An object of a class of the code made (`new`): the place it is at, the state once it is there, and its
+    initialiser from its first step. *)
+Ltac alone_make T known t u :=
+  alone_op; apply alone_fresh;
+  let r := fresh "r" in let σ' := fresh "σ" in let Hnone := fresh "Hnone" in let Hput := fresh "Hput" in
+  let Hr := fresh "Hr" in
+  intros r σ' Hnone Hput; pose proof (proj1 Hput) as Hr; alone_fields Hr; cbn [pbind];
+  apply alone_call, total_bind; eapply (alone_init T known t u eq_refl); [reflexivity | reflexivity |].
+
+(** The initialiser's end (`alone_make`): the code that made the object goes on, with the object. *)
+Ltac alone_made := alone_end; lazy beta iota fix; cbn [pbind].
+
+(** As far as the code goes by its own steps and by reads of fields that are known: the goal is left where a
+    proof has something to say (a value to take apart, a call, a write). *)
+Ltac alone_run T :=
+  repeat first
+    [ match goal with E : Nat.eqb ?a ?b = _ |- context [Nat.eqb ?a ?b] => rewrite E end
+    | progress alone_hide
+    | alone_steps T
+    | lazymatch goal with
+      | |- total _ _ (pbind (Prims.eq_ _ ?a ?b) _) _ _ => alone_data a; alone_data b; progress alone_op
+      | |- total _ _ (pbind (Prims.ne_ _ ?a ?b) _) _ _ => alone_data a; alone_data b; progress alone_op
+      | |- total _ _ (pbind (Prims.call_extern _ _ ?on _ ?args) _) _ _ =>
+          tryif is_var on then fail
+          else lazymatch args with context [VCode _] => fail | _ => progress alone_op end
+      | |- total _ _ (pbind (Prims.set_field _ _ _ _) _) _ _ => fail
+      | |- total _ _ (pbind (Prims.new_ _ _ _ _) _) _ _ => fail
+      | _ => progress alone_op
+      end
+    | lazymatch goal with
+      | |- total _ _ (Vis (ObjGet _ _) _) _ _ => eapply alone_read; [eassumption | eassumption |]; cbn [pbind]
+      end ].
