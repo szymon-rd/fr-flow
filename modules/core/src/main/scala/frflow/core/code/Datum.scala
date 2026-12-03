@@ -27,6 +27,13 @@ enum Datum:
     case Maybe(value) => value.toList.flatMap(_.constructors)
     case _            => Nil
 
+  /** What `f` gives of each datum inside it, itself first. */
+  def collect[A](f: PartialFunction[Datum, A]): List[A] = f.lift(this).toList ++ (this match
+    case Of(_, args)  => args.flatMap(_.collect(f))
+    case Many(elems)  => elems.flatMap(_.collect(f))
+    case Maybe(value) => value.toList.flatMap(_.collect(f))
+    case _            => Nil)
+
 object Datum:
   def of(constructor: String, args: Datum*): Datum = Of(constructor, args.toList)
   def texts(values: List[String]): Datum = Many(values.map(Text(_)))

@@ -1,14 +1,15 @@
 package frflow.proof.terms
 
 import cats.syntax.all.*
+import frflow.core.Theory
+import frflow.core.code.CodeTable
 import frflow.core.name.TypeName
 import frflow.core.ty.{DataType, NumKind, Ty}
-import frflow.core.vocab.Vocabulary
 
 /** How a value of the machine the code read runs on is read as a typed value (`FrFlow/Code/Reading.v`): a number
   * of any size, a text, a truth value, nothing; a list, an option, a pair of what is read; a value of a domain
   * type: a record, an object of its class read field by field; an enum, an object of the class of one of its
-  * cases.
+  * cases, or, of a case that holds nothing, the object the enum's module holds for it.
   */
 enum ReadAs:
   case Number, Text, Truth, Nothing
@@ -18,37 +19,46 @@ enum ReadAs:
   case Data(name: TypeName)
 
 object ReadAs:
-  /** The reading of a type's values; none of a type with a value the library has no reading of yet: an enum with
-    * a case that holds nothing, a number of a fixed size, a map, a set, an either, a tuple of more than two, a
-    * function, an opaque type.
+  /** The reading of a type's values; none of a type with a value the library has no reading of yet: a number of
+    * a fixed size, a map, a set, an either, a tuple of more than two, a function, an opaque type, a sealed trait
+    * with an object among its cases.
     */
-  def of(v: Vocabulary, ty: Ty): Option[ReadAs] = within(v, Set.empty)(ty)
+  def of(t: Theory, ty: Ty): Option[ReadAs] = within(t, Set.empty)(ty)
 
-  private def within(v: Vocabulary, inside: Set[TypeName])(ty: Ty): Option[ReadAs] = ty match
+  private def within(t: Theory, inside: Set[TypeName])(ty: Ty): Option[ReadAs] = ty match
     case Ty.Bool                  => Some(Truth)
     case Ty.Str                   => Some(Text)
     case Ty.Unit                  => Some(Nothing)
     case Ty.Num(NumKind.Big)      => Some(Number)
-    case Ty.ListOf(a)             => within(v, inside)(a).map(ListOf(_))
-    case Ty.OptionOf(a)           => within(v, inside)(a).map(OptionOf(_))
-    case Ty.TupleOf(List(a, b))   => (within(v, inside)(a), within(v, inside)(b)).mapN(PairOf(_, _))
+    case Ty.ListOf(a)             => within(t, inside)(a).map(ListOf(_))
+    case Ty.OptionOf(a)           => within(t, inside)(a).map(OptionOf(_))
+    case Ty.TupleOf(List(a, b))   => (within(t, inside)(a), within(t, inside)(b)).mapN(PairOf(_, _))
     case Ty.Data(n) if !inside(n) =>
-      fields(v, n).filter(_.forall(f => within(v, inside + n)(f).nonEmpty)).as(Data(n))
+      fields(t, n).filter(_.forall(f => within(t, inside + n)(f).nonEmpty)).as(Data(n))
     case _                        => None
 
-  /** The types of what an object of a domain type holds: a record's fields; of an enum whose every case holds
-    * something, its cases' fields. A case that holds nothing is one object, which its class does not tell.
+  /** The types of what an object of a domain type holds: a record's fields; an enum's cases' fields, where the
+    * class of the cases that hold nothing is known.
     */
-  private def fields(v: Vocabulary, n: TypeName): Option[List[Ty]] = v.dataType(n).collect {
-    case DataType.Product(_, _, fs)                             => fs.map(_.ty)
-    case DataType.Sum(_, _, cs) if cs.forall(_.fields.nonEmpty) => cs.toList.flatMap(_.fields.map(_.ty))
+  private def fields(t: Theory, n: TypeName): Option[List[Ty]] = t.vocabulary.dataType(n).collect {
+    case DataType.Product(_, _, fs)                                                        => fs.map(_.ty)
+    case s: DataType.Sum if s.cases.forall(_.fields.nonEmpty) || bare(t.code, s).nonEmpty =>
+      s.cases.toList.flatMap(_.fields.map(_.ty))
   }
 
+  /** The class of the objects of an enum's cases that hold nothing: the one class Scala makes them of
+    * (`<Enum>$._$$anon`, the Scala 3 Reference, "Enumerations"), where the code read defines exactly one.
+    */
+  def bare(code: CodeTable, s: DataType.Sum): Option[String] =
+    code.defined.filter(_.startsWith(s"${s.scalaName}$$._$$$$anon")) match
+      case List(cls) => Some(cls)
+      case _         => None
+
   /** The domain types a reading reads, each after those its fields are read as, once. */
-  def data(v: Vocabulary, r: ReadAs): List[TypeName] = r match
+  def data(t: Theory, r: ReadAs): List[TypeName] = r match
     case Number | Text | Truth | Nothing => Nil
-    case ListOf(a)                       => data(v, a)
-    case OptionOf(a)                     => data(v, a)
-    case PairOf(a, b)                    => (data(v, a) ++ data(v, b)).distinct
+    case ListOf(a)                       => data(t, a)
+    case OptionOf(a)                     => data(t, a)
+    case PairOf(a, b)                    => (data(t, a) ++ data(t, b)).distinct
     case Data(n)                         =>
-      (fields(v, n).toList.flatten.flatMap(of(v, _)).flatMap(data(v, _)) :+ n).distinct
+      (fields(t, n).toList.flatten.flatMap(of(t, _)).flatMap(data(t, _)) :+ n).distinct

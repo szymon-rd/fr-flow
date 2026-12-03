@@ -44,6 +44,9 @@ Fixpoint read_params {X : Type} (ps : params X) (h : heap) (vs : list val) : opt
 Fixpoint param_touches {X : Type} (ps : params X) : list string :=
   match ps with p_nil => [] | p_cons r rest => touches r ++ param_touches rest end.
 
+Fixpoint param_enums {X : Type} (ps : params X) : list enum :=
+  match ps with p_nil => [] | p_cons r rest => enums r ++ param_enums rest end.
+
 Lemma params_kept {X} (ps : params X) h h' vs x :
   read_params ps h vs = Some x -> agree (param_touches ps) h h' -> read_params ps h' vs = Some x.
 Proof.
@@ -55,12 +58,13 @@ Proof.
 Qed.
 
 Lemma params_made {X} (ps : params X) x h :
-  room h -> exists h' vs, extends h h' /\ room h' /\ read_params ps h' vs = Some x.
+  room h -> cased (param_enums ps) h -> exists h' vs, extends h h' /\ room h' /\ read_params ps h' vs = Some x.
 Proof.
-  revert h. induction ps as [| A B r rest IH]; intros h Hr.
+  revert h. induction ps as [| A B r rest IH]; intros h Hr Hc.
   - destruct x. exists h, []. auto using extends_refl.
-  - destruct x as [a b]. destruct (IH b h Hr) as (h1 & vs & He & Hr1 & Hvs).
-    destruct (made r h1 a Hr1) as (h2 & v & He2 & Hr2 & Hv). exists h2, (v :: vs).
+  - destruct x as [a b]. cbn in Hc. destruct (IH b h Hr (cased_right _ _ _ Hc)) as (h1 & vs & He & Hr1 & Hvs).
+    destruct (made r h1 a Hr1 (cased_extends _ _ _ (cased_left _ _ _ Hc) He)) as (h2 & v & He2 & Hr2 & Hv).
+    exists h2, (v :: vs).
     repeat split; eauto using extends_trans. cbn.
     rewrite Hv, (params_kept rest _ _ _ _ Hvs (extends_agree _ _ _ He2)). reflexivity.
 Qed.
@@ -113,9 +117,16 @@ Section Computes.
   Variable gives : reading R.     (* the result, read *)
   Variable s : sym.
 
+  (** The enums whose cases the object, the arguments and the result are read of. *)
+  Definition read_enums : list enum := enums holds ++ param_enums given ++ enums gives.
+
+  (** A state a thread can call the method from: one it can call from, in which the cases of those enums are
+      made (`Reading.cases_made`): their modules have been initialised. *)
+  Definition ready (t : tid) (σ : state) : Prop := callable t σ /\ cased read_enums (s_obj σ).
+
   (** A state a thread calls the method from, on an object and arguments read as `st` and `a`. *)
   Definition called (t : tid) (σ : state) (on : val) (args : list val) (st : S) (a : A) : Prop :=
-    callable t σ /\ read holds (s_obj σ) on = Some st /\ read_params given (s_obj σ) args = Some a.
+    ready t σ /\ read holds (s_obj σ) on = Some st /\ read_params given (s_obj σ) args = Some a.
 
   (** What a call gave and left, read as `r` and `st'`. *)
   Definition gave (σ' : state) (on v : val) (r : R) (st' : S) : Prop :=
@@ -148,19 +159,24 @@ Section Computes.
       (fun r σ' => exists v, r = inr v /\ gave σ' on v (fst (model st a)) (snd (model st a))).
   Proof.
     intros Hm Hc. apply ends_call; [reflexivity |]. apply ends_bind.
-    eapply ends_wand; [exact (Hm _ _ _ _ _ _ Hc (proj1 (proj1 Hc))) |].
+    eapply ends_wand; [exact (Hm _ _ _ _ _ _ Hc (proj1 (proj1 (proj1 Hc)))) |].
     intros r σ' [_ H]. apply ends_ret. exact H.
   Qed.
 
-  (** Every typed object and arguments are those of some state a thread can call from. *)
-  Lemma some_called (st : S) (a : A) : exists t σ on args, called t σ on args st a.
+  (** Every typed object and arguments are those of some state a thread can call from, where the enums read
+      are well formed (`Reading.enums_ok`). *)
+  Lemma some_called (st : S) (a : A) :
+    enums_ok read_enums = true -> exists t σ on args, called t σ on args st a.
   Proof.
-    assert (room (fun _ => None)) as Hr by (exists 0; reflexivity).
-    destruct (made holds _ st Hr) as (h1 & on & _ & Hr1 & Hon).
-    destruct (params_made given a h1 Hr1) as (h2 & args & He & [n Hn] & Hargs).
+    intros Hok. destruct (cased_start _ Hok) as (h0 & Hr & Hc).
+    destruct (made holds _ st Hr (cased_left _ _ _ Hc)) as (h1 & on & He1 & Hr1 & Hon).
+    destruct (params_made given a h1 Hr1
+      (cased_extends _ _ _ (cased_left _ _ _ (cased_right _ _ _ Hc)) He1)) as (h2 & args & He & [n Hn] & Hargs).
     exists 0, (State (fun u => if Nat.eqb u 0 then Some (Thread (Method s) TStarted false) else None) h2
       (fun _ => None) None), on, args.
-    repeat split; cbn; eauto using kept_extends.
+    split; [split |]; [| exact (cased_extends _ _ _ Hc (extends_trans _ _ _ He1 He)) |
+      split; cbn; eauto using kept_extends].
+    repeat split; cbn; eauto.
     exists (Datatypes.S n). intros r Hle. cbn. destruct r; [lia |]. repeat split. apply Hn. lia.
   Qed.
 
@@ -175,9 +191,9 @@ Section Computes.
 
   (** A function the method computes is the one named. *)
   Theorem computed_model (model m : S -> A -> R * S) :
-    models model -> computed m -> forall st a, m st a = model st a.
+    models model -> computed m -> enums_ok read_enums = true -> forall st a, m st a = model st a.
   Proof.
-    intros Hm Hc st a. destruct (some_called st a) as (t & σ & on & args & Hcalled).
+    intros Hm Hc Hok st a. destruct (some_called st a Hok) as (t & σ & on & args & Hcalled).
     destruct (ends_some _ _ _ _ _ (models_ends _ _ _ _ _ _ _ Hm Hcalled)) as (r & σq & (v & -> & Hr & Hs) & Hrun).
     assert (calls st a (fst (model st a)) (snd (model st a))) as Hone.
     { exists t, σ, on, args, v, (terminate σq t). unfold gave. rewrite terminate_objects. auto. }
@@ -232,7 +248,7 @@ Section Computes.
   Definition left_by (t : tid) (on : val) (args : list val) (a : A) (e : event) : Prop :=
     match e with
     | Step σ σ1 _ =>
-        callable t σ1 /\ persists (s_obj σ) (s_obj σ1) /\ read_params given (s_obj σ1) args = Some a /\
+        ready t σ1 /\ persists (s_obj σ) (s_obj σ1) /\ read_params given (s_obj σ1) args = Some a /\
         exists st1, read holds (s_obj σ1) on = Some st1
     end.
 
@@ -265,7 +281,8 @@ Section Computes.
     apply among_inv in Hrest. destruct Hrest as (-> & -> & ->).
     inversion Hleft as [| e l Hh _]; subst. destruct Hh as (Hcall & _ & Hp & st1 & Hst1).
     assert (called t σ1 on args st1 a) as Hc1 by (repeat split; assumption || apply Hcall).
-    destruct (ends_returns _ _ _ _ _ (Hm _ _ _ _ _ _ Hc1 (proj1 Hcall)) _ _ Hret) as (_ & w & -> & Hres & Hafter).
+    destruct (ends_returns _ _ _ _ _ (Hm _ _ _ _ _ _ Hc1 (proj1 (proj1 Hcall))) _ _ Hret)
+      as (_ & w & -> & Hres & Hafter).
     specialize (HB st1). destruct (model st1 a) as [res st2]. cbn [fst snd] in *.
     exists w, res, st2, [(st1, st2)], [(st, st1)]. split; [reflexivity |]. split; [split; assumption |].
     split; [| exact HB]. constructor; [apply Hc | exact Hst1 | exact Hafter | constructor].
@@ -277,7 +294,7 @@ Section Computes.
 
   Definition relies (t : tid) (on : val) (args : list val) (a : A) (Rt : S -> S -> Prop) : state -> state -> Prop :=
     fun σ σ1 =>
-      callable t σ1 /\ persists (s_obj σ) (s_obj σ1) /\ read_params given (s_obj σ1) args = Some a /\
+      ready t σ1 /\ persists (s_obj σ) (s_obj σ1) /\ read_params given (s_obj σ1) args = Some a /\
       exists st1, read holds (s_obj σ1) on = Some st1 /\
         forall st, read holds (s_obj σ) on = Some st -> Rt st st1.
 
@@ -346,7 +363,7 @@ Section Computes.
     among_all st a (fun x =>
       (forall m, In m (snd (snd x)) -> Rt (fst m) (snd m)) -> forall m, In m (fst (snd x)) -> Gt (fst m) (snd m)).
   Proof.
-    intros Hn H1 H2 t σ on args r σ' es Hc Hrun Hleft. pose proof (proj1 (proj1 Hc)) as F.
+    intros Hn H1 H2 t σ on args r σ' es Hc Hrun Hleft. pose proof (proj1 (proj1 (proj1 Hc))) as F.
     destruct (ends_among _ _ _ _ _ _ _ _ (among_ends _ _ _ _ _ _ _ Hn (H1 t σ on args Hc) F) _ _ _ Hrun
       (left_relied _ _ _ _ _ Hleft))
       as [Hg (_ & v & res & st' & -> & Hgave)].

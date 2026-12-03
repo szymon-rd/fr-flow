@@ -30,5 +30,5 @@ Lemma Lemmas_ordered_is (ordered : Arith -> Z -> Z -> Z -> Prop) :
     (fun st a => (ordered st (fst a) (fst (snd a)) (fst (snd (snd a))), st)) ->
   forall s x y z, ordered s x y z = ((x < y /\ y <= z) \/ (x > y /\ y >= z) \/ ~ x <> Arith_bias s \/ x = z).
 Proof.
-  intros H s x y z. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_ordered_runs H s (x, (y, (z, tt))))).
+  intros H s x y z. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_ordered_runs H eq_refl s (x, (y, (z, tt))))).
 Qed.

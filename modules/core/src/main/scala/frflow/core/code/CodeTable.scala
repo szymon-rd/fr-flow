@@ -19,6 +19,10 @@ final case class CodeTable(attached: Map[SymbolName, Attachment], unclaimed: Set
     (codes.collect { case Code.Executing(us) => us }.flatten ++
       codes.collect { case Code.Computed(_, us, _) => us }.flatten.sortBy(_.name)).distinctBy(_.name)
 
+  /** The names of the classes the files read define. */
+  lazy val defined: List[String] =
+    read.flatMap(_.tree.collect { case Datum.Of("ClassDef", Datum.Text(name) :: _) => name }).distinct
+
   /** Whether a word is an execution of the code read. */
   def executes: Boolean = attached.values.exists(_.code match
     case Code.Executing(_) => true

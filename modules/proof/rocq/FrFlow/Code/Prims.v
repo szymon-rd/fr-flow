@@ -89,7 +89,7 @@ Definition eq_ (T : table) (a b : val) : D := truth (equal T a b).
 Definition ne_ (T : table) (a b : val) : D := truth (r <~ equal T a b ;; oret (negb r)).
 Definition ref_eq (T : table) (a b : val) : D :=
   match a, b with
-  | VObj (Ref c r), VObj (Ref c' r') => oret (VBool (same_place r r' && String.eqb c c'))
+  | VObj (Ref c r), VObj (Ref c' r') => oret (VBool (String.eqb c c' && same_place r r'))
   | _, _ =>
       match same_val T 1 a b with
       | Some r => oret (VBool r)

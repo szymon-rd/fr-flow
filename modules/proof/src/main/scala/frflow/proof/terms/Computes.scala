@@ -20,7 +20,7 @@ object Computes:
   def of(t: Theory, s: SymbolName): Option[Computes] =
     (t.code.attached.get(s).map(_.code), t.vocabulary.symbol(s).map(_.ty)).tupled.collect {
       case (Code.Computed(m, _, _), SymbolType.Typed(Ty.FnOf(state :: ins, out))) if owns(t, m, state) =>
-        val read = ReadAs.of(t.vocabulary, _)
+        val read = ReadAs.of(t, _)
         (read(state), ins.traverse(read), result(m, state, out).flatMap(read)).mapN(Computes(s, m, _, _, _))
     }.flatten
 

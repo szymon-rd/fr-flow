@@ -42,8 +42,8 @@ import scala.concurrent.duration.*
     "payments" -> ("f52d1c9feac8203d", "df9e14561c6225f0"),
     "prices" -> ("074bcfce8582c808", "c55df6f055a7bc15"),
     "counter" -> ("0309d9396fb99058", "6ce488dd43988124"),
-    "rates" -> ("4e8629370b231e4e", "f74274715f6497e0"),
-    "agree" -> ("105ace2f08d9fcd7", "b1f9d53f1ade8371"))
+    "rates" -> ("2b7c511824a12f0a", "f74274715f6497e0"),
+    "agree" -> ("60b4a63da1bcbd24", "b1f9d53f1ade8371"))
 
   test("the Rocq generated for each model, and the content of its nodes, are what they were") {
     models.traverse((name, model, examples) => digests(model, examples()).map(name -> _)).map { got =>

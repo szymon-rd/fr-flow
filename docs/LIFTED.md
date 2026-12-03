@@ -295,11 +295,19 @@ model that has one:
 | `Unit` | `unit` |
 | `List[A]`, `Option[A]`, a pair | the list, option or pair of what `A` is read as |
 | a case class, the class given for a structure | a record: an object of the class, each field read |
-| an enum whose cases all have fields | an inductive type: an object of the class of one of its cases |
+| an enum | an inductive type: an object of the class of one of its cases; of a case with no field, the object the enum's module holds for it |
 
-A type with no reading: `Int`, `Long`, a map, a set, `Either`, a tuple of three or more, a function, an enum
-with a case that has no field. A member that takes, gives or holds a value of such a type is stated as before,
-over the term compiled from its body.
+A type with no reading: `Int`, `Long`, a map, a set, `Either`, a tuple of three or more, a function, a sealed
+trait with an `object` among its cases. A member that takes, gives or holds a value of such a type is stated as
+before, over the term compiled from its body.
+
+*A case with no field* (`Delivery.Collected`) is one object. Scala makes it when the enum's module
+(`Delivery$`) is initialised and keeps it in the module's field of the case's name; a `match` on it compares
+objects (the Scala 3 Reference, "Enumerations"). The machine does the same, so the reading speaks of the module:
+the generated `e_<Type>` says where the module's object is, the module's class, the class of those objects and
+the cases' names, and a value is read as the case whose field of the module holds it (`Reading.r_cases`). Such a
+reading is only meaningful where the module is initialised (`Reading.cases_made`), and that is part of what a
+call is taken from (below).
 
 **The statement.** A claim is a proposition over functions on typed values, one function for each member it
 mentions (`<node>_claim`). A member that does not change its object is a function `State -> args -> Result`;
@@ -318,7 +326,9 @@ Definition commitMovesPast_Obl_impl : Prop :=
 
 `Computes.computed` (`FrFlow/Code/Computes.v`) is said over the machine's runs alone. A *call* of a method is a
 run in which one thread calls it, alone, from a state where the object and the arguments are read as typed
-values, and which returns a result and leaves the object read as typed values. A function is *computed* by the
+values and the module of every enum those readings speak of is initialised (`Computes.ready`), and which
+returns a result and leaves the object read as typed values. A call made before such a module was first named
+is not among them: nothing is claimed of it. A function is *computed* by the
 method when, of every object and arguments some call is of, what the function gives is what one of those calls
 gave and left.
 
@@ -328,8 +338,11 @@ open at once (`frflow_by_hand`); no search is run on it. A proof may use either 
 1. *Go through the code.* The rules of `FrFlow/Rules/Alone.v` take a function of the code step by step, from a
    state in which its arguments are read: `alone_enter` (a method, from its first step), `alone_run` (as far as
    the code goes by itself), `alone_branch`, `alone_called` and `alone_called_as` (a call, by a lemma proven of
-   what it runs; the second where the call names a trait's member), `alone_assign` (a field written),
-   `alone_make`, `alone_made` and `alone_parent` (an object made), `alone_end`. `FrFlow/Rules/Collections.v` has
+   what it runs; the second where the call names a trait's member), `alone_into` (a call, run in place),
+   `alone_compare` and `alone_compared` (two objects of different classes compared, by the first's `equals`),
+   `alone_assign` (a field written), `alone_make`, `alone_made` and `alone_parent` (an object made),
+   `alone_end`. A value read as an enum is taken apart by `read_enum`, a goal for each case, and what a call
+   takes of an enum's module by `cased_open`. `FrFlow/Rules/Collections.v` has
    the rule of each operation of a list that takes a function (`alone_find`, `alone_filter`, `alone_exists`,
    `alone_map`, `alone_fold`, `alone_contains`).
 2. *Name a function and prove it is what the method computes.* `Computes.models` says that every call of the
@@ -439,8 +452,9 @@ Rocq, and the property proven is not a contract annotation on the function but t
    over two calls at once (a call among others is read one call at a time).
 6. **More of Scala.** `Int` and `Long` with their bounds proven, strings' operations, tuples taken apart in a
    pattern, generic functions, the rest of the collections.
-7. **More readings.** `Int` and `Long`, a map, a set, `Either`, a tuple of three or more, an enum with a case that
-   has no field: a member over one of them is still stated over the term compiled from its body.
+7. **More readings.** `Int` and `Long`, a map, a set, `Either`, a tuple of three or more: a member over one of
+   them is still stated over the term compiled from its body. That an enum's module, once named, holds its
+   cases as `e_<Type>` says is not proven by FrFlow: it is what a call is taken from.
 8. **More of other callers.** A claim over other callers (`call.amongOthers`) is stated over the code as it
    runs; a schedule of an example (`call.among(between)`) and the steps of a call not made among others are
    still evaluated on the function read from the body. The other callers act only before a step, a step being

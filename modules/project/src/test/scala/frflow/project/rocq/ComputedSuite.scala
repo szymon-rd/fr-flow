@@ -16,6 +16,7 @@ import scala.annotation.experimental
 @experimental class ComputedSuite extends munit.FunSuite:
   private lazy val links = Projects.bare(Projects.links)
   private lazy val payments = Projects.bare(Projects.elaborated(_root_.payments.payments))
+  private lazy val rates = Projects.bare(Projects.elaborated(frflow.eval.prices.RatesModel.model))
 
   private def spec(a: Analysis, node: String): String =
     a.rocq.text(a.lowering.layout.ofNode(NodeId(node), NodePart.Spec)).getOrElse(fail(s"no Spec of $node"))
@@ -67,6 +68,26 @@ import scala.annotation.experimental
     assert(readings.indexOf("Definition r_Account") < readings.indexOf("Definition r_Posting"), readings)
   }
 
+  test("a case of an enum that holds nothing is read as the object the enum's module holds for it") {
+    val readings = rates.rocq.text(rates.lowering.layout.readings).getOrElse(fail("no readings"))
+    assert(readings.contains("Require Export FrFlowGen.Rates.Code."), readings)
+    assert(readings.contains("Definition e_Delivery : Reading.enum := Eval vm_compute in\n  Reading.Enum\n" +
+      "    (match FrFlow.Scala.Table.module_at Code_table \"frflow.eval.prices.Rates$.Delivery$\"%string with"),
+      readings)
+    assert(readings.contains("(cons \"Collected\"%string nil)."), readings)
+    assert(readings.contains("Reading.r_iso (Reading.r_either (Reading.r_cases e_Delivery eq_refl) " +
+      "(Reading.r_either (Reading.r_object \"frflow.eval.prices.Rates$.Delivery$.Posted\"%string"), readings)
+    assert(readings.contains("(Reading.cases_object_disjoint e_Delivery eq_refl " +
+      "\"frflow.eval.prices.Rates$.Delivery$.Posted\"%string _ _ eq_refl)"), readings)
+    assert(readings.contains("(fun x => match x with inl (inl tt) => Delivery_Collected | inr (inl (x1, tt)) => " +
+      "Delivery_Posted x1 | inr (inr (x1, (x2, tt))) => Delivery_Courier x1 x2 | inl (inr e) => match e with end " +
+      "end)"), readings)
+    val asked = impl(rates, "noVoucherChargesTheFee")
+    assert(asked.contains("(Computes.computed (Conforms.run Code_classes) r_Rating (Computes.p_cons r_Parcel " +
+      "Computes.p_nil) Reading.r_Z (Tree.Member \"frflow.eval.prices.Rates$.ListedRates\"%string " +
+      "\"fee\"%string"), asked)
+  }
+
   test("a holder's impl takes each member its parts mention to be what the code read computes") {
     val asked = impl(payments, "handledIsApplied")
     assert(asked.contains("(Tree.Member \"payments.StreamPaymentHandler\"%string \"handle\"%string"), asked)
@@ -89,7 +110,7 @@ import scala.annotation.experimental
   }
 
   test("a type with a value the library has no reading of has no reading") {
-    val v = payments.decided.theory.vocabulary
+    val v = payments.decided.theory
     List(Ty.SetOf(Ty.Str), Ty.MapOf(Ty.Str, Ty.Bool), Ty.EitherOf(Ty.Str, Ty.Bool), Ty.Num(NumKind.Int32),
       Ty.TupleOf(List(Ty.Str, Ty.Str, Ty.Str)), Ty.FnOf(List(Ty.Str), Ty.Bool)).foreach(t =>
       assertEquals(ReadAs.of(v, t), None, t.toString))

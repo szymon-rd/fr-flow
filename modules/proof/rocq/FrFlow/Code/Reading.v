@@ -8,7 +8,8 @@
     Of every reading two things hold. A value read in a heap is read the same in any heap that has the objects
     of the classes the reading looks at (`touches`) as they were (`kept`): so what is read stays as objects are
     made, and as objects of other classes change. Every typed value is read from some value, in some heap that
-    has what a given heap with room has (`made`).
+    has what a given heap with room has (`made`), where the cases of the enums the reading reads (`enums`) are
+    made in the given heap.
 
     The readings here are of the types a model's values have; the reading of each type of a model is generated
     from them, where the model is. *)
@@ -47,15 +48,77 @@ Proof. intros H r c fs Hr _. auto. Qed.
 Lemma agree_more cs cs' h h' : agree (cs ++ cs') h h' -> agree cs h h' /\ agree cs' h h'.
 Proof. intros H. split; intros r c fs Hr Hin; apply (H r c fs Hr); apply in_or_app; auto. Qed.
 
+(** ** An enum's cases that hold nothing
+
+    A case of an enum that has no field (`Zone.Local`) is one object. It is made when the enum's module is
+    initialised and held in the module's field of the case's name, and a `match` on it compares objects (the
+    Scala 3 Reference, "Enumerations": the translation of a case with no parameter). An enum is told here by
+    where its module's object is, the module's class, the class of the cases' objects and the cases' names. *)
+Record enum := Enum {
+  e_place : nat;
+  e_module : string;
+  e_class : string;
+  e_names : list string }.
+
+(** A class's object that has been initialised (`Meaning.module_init`). *)
+Definition initialised (fs : list (string * val)) : Prop := field fs "<init>" = Some VUnit.
+
+(** The enum's cases are made: its module is initialised, and holds for each case an object of the cases'
+    class, a different one for each. *)
+Definition cases_made (e : enum) (h : heap) : Prop :=
+  exists ms, h (e_place e) = Some (e_module e, ms) /\ initialised ms /\
+    (forall n, In n (e_names e) ->
+       exists r fs, plain ms n = Some (VObj (Ref (e_class e) r)) /\ h r = Some (e_class e, fs)) /\
+    (forall n n' v, In n (e_names e) -> In n' (e_names e) -> plain ms n = Some v -> plain ms n' = Some v -> n = n').
+
+Definition cased (es : list enum) (h : heap) : Prop := forall e, In e es -> cases_made e h.
+
+Lemma cases_extends e h h' : cases_made e h -> extends h h' -> cases_made e h'.
+Proof.
+  intros (ms & Hm & Hi & Hn & Hd) He. exists ms. repeat split; auto.
+  intros n Hin. destruct (Hn n Hin) as (r & fs & Hp & Hr). eauto.
+Qed.
+
+Lemma cased_extends es h h' : cased es h -> extends h h' -> cased es h'.
+Proof. intros H He e Hin. exact (cases_extends e h h' (H e Hin) He). Qed.
+
+Lemma cased_left es es' h : cased (es ++ es') h -> cased es h.
+Proof. intros H e Hin. apply H. apply in_or_app. auto. Qed.
+
+Lemma cased_right es es' h : cased (es ++ es') h -> cased es' h.
+Proof. intros H e Hin. apply H. apply in_or_app. auto. Qed.
+
+Lemma cased_app es es' h : cased es h -> cased es' h -> cased (es ++ es') h.
+Proof. intros H H' e Hin. apply in_app_or in Hin as [Hin | Hin]; auto. Qed.
+
+Lemma cased_nil h : cased [] h.
+Proof. intros e []. Qed.
+
+(** The classes of the enums' modules and of their cases' objects. *)
+Definition enum_classes (es : list enum) : list string := flat_map (fun e => [e_module e; e_class e]) es.
+
+(** The cases stay made while the objects of those classes are as they were. *)
+Lemma cased_agree es h h' : cased es h -> agree (enum_classes es) h h' -> cased es h'.
+Proof.
+  intros H Ha e Hin. destruct (H e Hin) as (ms & Hm & Hi & Hn & Hd).
+  assert (forall c, c = e_module e \/ c = e_class e -> In c (enum_classes es)) as Hc.
+  { intros c Hor. apply in_flat_map. exists e. split; [exact Hin |]. cbn. destruct Hor; auto. }
+  exists ms. split; [apply (Ha _ _ _ Hm); auto |]. repeat split; auto.
+  intros n Hn'. destruct (Hn n Hn') as (r & fs & Hp & Hr). exists r, fs. split; [exact Hp |].
+  apply (Ha _ _ _ Hr). auto.
+Qed.
+
 Record reading (X : Type) := Reading {
   read : heap -> val -> option X;
   touches : list string;
+  enums : list enum;
   kept : forall h h' v x, read h v = Some x -> agree touches h h' -> read h' v = Some x;
-  made : forall h x, room h -> exists h' v, extends h h' /\ room h' /\ read h' v = Some x }.
+  made : forall h x, room h -> cased enums h -> exists h' v, extends h h' /\ room h' /\ read h' v = Some x }.
 Arguments read {X} _ _ _.
 Arguments touches {X} _.
+Arguments enums {X} _.
 Arguments kept {X} _ {h h' v x} _ _.
-Arguments made {X} _ _ _ _.
+Arguments made {X} _ _ _ _ _.
 
 Lemma kept_extends {X} (r : reading X) h h' v x : read r h v = Some x -> extends h h' -> read r h' v = Some x.
 Proof. intros H E. exact (kept r H (extends_agree _ _ _ E)). Qed.
@@ -72,8 +135,8 @@ Ltac read_cases H :=
 (** A reading of values that are read with no heap: `of` reads a value, `to` gives the value of each. *)
 Definition r_value {X : Type} (get : val -> option X) (to : X -> val) (back : forall x, get (to x) = Some x)
     : reading X :=
-  Reading X (fun _ v => get v) [] (fun _ _ _ _ H _ => H)
-    (fun h x Hr => ex_intro _ h (ex_intro _ (to x) (conj (extends_refl h) (conj Hr (back x))))).
+  Reading X (fun _ v => get v) [] [] (fun _ _ _ _ H _ => H)
+    (fun h x Hr _ => ex_intro _ h (ex_intro _ (to x) (conj (extends_refl h) (conj Hr (back x))))).
 
 (** A truth value: a model's is a proposition. *)
 Definition read_prop (h : heap) (v : val) : option Prop :=
@@ -88,7 +151,8 @@ Proof.
     apply propositional_extensionality. split; [discriminate | tauto].
 Qed.
 
-Definition r_prop : reading Prop := Reading Prop read_prop [] (fun _ _ _ _ H _ => H) prop_made.
+Definition r_prop : reading Prop :=
+  Reading Prop read_prop [] [] (fun _ _ _ _ H _ => H) (fun h P Hr _ => prop_made h P Hr).
 
 (** A number of any size (`BigInt`). *)
 Definition r_Z : reading Z :=
@@ -114,13 +178,14 @@ Section Iso.
     rewrite (kept r E Ha). exact H.
   Qed.
 
-  Lemma iso_made h x : room h -> exists h' v, extends h h' /\ room h' /\ read_iso h' v = Some x.
+  Lemma iso_made h x :
+    room h -> cased (enums r) h -> exists h' v, extends h h' /\ room h' /\ read_iso h' v = Some x.
   Proof.
-    intros Hr. destruct (made r h (from x) Hr) as (h' & v & He & Hr' & Hv).
+    intros Hr Hc. destruct (made r h (from x) Hr Hc) as (h' & v & He & Hr' & Hv).
     exists h', v. repeat split; auto. unfold read_iso. rewrite Hv. cbn. f_equal. apply back.
   Qed.
 
-  Definition r_iso : reading B := Reading B read_iso (touches r) iso_kept iso_made.
+  Definition r_iso : reading B := Reading B read_iso (touches r) (enums r) iso_kept iso_made.
 End Iso.
 
 Section Option.
@@ -139,15 +204,17 @@ Section Option.
       repeat match goal with E : read r h ?y = Some _ |- _ => rewrite (kept r E Ha); clear E end;
       repeat match goal with E : _ = true |- _ => rewrite E; clear E end; exact H.
   Qed.
-  Lemma option_made h x : room h -> exists h' v, extends h h' /\ room h' /\ read_option h' v = Some x.
+  Lemma option_made h x :
+    room h -> cased (enums r) h -> exists h' v, extends h h' /\ room h' /\ read_option h' v = Some x.
   Proof.
-    destruct x as [a |]; intros Hr.
-    - destruct (made r h a Hr) as (h' & v & He & Hr' & Hv). exists h', (some v). repeat split; auto.
+    destruct x as [a |]; intros Hr Hc.
+    - destruct (made r h a Hr Hc) as (h' & v & He & Hr' & Hv). exists h', (some v). repeat split; auto.
       cbn. rewrite Hv. reflexivity.
     - exists h, none. repeat split; auto using extends_refl.
   Qed.
 
-  Definition r_option : reading (option A) := Reading _ read_option (touches r) option_kept option_made.
+  Definition r_option : reading (option A) :=
+    Reading _ read_option (touches r) (enums r) option_kept option_made.
 End Option.
 
 Section Pair.
@@ -173,14 +240,18 @@ Section Pair.
       end.
     exact H.
   Qed.
-  Lemma pair_made h x : room h -> exists h' v, extends h h' /\ room h' /\ read_pair h' v = Some x.
+  Lemma pair_made h x :
+    room h -> cased (enums ra ++ enums rb) h -> exists h' v, extends h h' /\ room h' /\ read_pair h' v = Some x.
   Proof.
-    destruct x as [a b]. intros Hr. destruct (made ra h a Hr) as (h1 & v & He & Hr1 & Hv).
-    destruct (made rb h1 b Hr1) as (h2 & w & He2 & Hr2 & Hw). exists h2, (pair v w).
+    destruct x as [a b]. intros Hr Hc.
+    destruct (made ra h a Hr (cased_left _ _ _ Hc)) as (h1 & v & He & Hr1 & Hv).
+    destruct (made rb h1 b Hr1 (cased_extends _ _ _ (cased_right _ _ _ Hc) He)) as (h2 & w & He2 & Hr2 & Hw).
+    exists h2, (pair v w).
     repeat split; eauto using extends_trans. cbn. rewrite (kept_extends ra _ _ _ _ Hv He2), Hw. reflexivity.
   Qed.
 
-  Definition r_pair : reading (A * B) := Reading _ read_pair (touches ra ++ touches rb) pair_kept pair_made.
+  Definition r_pair : reading (A * B) :=
+    Reading _ read_pair (touches ra ++ touches rb) (enums ra ++ enums rb) pair_kept pair_made.
 End Pair.
 
 (** A list: each of its values read. *)
@@ -200,12 +271,12 @@ Proof.
 Qed.
 
 Lemma read_all_made {A} (r : reading A) h xs :
-  room h -> exists h' vs, extends h h' /\ room h' /\ read_all r h' vs = Some xs.
+  room h -> cased (enums r) h -> exists h' vs, extends h h' /\ room h' /\ read_all r h' vs = Some xs.
 Proof.
-  revert h. induction xs as [| x xs IH]; intros h Hr.
+  revert h. induction xs as [| x xs IH]; intros h Hr Hc.
   - exists h, []. auto using extends_refl.
-  - destruct (IH h Hr) as (h1 & vs & He & Hr1 & Hvs).
-    destruct (made r h1 x Hr1) as (h2 & v & He2 & Hr2 & Hv). exists h2, (v :: vs).
+  - destruct (IH h Hr Hc) as (h1 & vs & He & Hr1 & Hvs).
+    destruct (made r h1 x Hr1 (cased_extends _ _ _ Hc He)) as (h2 & v & He2 & Hr2 & Hv). exists h2, (v :: vs).
     repeat split; eauto using extends_trans. cbn.
     rewrite Hv, (read_all_kept r _ _ _ _ Hvs (extends_agree _ _ _ He2)). reflexivity.
 Qed.
@@ -219,12 +290,13 @@ Section List.
   Lemma list_kept h h' v x : read_list h v = Some x -> agree (touches r) h h' -> read_list h' v = Some x.
   Proof. intros H Ha. destruct v; try discriminate. exact (read_all_kept r _ _ _ _ H Ha). Qed.
 
-  Lemma list_made h xs : room h -> exists h' v, extends h h' /\ room h' /\ read_list h' v = Some xs.
+  Lemma list_made h xs :
+    room h -> cased (enums r) h -> exists h' v, extends h h' /\ room h' /\ read_list h' v = Some xs.
   Proof.
-    intros Hr. destruct (read_all_made r h xs Hr) as (h' & vs & He & Hr' & Hvs). exists h', (VList vs). auto.
+    intros Hr Hc. destruct (read_all_made r h xs Hr Hc) as (h' & vs & He & Hr' & Hvs). exists h', (VList vs). auto.
   Qed.
 
-  Definition r_list : reading (list A) := Reading _ read_list (touches r) list_kept list_made.
+  Definition r_list : reading (list A) := Reading _ read_list (touches r) (enums r) list_kept list_made.
 End List.
 
 (** ** Objects *)
@@ -248,6 +320,9 @@ Fixpoint read_fields {X : Type} (fs : fields X) (h : heap) (vs : list (string * 
 Fixpoint field_touches {X : Type} (fs : fields X) : list string :=
   match fs with f_nil => [] | f_cons _ r rest => touches r ++ field_touches rest end.
 
+Fixpoint field_enums {X : Type} (fs : fields X) : list enum :=
+  match fs with f_nil => [] | f_cons _ r rest => enums r ++ field_enums rest end.
+
 Fixpoint field_names {X : Type} (fs : fields X) : list string :=
   match fs with f_nil => [] | f_cons name _ rest => name :: field_names rest end.
 
@@ -262,13 +337,14 @@ Proof.
 Qed.
 
 Lemma fields_made {X} (fs : fields X) x h :
-  room h -> exists h' vs, extends h h' /\ room h' /\ map fst vs = field_names fs /\
+  room h -> cased (field_enums fs) h -> exists h' vs, extends h h' /\ room h' /\ map fst vs = field_names fs /\
     forall all, (forall n v, In (n, v) vs -> plain all n = Some v) -> read_fields fs h' all = Some x.
 Proof.
-  revert h. induction fs as [| A B name r rest IH]; intros h Hr.
+  revert h. induction fs as [| A B name r rest IH]; intros h Hr Hc.
   - destruct x. exists h, []. repeat split; auto using extends_refl.
-  - destruct x as [a b]. destruct (IH b h Hr) as (h1 & vs & He & Hr1 & Hn & Hvs).
-    destruct (made r h1 a Hr1) as (h2 & v & He2 & Hr2 & Hv). exists h2, ((name, v) :: vs).
+  - destruct x as [a b]. cbn in Hc. destruct (IH b h Hr (cased_right _ _ _ Hc)) as (h1 & vs & He & Hr1 & Hn & Hvs).
+    destruct (made r h1 a Hr1 (cased_extends _ _ _ (cased_left _ _ _ Hc) He)) as (h2 & v & He2 & Hr2 & Hv).
+    exists h2, ((name, v) :: vs).
     repeat split; eauto using extends_trans; [cbn; f_equal; exact Hn |].
     intros all Hall. cbn. rewrite (Hall name v (or_introl eq_refl)), Hv.
     rewrite (fields_kept rest _ _ _ _ (Hvs all (fun n w Hin => Hall n w (or_intror Hin)))
@@ -330,9 +406,10 @@ Section Object.
     apply (fields_kept fs _ _ _ _ H). intros r' c' vs' Hr Hin. apply (Ha r' c' vs' Hr). right. exact Hin.
   Qed.
 
-  Lemma object_made h x : room h -> exists h' v, extends h h' /\ room h' /\ read_object h' v = Some x.
+  Lemma object_made h x :
+    room h -> cased (field_enums fs) h -> exists h' v, extends h h' /\ room h' /\ read_object h' v = Some x.
   Proof.
-    intros Hr. destruct (fields_made fs x h Hr) as (h1 & vs & He & [n Hn] & Hnames & Hvs).
+    intros Hr Hc. destruct (fields_made fs x h Hr Hc) as (h1 & vs & He & [n Hn] & Hnames & Hvs).
     pose (h2 := fun r => if Nat.eq_dec r n then Some (cls, vs) else h1 r).
     assert (extends h1 h2) as He2.
     { intros r o Ho. unfold h2. destruct (Nat.eq_dec r n) as [-> |]; [| exact Ho].
@@ -344,7 +421,8 @@ Section Object.
       apply clean_plain. rewrite Hnames. exact ok.
   Qed.
 
-  Definition r_object : reading X := Reading X read_object (cls :: field_touches fs) object_kept object_made.
+  Definition r_object : reading X :=
+    Reading X read_object (cls :: field_touches fs) (field_enums fs) object_kept object_made.
 End Object.
 
 (** ** A value of one of two kinds: an enum's value, an object of one of its cases' classes *)
@@ -368,16 +446,17 @@ Section Either.
     destruct (read ra h' v) as [a' |] eqn:Ea'; [destruct (apart _ _ _ _ Ea' Eb') |]. rewrite Eb'. exact H.
   Qed.
 
-  Lemma either_made h x : room h -> exists h' v, extends h h' /\ room h' /\ read_either h' v = Some x.
+  Lemma either_made h x :
+    room h -> cased (enums ra ++ enums rb) h -> exists h' v, extends h h' /\ room h' /\ read_either h' v = Some x.
   Proof.
-    intros Hr. unfold read_either. destruct x as [a | b].
-    - destruct (made ra h a Hr) as (h' & v & He & Hr' & Hv). exists h', v. rewrite Hv. auto.
-    - destruct (made rb h b Hr) as (h' & v & He & Hr' & Hv). exists h', v. repeat split; auto.
+    intros Hr Hc. unfold read_either. destruct x as [a | b].
+    - destruct (made ra h a Hr (cased_left _ _ _ Hc)) as (h' & v & He & Hr' & Hv). exists h', v. rewrite Hv. auto.
+    - destruct (made rb h b Hr (cased_right _ _ _ Hc)) as (h' & v & He & Hr' & Hv). exists h', v. repeat split; auto.
       destruct (read ra h' v) as [a |] eqn:Ea; [destruct (apart _ _ _ _ Ea Hv) |]. rewrite Hv. reflexivity.
   Qed.
 
   Definition r_either : reading (A + B) :=
-    Reading _ read_either (touches ra ++ touches rb) either_kept either_made.
+    Reading _ read_either (touches ra ++ touches rb) (enums ra ++ enums rb) either_kept either_made.
 
   Lemma read_either_inv h v x :
     read r_either h v = Some x ->
@@ -521,6 +600,267 @@ Lemma read_field_of {A B} name (r : reading A) (rest : fields B) h vs v a b :
   plain vs name = Some v -> read r h v = Some a -> read_fields rest h vs = Some b ->
   read_fields (f_cons name r rest) h vs = Some (a, b).
 Proof. cbn. intros -> -> ->. reflexivity. Qed.
+
+(** ** The cases of an enum that hold nothing, read *)
+
+(** One of the cases named. *)
+Fixpoint one_of (names : list string) : Type :=
+  match names with [] => Empty_set | _ :: rest => (unit + one_of rest)%type end.
+
+(** The name of the case. *)
+Fixpoint case_name (names : list string) : one_of names -> string :=
+  match names with
+  | [] => fun x => match x with end
+  | n :: rest => fun x => match x with inl _ => n | inr y => case_name rest y end
+  end.
+
+Lemma case_name_in names (x : one_of names) : In (case_name names x) names.
+Proof. induction names as [| n rest IH]; [destruct x |]. destruct x as [u | y]; cbn; auto. Qed.
+
+Section Cases.
+  Variable e : enum.
+  Hypothesis ok : distinct (e_names e) = true.
+
+  (** A field holds the object of the cases' class at `r`. *)
+  Definition holds_at (ms : list (string * val)) (n : string) (r : nat) : bool :=
+    match plain ms n with
+    | Some (VObj (Ref c r')) => String.eqb c (e_class e) && Nat.eqb r' r
+    | _ => false
+    end.
+
+  Lemma holds_at_true ms n r : holds_at ms n r = true <-> plain ms n = Some (VObj (Ref (e_class e) r)).
+  Proof.
+    unfold holds_at. split; intros H.
+    - read_cases H. apply andb_prop in H as [Hc Hr]. apply String.eqb_eq in Hc. apply Nat.eqb_eq in Hr.
+      subst. reflexivity.
+    - rewrite H, String.eqb_refl, Nat.eqb_refl. reflexivity.
+  Qed.
+
+  (** The case whose field holds the object at `r`: the first of the names. *)
+  Fixpoint which (names : list string) (ms : list (string * val)) (r : nat) : option (one_of names) :=
+    match names with
+    | [] => None
+    | n :: rest => if holds_at ms n r then Some (inl tt) else option_map inr (which rest ms r)
+    end.
+
+  Lemma which_held names ms r (x : one_of names) :
+    which names ms r = Some x -> plain ms (case_name names x) = Some (VObj (Ref (e_class e) r)).
+  Proof.
+    induction names as [| n rest IH]; [destruct x |]. cbn. destruct (holds_at ms n r) eqn:E.
+    - intros H. injection H as <-. apply holds_at_true. exact E.
+    - destruct (which rest ms r) as [y |]; [| discriminate]. intros H. injection H as <-. exact (IH y eq_refl).
+  Qed.
+
+  Lemma which_made (ms : list (string * val)) names :
+    distinct names = true ->
+    (forall n, In n names -> exists r, plain ms n = Some (VObj (Ref (e_class e) r))) ->
+    (forall n n' v, In n names -> In n' names -> plain ms n = Some v -> plain ms n' = Some v -> n = n') ->
+    forall x : one_of names,
+      exists r, plain ms (case_name names x) = Some (VObj (Ref (e_class e) r)) /\ which names ms r = Some x.
+  Proof.
+    induction names as [| n rest IH]; intros Hd Hn Ha x; [destruct x |].
+    cbn in Hd. apply andb_prop in Hd as [Hfresh Hd]. destruct x as [[] | y].
+    - destruct (Hn n (or_introl eq_refl)) as (r & Hp). exists r. split; [exact Hp |]. cbn.
+      rewrite (proj2 (holds_at_true ms n r) Hp). reflexivity.
+    - destruct (IH Hd (fun m Hm => Hn m (or_intror Hm))
+        (fun a b v Ha' Hb' => Ha a b v (or_intror Ha') (or_intror Hb')) y) as (r & Hp & Hw).
+      exists r. split; [exact Hp |]. cbn. destruct (holds_at ms n r) eqn:Eh; [| rewrite Hw; reflexivity].
+      apply holds_at_true in Eh. pose proof (case_name_in rest y) as Hin.
+      pose proof (Ha n (case_name rest y) _ (or_introl eq_refl) (or_intror Hin) Eh Hp) as En.
+      apply Bool.negb_true_iff in Hfresh. assert (existsb (String.eqb n) rest = true) as Hc; [| congruence].
+      apply existsb_exists. exists (case_name rest y). split; [exact Hin | apply String.eqb_eq; exact En].
+  Qed.
+
+  (** A case is read of the object the enum's module holds in the field of the case's name. *)
+  Definition read_case (h : heap) (v : val) : option (one_of (e_names e)) :=
+    match v with
+    | VObj (Ref c r) =>
+        match h (e_place e) with
+        | Some (m, ms) =>
+            if String.eqb c (e_class e) && String.eqb m (e_module e) then which (e_names e) ms r else None
+        | None => None
+        end
+    | _ => None
+    end.
+
+  Lemma read_case_inv h v x :
+    read_case h v = Some x ->
+    exists r ms, v = VObj (Ref (e_class e) r) /\ h (e_place e) = Some (e_module e, ms) /\
+      which (e_names e) ms r = Some x.
+  Proof.
+    unfold read_case. intros H. read_cases H.
+    match goal with Ec : (_ && _) = true |- _ =>
+      apply andb_prop in Ec as [E1 E2]; apply String.eqb_eq in E1, E2; subst end.
+    eauto.
+  Qed.
+
+  Lemma read_case_of h r ms x :
+    h (e_place e) = Some (e_module e, ms) -> which (e_names e) ms r = Some x ->
+    read_case h (VObj (Ref (e_class e) r)) = Some x.
+  Proof. unfold read_case. intros -> H. rewrite !String.eqb_refl. exact H. Qed.
+
+  Lemma case_kept h h' v x : read_case h v = Some x -> agree [e_module e] h h' -> read_case h' v = Some x.
+  Proof.
+    intros H Ha. apply read_case_inv in H as (r & ms & -> & Hm & Hw).
+    apply (read_case_of h' r ms); [apply (Ha _ _ _ Hm); left; reflexivity | exact Hw].
+  Qed.
+
+  Lemma case_made h x : room h -> cased [e] h -> exists h' v, extends h h' /\ room h' /\ read_case h' v = Some x.
+  Proof.
+    intros Hr Hc. destruct (Hc e (or_introl eq_refl)) as (ms & Hm & _ & Hn & Ha).
+    assert (forall n, In n (e_names e) -> exists r, plain ms n = Some (VObj (Ref (e_class e) r))) as Hn'.
+    { intros n Hin. destruct (Hn n Hin) as (r & fs & Hp & _). eauto. }
+    destruct (which_made ms (e_names e) ok Hn' Ha x) as (r & _ & Hw).
+    exists h, (VObj (Ref (e_class e) r)). repeat split; auto using extends_refl.
+    exact (read_case_of h r ms x Hm Hw).
+  Qed.
+
+  Definition r_cases : reading (one_of (e_names e)) :=
+    Reading _ read_case [e_module e] [e] case_kept case_made.
+
+  (** A value read as a case is the object the module holds in the case's field. *)
+  Lemma read_cases_inv h v x :
+    read r_cases h v = Some x ->
+    exists r ms, v = VObj (Ref (e_class e) r) /\ h (e_place e) = Some (e_module e, ms) /\
+      plain ms (case_name (e_names e) x) = Some v.
+  Proof.
+    intros H. apply read_case_inv in H as (r & ms & -> & Hm & Hw). exists r, ms.
+    repeat split; auto. exact (which_held _ _ _ _ Hw).
+  Qed.
+
+  (** No object of another class is read as a case. *)
+  Lemma cases_object_disjoint {X} cls (fs : fields X) okf :
+    String.eqb (e_class e) cls = false -> disjoint r_cases (r_object cls fs okf).
+  Proof.
+    intros Hne h v a b Ha Hb. apply read_case_inv in Ha as (r & ms & -> & _).
+    apply read_object_inv in Hb as (r' & vs & E & _). injection E as E _.
+    rewrite E, String.eqb_refl in Hne. discriminate.
+  Qed.
+End Cases.
+
+(** ** A heap in which the cases of given enums are made *)
+
+Lemma enum_eq_dec (e e' : enum) : {e = e'} + {e <> e'}.
+Proof. decide equality; auto using Nat.eq_dec, string_dec, list_eq_dec. Defined.
+
+(** The names of an enum's cases are those of fields, and none is where a class keeps that it is initialised. *)
+Definition enum_ok (e : enum) : bool := clean ("<init>" :: e_names e).
+
+(** Each enum is well formed, and no two of them have their module at the same place. *)
+Definition enums_ok (es : list enum) : bool :=
+  forallb (fun e => enum_ok e && forallb (fun e' =>
+    negb (Nat.eqb (e_place e) (e_place e')) || (if enum_eq_dec e e' then true else false)) es) es.
+
+Lemma combine_fst {A B} (xs : list A) (ys : list B) : length xs = length ys -> map fst (combine xs ys) = xs.
+Proof.
+  revert ys. induction xs as [| x xs IH]; intros [| y ys] H; cbn in *; try discriminate; [reflexivity |].
+  f_equal. apply IH. lia.
+Qed.
+
+Lemma numbered_length {B} (f : nat -> B) s k : length (map f (seq s k)) = k.
+Proof. revert s. induction k as [| k IH]; intros s; cbn; [reflexivity | rewrite IH; reflexivity]. Qed.
+
+Lemma numbered_in {A B} (xs : list A) (f : nat -> B) s j x :
+  nth_error xs j = Some x -> In (x, f (s + j)) (combine xs (map f (seq s (length xs)))).
+Proof.
+  revert s j. induction xs as [| y xs IH]; intros s [| j] H; cbn in *; try discriminate.
+  - injection H as ->. rewrite Nat.add_0_r. auto.
+  - right. rewrite Nat.add_succ_r. exact (IH (S s) j H).
+Qed.
+
+(** The cases of one enum made, in a heap that has nothing at its module's place: the module's object there,
+    and an object for each case past the heap's bound. *)
+Lemma cases_start e h n :
+  enum_ok e = true -> (forall r, n <= r -> h r = None) -> e_place e < n -> h (e_place e) = None ->
+  exists h' n', extends h h' /\ (forall r, n' <= r -> h' r = None) /\ n <= n' /\ cases_made e h' /\
+    (forall r, r < n -> r <> e_place e -> h' r = h r).
+Proof.
+  intros Hok Hn Hp Hfree.
+  pose (k := length (e_names e)).
+  pose (fs := ("<init>", VUnit : val) ::
+    combine (e_names e) (map (fun j => VObj (Ref (e_class e) (n + j)) : val) (seq 0 k))).
+  pose (h' := fun r => if Nat.eqb r (e_place e) then Some (e_module e, fs)
+    else if Nat.leb n r && Nat.ltb r (n + k) then Some (e_class e, @nil (string * val)) else h r).
+  assert (forall name, In name (e_names e) ->
+    exists j, j < k /\ nth_error (e_names e) j = Some name /\
+      plain fs name = Some (VObj (Ref (e_class e) (n + j)))) as Hheld.
+  { intros name Hin. destruct (In_nth_error _ _ Hin) as [j Hj]. exists j.
+    split; [apply nth_error_Some; congruence |]. split; [exact Hj |].
+    apply clean_plain.
+    - unfold fs. cbn [map fst]. rewrite combine_fst by (rewrite numbered_length; reflexivity). exact Hok.
+    - right. exact (numbered_in (e_names e) (fun j => VObj (Ref (e_class e) (n + j))) 0 j name Hj). }
+  exists h', (n + k). split; [| split; [| split; [lia | split]]].
+  - intros r o Ho. unfold h'. destruct (Nat.eqb r (e_place e)) eqn:E1; [apply Nat.eqb_eq in E1; congruence |].
+    destruct (Nat.leb n r && Nat.ltb r (n + k)) eqn:E2; [| exact Ho].
+    apply andb_prop in E2 as [E2 _]. apply Nat.leb_le in E2. rewrite (Hn r E2) in Ho. discriminate.
+  - intros r Hr. unfold h'. destruct (Nat.eqb r (e_place e)) eqn:E1; [apply Nat.eqb_eq in E1; lia |].
+    replace (Nat.ltb r (n + k)) with false by (symmetry; apply Nat.ltb_ge; lia).
+    rewrite andb_false_r. apply Hn. lia.
+  - exists fs. split; [unfold h'; rewrite Nat.eqb_refl; reflexivity |]. split; [reflexivity |]. split.
+    + intros name Hin. destruct (Hheld name Hin) as (j & Hj & _ & Hpl). exists (n + j), [].
+      split; [exact Hpl |]. unfold h'.
+      replace (Nat.eqb (n + j) (e_place e)) with false by (symmetry; apply Nat.eqb_neq; lia).
+      replace (Nat.leb n (n + j)) with true by (symmetry; apply Nat.leb_le; lia).
+      replace (Nat.ltb (n + j) (n + k)) with true by (symmetry; apply Nat.ltb_lt; lia). reflexivity.
+    + intros a b v Ha Hb Hpa Hpb. destruct (Hheld a Ha) as (ja & _ & Hna & Ea).
+      destruct (Hheld b Hb) as (jb & _ & Hnb & Eb). rewrite Ea in Hpa. rewrite Eb in Hpb.
+      rewrite <- Hpa in Hpb. injection Hpb as E. assert (ja = jb) as -> by lia. congruence.
+  - intros r Hr Hne. unfold h'. replace (Nat.eqb r (e_place e)) with false by (symmetry; apply Nat.eqb_neq; exact Hne).
+    replace (Nat.leb n r) with false by (symmetry; apply Nat.leb_gt; lia). reflexivity.
+Qed.
+
+Lemma enums_ok_in all e : enums_ok all = true -> In e all -> enum_ok e = true.
+Proof.
+  intros H Hin. unfold enums_ok in H. rewrite forallb_forall in H. apply (H e) in Hin.
+  apply andb_prop in Hin as [Hin _]. exact Hin.
+Qed.
+
+Lemma enums_ok_same all e e' :
+  enums_ok all = true -> In e all -> In e' all -> e_place e = e_place e' -> e = e'.
+Proof.
+  intros H Hin Hin' Hp. unfold enums_ok in H. rewrite forallb_forall in H. apply (H e) in Hin.
+  apply andb_prop in Hin as [_ Hall]. rewrite forallb_forall in Hall. apply (Hall e') in Hin'.
+  rewrite Hp, Nat.eqb_refl in Hin'. cbn in Hin'. destruct (enum_eq_dec e e'); [assumption | discriminate].
+Qed.
+
+Lemma cased_from all : enums_ok all = true -> forall es, (forall e, In e es -> In e all) -> forall h n,
+  (forall r, n <= r -> h r = None) -> (forall e, In e all -> e_place e < n) ->
+  (forall e, In e all -> h (e_place e) <> None -> cases_made e h) ->
+  exists h', extends h h' /\ room h' /\ cased es h'.
+Proof.
+  intros Hok es. induction es as [| e rest IH]; intros Hin h n Hn Hlt Hinv.
+  - exists h. split; [apply extends_refl |]. split; [exists n; exact Hn | apply cased_nil].
+  - assert (In e all) as He by (apply Hin; left; reflexivity).
+    assert (forall e', In e' rest -> In e' all) as Hrest by (intros e' H'; apply Hin; right; exact H').
+    destruct (h (e_place e)) as [o |] eqn:Eo.
+    + destruct (IH Hrest h n Hn Hlt Hinv) as (h' & Hext & Hroom & Hc). exists h'. repeat split; auto.
+      intros e' [<- | H']; [| exact (Hc e' H')].
+      apply (cases_extends e h h'); [| exact Hext]. apply Hinv; [exact He | congruence].
+    + destruct (cases_start e h n (enums_ok_in all e Hok He) Hn (Hlt e He) Eo)
+        as (h1 & n1 & Hext1 & Hn1 & Hle & Hmade & Hframe).
+      destruct (IH Hrest h1 n1 Hn1) as (h' & Hext & Hroom & Hc).
+      * intros e' H'. specialize (Hlt e' H'). lia.
+      * intros e' H' Hocc. destruct (Nat.eq_dec (e_place e') (e_place e)) as [Ep | Ep].
+        -- rewrite (enums_ok_same all e' e Hok H' He Ep). exact Hmade.
+        -- apply (cases_extends e' h h1); [| exact Hext1]. apply Hinv; [exact H' |].
+           rewrite <- (Hframe (e_place e') (Hlt e' H') Ep). exact Hocc.
+      * exists h'. split; [exact (extends_trans _ _ _ Hext1 Hext) |]. split; [exact Hroom |].
+        intros e' [<- | H']; [exact (cases_extends e h1 h' Hmade Hext) | exact (Hc e' H')].
+Qed.
+
+Lemma place_below (es : list enum) e : In e es -> e_place e < S (fold_right Nat.max 0 (map e_place es)).
+Proof.
+  induction es as [| e' es IH]; [intros [] |]. cbn. intros [<- | Hin]; [lia |]. specialize (IH Hin). lia.
+Qed.
+
+(** Some heap with room has the cases of the enums made. *)
+Theorem cased_start es : enums_ok es = true -> exists h, room h /\ cased es h.
+Proof.
+  intros Hok.
+  destruct (cased_from es Hok es (fun e H => H) (fun _ => None) (S (fold_right Nat.max 0 (map e_place es))))
+    as (h & _ & Hroom & Hc); [reflexivity | apply place_below | intros e _ H; destruct H; reflexivity |].
+  exists h. auto.
+Qed.
 
 (** ** Lists read *)
 
@@ -758,6 +1098,84 @@ Ltac read_open H :=
       lazymatch type of Ev with ?v = _ => tryif is_var v then subst v else (injection Ev as ->) end;
       read_fields_open H; cbn beta iota in E; try subst y
   end.
+
+(** One of an enum's cases that hold nothing: a goal for each. *)
+Ltac read_one x :=
+  let T := type of x in let T' := eval hnf in T in
+  lazymatch T' with
+  | Empty_set => destruct x
+  | _ => let y := fresh "x" in destruct x as [[] | y]; [| read_one y]
+  end.
+
+Ltac read_alt H :=
+  lazymatch type of H with
+  | read (r_either _ _ _) _ _ = Some ?x => apply read_either_inv in H; destruct x as [? | ?]; read_alt H
+  | read (r_cases ?e _) _ _ = Some ?x =>
+      let r := fresh "r" in let ms := fresh "ms" in let E := fresh "E" in let Hm := fresh "Hm" in
+      apply read_cases_inv in H as (r & ms & E & Hm & H);
+      cbv [e_place e_module e_class e] in E, Hm;
+      lazymatch type of E with ?v = _ => tryif is_var v then subst v else (injection E as ->) end;
+      try match goal with
+        | Hm' : ?h ?p = Some (?m, ?ms') |- _ =>
+            lazymatch type of Hm with h p = Some (m, ms) =>
+              tryif constr_eq ms ms' then fail else (rewrite Hm' in Hm; injection Hm as <-) end
+        end;
+      read_one x; cbv [case_name e_names e] in H;
+      try match goal with
+        | Hq : plain ?f ?n = Some _ |- _ =>
+            lazymatch type of H with plain f n = Some _ =>
+              tryif constr_eq H Hq then fail else (rewrite Hq in H; injection H as <-) end
+        end
+  | read (r_object _ _ _) _ _ = Some _ =>
+      let p := fresh "r" in let vs := fresh "vs" in let Hr := fresh "Hr" in let Ev := fresh "E" in
+      apply read_object_inv in H as (p & vs & Ev & Hr & H);
+      lazymatch type of Ev with ?v = _ => tryif is_var v then subst v else (injection Ev as ->) end;
+      read_fields_open H
+  end.
+
+(** A value read as an enum (a model's reading of one): a goal for each case. Of a case that holds something,
+    the object the value is, of the case's class, and each of its fields with what it is read as. Of a case
+    that holds nothing, the value is the object the enum's module holds in the field of the case's name; where
+    the module and what it holds there are known already (`cased_open`), the value is named as that object. *)
+Ltac read_enum H :=
+  lazymatch type of H with
+  | read ?r _ _ = Some ?y =>
+      unfold r in H; let x := fresh "x" in let E := fresh "E" in
+      apply read_iso_inv in H as (x & H & E); read_alt H; cbn beta iota in E; try subst y
+  end.
+
+(** What a call takes of an enum's cases that hold nothing (`cased`, or `cases_made` of the enum `e`): the
+    enum's module, that it is initialised, and for each such case the object the module holds for it. Two of
+    them are at different places. *)
+Ltac cased_open H e :=
+  let ms := fresh "ms" in let Hm := fresh "Hm" in let Hi := fresh "Hinit" in let Hn := fresh "Hn" in
+  let Ha := fresh "Ha" in
+  lazymatch type of H with
+  | cases_made _ _ => destruct H as (ms & Hm & Hi & Hn & Ha)
+  | _ => destruct (H e ltac:(lazy; tauto)) as (ms & Hm & Hi & Hn & Ha)
+  end;
+  unfold initialised in Hi; cbv [e_place e_module e] in Hm;
+  let names := eval cbv [e_names e] in (e_names e) in
+  let rec apart n r Hp before :=
+    lazymatch before with
+    | (?n', ?r', ?Hp', ?rest) =>
+        let E := fresh "E" in let E' := fresh "E" in
+        assert (Nat.eqb r r' = false) as E
+          by (apply Nat.eqb_neq; intros Er; rewrite Er in Hp;
+              discriminate (Ha n n' _ ltac:(cbv [e_names e In]; tauto) ltac:(cbv [e_names e In]; tauto) Hp Hp'));
+        assert (Nat.eqb r' r = false) as E' by (rewrite Nat.eqb_sym; exact E);
+        apart n r Hp rest
+    | _ => idtac
+    end in
+  let rec go l before :=
+    lazymatch l with
+    | ?n :: ?rest =>
+        let r := fresh "r" in let fs := fresh "fs" in let Hp := fresh "Hp" in let Hr := fresh "Hr" in
+        destruct (Hn n ltac:(cbv [e_names e In]; tauto)) as (r & fs & Hp & Hr);
+        cbv [e_class e] in Hp, Hr; apart n r Hp before; go rest (n, r, Hp, before)
+    | _ => idtac
+    end in
+  go names tt; clear Hn Ha.
 
 (** A record read of an object, or a case of an enum read of an object of the case's class: of each field, in
     order, what its value is read as. The object and its fields as they are (`plain`) are taken from what is

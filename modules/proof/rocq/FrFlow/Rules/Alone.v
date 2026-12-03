@@ -80,6 +80,17 @@ Section Alone.
     alone (k (inr v)) σ Q -> alone (Vis (ObjGet r name) k) σ Q.
   Proof. intros Ho Hp. destruct (plain_field _ _ _ Hp). eapply alone_get; eassumption. Qed.
 
+  (** A class's initialisation or a lazy value entered, where it has its value: the value. *)
+  Lemma alone_entered {A} r name what cls fields v (k : exn + option val -> P A) (σ : state)
+      (Q : A -> state -> Prop) :
+    s_obj σ r = Some (cls, fields) -> field fields name = Some v ->
+    alone (k (inr (Some v))) σ Q -> alone (Vis (Enter r name what) k) σ Q.
+  Proof.
+    intros Ho Hf H. apply total_vis; [reflexivity | |]; cbn; rewrite Ho, Hf.
+    - eauto.
+    - intros x σ' F [-> ->]. auto.
+  Qed.
+
   (** A field marked as being written. *)
   Lemma alone_mark {A} r name cls fields (k : exn + unit -> P A) (σ : state) (Q : A -> state -> Prop) :
     s_obj σ r = Some (cls, fields) -> writer fields name = None ->
@@ -292,6 +303,35 @@ Section Quiet.
     intros r σ' (b & -> & Hb). apply total_ret. apply yields_ret. exact Hb.
   Qed.
 
+  (** An object of a class of the code compared with one of another class: by its class's `equals`. *)
+  Lemma alone_equals_other (c c' : string) (r1 r2 : nat) (d : tree) (σ : state) (R : bool -> state -> Prop) :
+    String.eqb c c' = false -> named T c "equals" = Some d ->
+    quiet (Conforms.run known (Method (def_sym d)) (VList [VObj (Ref c r1); VObj (Ref c' r2)])) σ
+      (fun r σ' => exists b, r = inr (VBool b) /\ R b σ') ->
+    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c' r2))) σ R.
+  Proof.
+    intros Hne Hd H. unfold equal. rewrite Hne, Hd, Bool.andb_false_r. unfold by_equals.
+    apply yields_bind, total_call, total_bind. eapply total_wand; [exact H |].
+    intros r σ' (b & -> & Hb). apply total_ret. apply yields_ret. exact Hb.
+  Qed.
+
+  (** An object compared with itself. *)
+  Lemma yields_equal_same (c : string) (r : nat) (σ : state) (R : bool -> state -> Prop) :
+    R true σ -> yields (Conforms.run known) t (equal T (VObj (Ref c r)) (VObj (Ref c r))) σ R.
+  Proof.
+    intros H. unfold equal, same_place. rewrite Nat.eqb_refl, String.eqb_refl. apply yields_ret. exact H.
+  Qed.
+
+  (** Two objects compared, the first of a class with no `equals` of its own: whether they are one object. *)
+  Lemma yields_equal_identity (c c' : string) (r1 r2 : nat) (σ : state) (R : bool -> state -> Prop) :
+    named T c "equals" = None -> R (Nat.eqb r1 r2 && String.eqb c c') σ ->
+    yields (Conforms.run known) t (equal T (VObj (Ref c r1)) (VObj (Ref c' r2))) σ R.
+  Proof.
+    intros Hd H. unfold equal, same_place.
+    destruct (Nat.eqb r1 r2 && String.eqb c c') eqn:E; [apply yields_ret; exact H |].
+    rewrite Hd. cbn [same_val]. unfold same_place. rewrite E, Hd. apply yields_ret. exact H.
+  Qed.
+
   (** Two options compared, each of an object of a class with its own `equals`: as the two objects compare. *)
   Lemma yields_equal_some (c : string) (r1 r2 : nat) d (σ : state) (R : bool -> state -> Prop) :
     named T c "equals" = Some d ->
@@ -427,7 +467,7 @@ Ltac among_step :=
       intros σ1 F H; lazy beta iota delta [rely Among.stepping relies] in H;
       let Hc := fresh "Hcallable" in let Hk := fresh "Hkept" in let Ha := fresh "Hargs" in
       let s1 := fresh "st" in let Hs := fresh "Hs" in let Hm := fresh "Hmoved" in
-      destruct H as (Hc & Hk & Ha & s1 & Hs & Hm); split; [exact (proj1 Hc) |]
+      destruct H as (Hc & Hk & Ha & s1 & Hs & Hm); split; [exact (proj1 (proj1 Hc)) |]
   end.
 
 (** After the others moved: a field assigned once holds what it held (`Computes.persists`), so what an
@@ -505,6 +545,15 @@ Ltac among_called_as T known t u lemma :=
     left it and as the step leaves it. *)
 Ltac among_guarantee := lazy beta iota delta [guarantee Among.stepping guarantees].
 
+(** An object of a class of the code compared with one of another class, where the first's class has its own
+    `equals`: that method, from its first step. Its end gives the truth value the comparison is. *)
+Ltac alone_compare T known t u :=
+  apply alone_eq; eapply (alone_equals_other T known t); [reflexivity | vm_compute; reflexivity |];
+  alone_enter T known t u.
+
+(** A call of a method of the code, run in place: from its first step. Its end is taken as `alone_end`. *)
+Ltac alone_into T known t u := apply alone_call, total_bind; alone_enter T known t u.
+
 (** A branch on a truth value that is not known: both ways. *)
 Ltac alone_branch :=
   lazymatch goal with
@@ -514,6 +563,9 @@ Ltac alone_branch :=
 
 (** A function's end: what its last step gives is what the call gives. *)
 Ltac alone_end := unfold left, leave; cbn [pbind]; apply total_ret.
+
+(** The end of the `equals` a comparison ran (`alone_compare`): the code goes on with the truth value it gave. *)
+Ltac alone_compared := alone_end; eexists; split; [reflexivity |].
 
 (** A value that is compared as data alone: it is known, and no object of the code. *)
 Ltac alone_data v :=
@@ -616,9 +668,11 @@ Ltac alone_resolve :=
       end
   end.
 
-(** As far as the code goes by its own steps, by reads of fields that are known and by finding what an object's
-    class has for a method called by the name of one it overrides: the goal is left where a proof has something
-    to say (a value to take apart, a call, a write, a list not known searched for a value). *)
+(** As far as the code goes by its own steps, by reads of fields that are known, by naming a module known to be
+    initialised, by comparing an object with itself or two places that hold objects of different classes, and by
+    finding what an object's class has for a method called by the name of one it overrides: the goal is left
+    where a proof has something to say (a value to take apart, a call, a write, a list not known searched for a
+    value). *)
 Ltac alone_run T :=
   repeat first
     [ match goal with E : Nat.eqb ?a ?b = _ |- context [Nat.eqb ?a ?b] => rewrite E end
@@ -639,4 +693,20 @@ Ltac alone_run T :=
       end
     | lazymatch goal with
       | |- total _ _ (Vis (ObjGet _ _) _) _ _ => eapply alone_read; [eassumption | eassumption |]; cbn [pbind]
+      | |- total _ _ (Vis (Enter _ _ _) _) _ _ => eapply alone_entered; [eassumption | eassumption |]; cbn [pbind]
+      | |- total _ _ (pbind (Prims.eq_ _ (VObj (Ref ?c ?r)) (VObj (Ref ?c ?r))) _) _ _ =>
+          apply alone_eq, yields_equal_same
+      | |- total _ _ (pbind (if Nat.eqb ?a ?b then ?x else ?y) _) _ _ =>
+          let v := eval vm_compute in (Nat.eqb a b) in
+          lazymatch v with
+          | true => change (if Nat.eqb a b then x else y) with x
+          | false => change (if Nat.eqb a b then x else y) with y
+          end; cbn [pbind]
+      end
+    | match goal with
+      | Ha : ?h ?a = Some (?c, _), Hb : ?h ?b = Some (?c', _) |- context [Nat.eqb ?a ?b] =>
+          let E := fresh "E" in
+          assert (Nat.eqb a b = false) as E
+            by (apply Nat.eqb_neq; intros Eab; rewrite Eab in Ha; rewrite Ha in Hb; discriminate Hb);
+          rewrite E
       end ].

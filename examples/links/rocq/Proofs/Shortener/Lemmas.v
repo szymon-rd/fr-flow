@@ -470,7 +470,7 @@ Lemma Lemmas_resolve_is (resolve : Links -> Code -> option Url) :
   Computes.computed (Conforms.run Code_classes) r_Links (p_cons r_Code p_nil) (r_option r_Url)
     (Member "links.RetiringLinks" "resolve" "links.Code:scala.Option") (fun st a => (resolve st (fst a), st)) ->
   forall s c, resolve s c = option_map Link_url (List_find (fun l => Link_code l = c) (Links_issued s)).
-Proof. intros H s c. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_resolve_runs H s (c, tt))). Qed.
+Proof. intros H s c. exact (f_equal fst (computed_model _ _ _ _ _ _ _ Lemmas_resolve_runs H eq_refl s (c, tt))). Qed.
 
 (** A function `remove` computes is that one. *)
 Lemma Lemmas_remove_is (remove : Links -> Code -> unit * Links) :
@@ -478,7 +478,7 @@ Lemma Lemmas_remove_is (remove : Links -> Code -> unit * Links) :
     (Member "links.RetiringLinks" "remove" "links.Code:scala.Unit") (fun st a => remove st (fst a)) ->
   forall s c, remove s c =
     (tt, Links_mk (List_filter (fun l => ~ Link_code l = c) (Links_issued s)) (c :: Links_retired s)).
-Proof. intros H s c. exact (computed_model _ _ _ _ _ _ _ Lemmas_remove_runs H s (c, tt)). Qed.
+Proof. intros H s c. exact (computed_model _ _ _ _ _ _ _ Lemmas_remove_runs H eq_refl s (c, tt)). Qed.
 
 (** A function `shorten` computes is that one. *)
 Lemma Lemmas_shorten_is (shorten : Links -> Url -> Code * Links) :
@@ -493,7 +493,7 @@ Lemma Lemmas_shorten_is (shorten : Links -> Url -> Code * Links) :
                             (map Link_code (Links_issued s) ++ Links_retired s)%list 0) in
         (k, Links_mk (Link_mk k u :: Links_issued s) (Links_retired s))
     end.
-Proof. intros H s u. exact (computed_model _ _ _ _ _ _ _ Lemmas_shorten_runs H s (u, tt)). Qed.
+Proof. intros H s u. exact (computed_model _ _ _ _ _ _ _ Lemmas_shorten_runs H eq_refl s (u, tt)). Qed.
 
 (** ** What the members do *)
 
