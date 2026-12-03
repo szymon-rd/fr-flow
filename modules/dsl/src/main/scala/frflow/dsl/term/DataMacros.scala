@@ -25,15 +25,13 @@ object DataMacros:
           case _    => -1) }
       case _ => report.errorAndAbort(s"${Type.show[T]} is not a case class or an enum")
 
-  /** The type's Scala name, and the file it is written in (relative as `Source.relative` makes it), if any. */
+  /** The type's class as the code read names it (its symbol's full name: a class written in an object is
+    * `pkg.Object$.Class`), and the file it is written in (relative as `Source.relative` makes it), if any.
+    */
   def named[T: Type](using Quotes): Expr[(String, Option[String])] =
     import quotes.reflect.*
-    val file = TypeRepr.of[T].typeSymbol.pos.map(p => Source.relative(p.sourceFile.path))
-    // Under capture checking a type carries the compiler's annotations (`Slot @inferred`): the name is the type's.
-    def bare(t: TypeRepr): TypeRepr = t match
-      case AnnotatedType(under, _) => bare(under)
-      case other                   => other
-    '{ (${ Expr(bare(TypeRepr.of[T]).show(using Printer.TypeReprCode)) }, ${ Expr(file) }) }
+    val cls = TypeRepr.of[T].typeSymbol
+    '{ (${ Expr(cls.fullName) }, ${ Expr(cls.pos.map(p => Source.relative(p.sourceFile.path))) }) }
 
   /** A case class's fields, each a selector with its `RocqType`. */
   def fields[T: Type](using Quotes): Expr[List[RocqType.Field[T, ?]]] =

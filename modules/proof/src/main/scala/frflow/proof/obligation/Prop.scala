@@ -35,6 +35,10 @@ enum Prop:
   case ForSome(symbols: List[SymbolName], body: Prop)
   /** Some value of `ty` meets every rule given together: the `always[T]`s on it. */
   case Inhabited(rules: List[DefName], ty: Ty)
+  /** A statement of the code read: where it binds one of these members of structures, it takes that the member is
+    * what its method of the code computes (`terms.Computes`).
+    */
+  case OfCode(members: List[SymbolName], statement: Prop)
 object Prop:
   def claim(n: NodeId): Prop = ClaimOf(n, Map.empty)
   /** `∀` the open terms of the claims of `about` and of `body`: every obligation's statement. */

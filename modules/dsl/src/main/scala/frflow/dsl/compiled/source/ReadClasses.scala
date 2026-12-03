@@ -18,6 +18,9 @@ object ReadClasses:
       (found.collect { case (n, c) if heir(c) => n } ++ functions(tree, loader)).distinct.sorted,
       found.collect { case (n, c) if c != classOf[Object] && alone.exists(c.isAssignableFrom) => n }.sorted)
 
+  /** The names a tree holds that could be a class's, the classes of the Scala objects it names among them. */
+  def mentioned(tree: Datum): List[String] = (named(tree) ++ objects(tree)).distinct
+
   /** The classes of the Scala objects a tree names: a name with no signature is an object's or a package's, and
     * the class of an object `a.B` is `a.B$`. One that is not found is no object.
     */

@@ -63,4 +63,11 @@ object RocqNames:
   private val library: Map[String, String] = Map("True" -> "True", "False" -> "False", "Unit" -> "unit",
     "()" -> "tt", "Int" -> "Z", "Nat" -> "nat", "String" -> "string", "Prop" -> "Prop", "Type" -> "Type",
     "List" -> "list", "Option" -> "option", "some" -> "Some", "none" -> "None", "decide" -> "decide",
-    "List.find?" -> "List_find")
+    "List.find?" -> "List_find") ++ ofCode.map(n => s"FrFlow.$n" -> n.dropWhile(_ != '.').drop(1))
+
+  /** What a statement of the code read names of the library, each by the module it is in (`Computes.computed`):
+    * the modules are loaded, not imported (`RocqProject`).
+    */
+  private def ofCode: List[String] = List("Code.Computes.computed", "Code.Computes.p_nil", "Code.Computes.p_cons",
+    "Code.Conforms.run", "Scala.Tree.Member") ++ List("Z", "string", "prop", "unit", "list", "option", "pair").map(r =>
+    s"Code.Reading.r_$r")

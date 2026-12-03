@@ -18,7 +18,7 @@ import scala.concurrent.duration.*
 
   private def statuses(written: frflow.dsl.example.FrFlowExamples) =
     val examples = written.elaborated.fold(e => throw AssertionError(e.toString), identity)
-    Ported.run(Projects.elaborated(AgreeModel.model), examples, Nil).map { r =>
+    Ported.run(Projects.elaborated(AgreeModel.model), examples, Ported.ofTests("Agree")).map { r =>
       val whole = r.wholeCheck.toList.flatMap(_.results)
       def status(name: ObligationName) = whole.find(_.name == name).map(_.status)
       (r, examples.map(e => (e.name, status(ObligationName.Example(e.of, e.at)),

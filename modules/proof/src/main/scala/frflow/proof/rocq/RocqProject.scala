@@ -1,7 +1,7 @@
 package frflow.proof.rocq
 
 import frflow.core.name.RelPath
-import frflow.proof.layout.{ExecutionsLibrary, NodePart}
+import frflow.proof.layout.{ExecutionsLibrary, Layout, NodePart}
 import frflow.proof.prover.ast.{Decl, ProverModule, ModuleName}
 import frflow.proof.rocq.RocqNames.Scope
 
@@ -67,6 +67,7 @@ object RocqProject:
   private def imported(m: ModuleName): String =
     if m.dotted == "FrFlow" then "From FrFlow Require Export Base.\n"
     else if m == ExecutionsLibrary.module then "From FrFlow Require Export Executions.\n"
+    else if Layout.ofCode.contains(m) then s"Require ${logical(m)}.\n"
     else s"Require Export ${logical(m)}.\n"
 
   /** Every constant a module declares, by its whole path. */

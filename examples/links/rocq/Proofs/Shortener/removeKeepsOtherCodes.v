@@ -6,6 +6,7 @@ Require Export Proofs.Shortener.Lemmas.
 Lemma removeKeepsOtherCodes_Proofs_impl : removeKeepsOtherCodes_Obl_impl.
 Proof.
   unfold removeKeepsOtherCodes_Obl_impl, removeKeepsOtherCodes_claim.
-  intros s c d cd. rewrite Lemmas_remove. unfold retiringLinks_resolve, decide. cbn.
+  intros resolve remove resolves removes s c d cd.
+  rewrite (Lemmas_remove_is _ removes). rewrite !(Lemmas_resolve_is _ resolves). cbn [snd Links_issued].
   rewrite (Lemmas_find_filter_other _ c d cd). reflexivity.
 Qed.

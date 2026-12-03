@@ -79,12 +79,9 @@ Proof. cbn. destruct vs; [reflexivity | discriminate]. Qed.
 
 (** The arguments read, taken apart: each with what it is read as. *)
 Ltac read_args H :=
-  repeat match type of H with
-    | read_params (p_cons _ _) _ _ = Some ?a =>
-        is_var a; destruct a as [? a]
-    end;
   repeat lazymatch type of H with
-    | read_params (p_cons _ _) _ _ = Some (_, _) =>
+    | read_params (p_cons _ _) _ _ = Some ?a =>
+        (tryif is_var a then destruct a as [? a] else idtac);
         let v := fresh "v" in let Hv := fresh "Hv" in
         apply read_param_inv in H as (v & ? & -> & Hv & H)
     end;

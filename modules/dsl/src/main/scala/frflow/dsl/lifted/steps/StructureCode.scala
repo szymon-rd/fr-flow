@@ -1,5 +1,6 @@
 package frflow.dsl.lifted.steps
 
+import frflow.core.code.{Method, ReadUnit}
 import frflow.core.name.SymbolName
 import frflow.dsl.build.WrittenAt
 import frflow.dsl.lifted.FrSpec
@@ -10,13 +11,19 @@ import scala.annotation.publicInBinary
   * each member's code, a function of that record read from the method's body; of a member that changes the
   * structure, also its code among other calls (under `among(member)`). What a structure's word is given
   * (`limits.define(lifted[RecordedLimits])`), typed by the class; it is no word to mention in a statement. `held`
-  * is each structure the class holds: the word given for it, and how a state of the class gives its state.
+  * is each structure the class holds: the word given for it, and how a state of the class gives its state. `ran`
+  * is the class as the code read from its TASTy has it.
   */
 final class StructureCode[T] @publicInBinary private[dsl] (called: String, val state: FrSpec[T],
-    val code: Map[String, Definition[?]], val held: List[StructureCode.Held])
+    val code: Map[String, Definition[?]], val held: List[StructureCode.Held], val ran: StructureCode.Ran)
     extends Definition[T](SymbolName(called), "", None, WrittenAt.none)(using state)
 
 object StructureCode:
+  /** The code a class's members are methods of: the files read (the class's, and those of the classes its code
+    * names), and each member's method as they name it, by the member's name.
+    */
+  final case class Ran(units: List[ReadUnit], methods: Map[String, Method])
+
   /** A structure a class holds: its word's name and its members' words, the word that is "what the class holds
     * as it" (`StructureDeclaration.held`), and that word's code, the class's field read.
     */

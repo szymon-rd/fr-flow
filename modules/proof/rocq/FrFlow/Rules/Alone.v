@@ -216,6 +216,19 @@ Section Alone.
       rewrite Hcap; unfold left, leave, Anf.exec, obind, oret in *; cbn [pbind] in *; exact H.
   Qed.
 
+  (** A value of an object's class called as a member: the field read. *)
+  Lemma alone_value (s : sym) cls r name fields v (σ : state) Q :
+    Anf.member T u s (VObj (Ref cls r)) [] = leave "" (Meaning.get_field (VObj (Ref cls r)) name) ->
+    s_obj σ r = Some (cls, fields) -> plain fields name = Some v -> Q (inr v) σ ->
+    alone (Conforms.run known (Method s) (VList [VObj (Ref cls r)])) σ Q.
+  Proof.
+    intros Hm Ho Hp HQ.
+    replace (Conforms.run known (Method s) (VList [VObj (Ref cls r)])) with (Anf.member T u s (VObj (Ref cls r)) [])
+      by (unfold Conforms.run; rewrite coded; reflexivity).
+    rewrite Hm. unfold leave, Meaning.get_field, oop. cbn [pbind].
+    eapply alone_read; [exact Ho | exact Hp |]. apply total_ret. exact HQ.
+  Qed.
+
   (** A function value called. *)
   Lemma alone_function (d : tree) (sc : scope) g (args : list val) s b (σ : state) Q :
     body_of d = Some (Ident s) -> Anf.fn_lambda u s = Some b ->
@@ -267,6 +280,14 @@ End Alone.
 Ltac alone_enter T known t u :=
   eapply (alone_method T known t u eq_refl);
     [reflexivity | reflexivity | exact I | vm_compute; reflexivity | reflexivity |].
+
+(** A member that is a value of the object's class: what the object holds as it. *)
+Ltac alone_field T known t u :=
+  lazymatch goal with
+  | |- total _ _ (Conforms.run _ (Method (Member _ ?n _)) _) _ _ =>
+      eapply (alone_value T known t u eq_refl) with (name := n);
+        [vm_compute; reflexivity | eassumption | eassumption |]
+  end.
 
 (** The steps that only move data, computed (`Walk.anf_skipped`), then the step after them: the goal is left at
     the operation the function runs next, or at what it gives. *)
@@ -387,7 +408,7 @@ Ltac alone_make T known t u :=
 Ltac alone_made := alone_end; lazy beta iota fix; cbn [pbind].
 
 (** As far as the code goes by its own steps and by reads of fields that are known: the goal is left where a
-    proof has something to say (a value to take apart, a call, a write). *)
+    proof has something to say (a value to take apart, a call, a write, a list not known searched for a value). *)
 Ltac alone_run T :=
   repeat first
     [ match goal with E : Nat.eqb ?a ?b = _ |- context [Nat.eqb ?a ?b] => rewrite E end
@@ -396,6 +417,8 @@ Ltac alone_run T :=
     | lazymatch goal with
       | |- total _ _ (pbind (Prims.eq_ _ ?a ?b) _) _ _ => alone_data a; alone_data b; progress alone_op
       | |- total _ _ (pbind (Prims.ne_ _ ?a ?b) _) _ _ => alone_data a; alone_data b; progress alone_op
+      | |- total _ _ (pbind (Prims.call_extern _ (Member _ "contains" _) (VList ?l) _ _) _) _ _ =>
+          tryif is_var l then fail else (progress alone_op)
       | |- total _ _ (pbind (Prims.call_extern _ _ ?on _ ?args) _) _ _ =>
           tryif is_var on then fail
           else lazymatch args with context [VCode _] => fail | _ => progress alone_op end

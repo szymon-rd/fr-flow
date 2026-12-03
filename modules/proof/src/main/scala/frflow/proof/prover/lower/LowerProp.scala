@@ -16,7 +16,9 @@ import frflow.proof.terms.{OpenTerms, TermTable}
   * (the claims it is about, the conclusion, the hypotheses), then the hypotheses `h_<Node>`. A value provided where
   * the code runs comes with what always holds of it (`fromOutside`), wherever it is bound. A Definition with a
   * meaning of its own (`meant`: proven code, a fixed value, or a value provided where the code runs, which
-  * a statement takes for every value) is never bound by `∃` but where named. Every term is printed in the theory's
+  * a statement takes for every value) is never bound by `∃` but where named. A statement of the code read
+  * (`Prop.OfCode`) takes, where it binds a member a method of that code computes, that it is what the method
+  * computes, as a hypothesis named like those on a provided value. Every term is printed in the theory's
   * `naming`, so no variable takes a name a symbol prints as. Today's `Refinement.claim`, `stated` and
   * `Vocabulary.term`, on values.
   */
@@ -35,7 +37,12 @@ final class LowerProp[E](table: TermTable, env: LowerEnv, naming: Naming, values
     case Prop.Exists(about, body) => closed(about, body, LOp.And)(syntax.exists(_, _))
     case Prop.ForEvery(ss, body)  => named(ss, body, LOp.Arrow, Nil)(syntax.forall(_, _))
     case Prop.ForSome(ss, body)   => named(ss, body, LOp.And, Nil)(syntax.exists(_, _))
+    case Prop.OfCode(ms, body)    => ofCode(ms).statement(body)
     case other                   => prop(other, Map.empty).value
+
+  /** The lowering of a statement of the code read: where one of `members` is bound, what computes it is taken. */
+  private def ofCode(members: List[SymbolName]): LowerProp[E] = LowerProp(table, env, naming, values.copy(
+    fromOutside = s => fromOutside(s) ++ (if members.contains(s) then values.computed(s) else Nil)))
 
   /** `∀`/`∃` `ss`, each at its type, then what the body leaves open beside them and what is bound outside (`outer`):
     * what the code standing in it is over; nothing to bind, the body alone. Under `∃` a Definition with a meaning of
@@ -75,8 +82,14 @@ final class LowerProp[E](table: TermTable, env: LowerEnv, naming: Naming, values
   def outsideNames(s: SymbolName): List[ProverName] =
     fromOutside(s).indices.toList.map(i => Names.builtin(ProverNames.outside(s, i)))
 
+  /** The names of the hypotheses a statement takes of what it binds, in order. */
+  def taken(p: Prop): List[ProverName] = p match
+    case Prop.OfCode(ms, body) => ofCode(ms).taken(body)
+    case other                 => opens(other).symbols.flatMap(outsideNames)
+
   /** The open terms a statement binds, in order: what `statement` quantifies over. */
   def opens(p: Prop): OpenTerms = p match
+    case Prop.OfCode(_, body)     => opens(body)
     case Prop.Forall(about, body) => (about.traverse(n => prop(Prop.claim(n), Map.empty)) *> withHyps(body)).run._1
     case Prop.Exists(about, body) => opens(Prop.Forall(about, body))
     case other                    => prop(other, Map.empty).run._1
@@ -105,6 +118,7 @@ final class LowerProp[E](table: TermTable, env: LowerEnv, naming: Naming, values
     case Prop.Forall(_, _) | Prop.Exists(_, _) => Writer.value(syntax.paren(statement(p)))
     case Prop.ForEvery(ss, body) => inner(ss, body, σ, LOp.Arrow)(syntax.forall(_, _))
     case Prop.ForSome(ss, body)  => inner(ss, body, σ, LOp.And)(syntax.exists(_, _))
+    case Prop.OfCode(ms, body)   => ofCode(ms).prop(body, σ)
 
   /** A statement inside another binding exactly `ss`: the open terms it leaves are the enclosing statement's. */
   private def inner(ss: List[SymbolName], body: Prop, σ: Subst, op: LOp)(q: Quantifier): W[E] =
@@ -175,5 +189,8 @@ final class LowerProp[E](table: TermTable, env: LowerEnv, naming: Naming, values
       .toList ++ opens.symbols.map(s => Binding.Explicit(Names.ident(s.value), types.binder(table.typeOf(s))))
 
 object LowerProp:
-  /** What always holds of a value provided where the code runs, and whether a Definition has a meaning of its own. */
-  final case class Values[E](fromOutside: SymbolName => List[E], meant: SymbolName => Boolean = _ => false)
+  /** What always holds of a value provided where the code runs, whether a Definition has a meaning of its own, and
+    * of a member of a structure a method of the code read computes, that it does.
+    */
+  final case class Values[E](fromOutside: SymbolName => List[E], meant: SymbolName => Boolean = _ => false,
+      computed: SymbolName => List[E] = (_: SymbolName) => Nil)

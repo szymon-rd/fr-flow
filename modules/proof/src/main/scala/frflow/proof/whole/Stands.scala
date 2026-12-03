@@ -16,7 +16,7 @@ object Stands:
   def of(r: Resolved, symbols: List[SymbolName]): Map[SymbolName, Substitute] =
     Callees.reaching(r.theory, symbols.distinct).flatMap(s => r.theory.code.attached.get(s).map(_.code).collect {
       case Code.Valued(v) => s -> Substitute.Fixed(Constant(v, typeOf(r, s)))
-      case Code.Proven(_) =>
+      case Code.Proven(_) | Code.Computed(_, _, _) =>
         s -> Callees.ofDefinition(r.theory, s).flatMap(_.standsFor.get(s)).fold(Substitute.Nothing)(Substitute.Code(_))
     }).toMap
 

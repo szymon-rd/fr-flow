@@ -23,22 +23,35 @@ object ClassFacts:
   */
 final case class ReadUnit(name: String, tree: Datum, classes: ClassFacts)
 
-/** What gives a Definition its meaning (owner §15): proven code (a define), plain Scala tested by properties, a
-  * value fixed in the model, a value provided where the code runs (bound by examples, drawn by tests, passed in
-  * production), or an execution of code read from its TASTy as trees (`Executing`: every statement about it is
-  * stated of an execution of that code, and Rocq says what that is).
+/** What a call of a method may do to the object it is called on: it only asks of it, or it may change it. */
+enum Effect:
+  case Asks, Changes
+
+/** A method of a class of the code read, as the code names it (`Member owner name signature`), and what a call of
+  * it may do to its object.
+  */
+final case class Method(owner: String, name: String, signature: String, effect: Effect)
+
+/** What gives a Definition its meaning (owner §15): proven code (a define), a member of a class whose code is
+  * read (`Computed`: what the method of that code computes, in every statement asked of the code; `evaluated` is
+  * the define that says the same, which evaluates it), plain Scala tested by properties, a value fixed in the
+  * model, a value provided where the code runs (bound by examples, drawn by tests, passed in production), or an
+  * execution of code read from its TASTy as trees (`Executing`: every statement about it is stated of an
+  * execution of that code, and Rocq says what that is).
   */
 enum Code:
   case Proven(define: DefName)
+  case Computed(method: Method, units: List[ReadUnit], evaluated: DefName)
   case Tested(runs: ScalaCode, calls: List[SymbolName])
   case Valued(value: Value)
   case Provided
   case Executing(units: List[ReadUnit])
 
-  /** The define Rocq proves, if any. */
+  /** The define that says what it gives, if any: proven code's, or the one a computed member is evaluated by. */
   def proven: Option[DefName] = this match
-    case Proven(d) => Some(d)
-    case _         => None
+    case Proven(d)         => Some(d)
+    case Computed(_, _, d) => Some(d)
+    case _                 => None
 
   /** The Scala code it runs, if any. */
   def scala: Option[ScalaCode] = this match

@@ -1,6 +1,5 @@
 package frflow.proof.terms
 
-import frflow.core.code.Code
 import frflow.core.name.SymbolName
 import frflow.core.Theory
 import frflow.core.vocab.Define
@@ -15,6 +14,4 @@ final case class Covered(scala: Set[SymbolName], proven: Map[SymbolName, Define]
 object Covered:
   def of(t: Theory): Covered = Covered(
     t.code.attached.collect { case (d, a) if a.code.scala.nonEmpty => d }.toSet,
-    t.code.attached.toList.flatMap((d, a) => a.code match
-      case Code.Proven(c) => t.vocabulary.define(c).map(d -> _)
-      case _              => None).toMap)
+    t.code.attached.toList.flatMap((d, a) => a.code.proven.flatMap(t.vocabulary.define).map(d -> _)).toMap)

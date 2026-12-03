@@ -1,7 +1,6 @@
 package frflow.proof.terms
 
 import frflow.core.analysis.outside.Guards
-import frflow.core.code.Code
 import frflow.core.expr.{Binder, Expr}
 import frflow.core.name.{DefName, SourceText, SymbolName, VarId}
 import frflow.core.spec.{Form, Written}
@@ -27,10 +26,9 @@ object CallingCode:
   def of(t: Theory): List[CallingCode] =
     val covered = Covered.of(t)
     val all = Guards.byAlways(t).map(_._2)
-    t.code.attached.toList.sortBy(_._1.value).flatMap((d, a) => a.code match
-      case Code.Proven(c) => t.vocabulary.define(c).map(coded(d, _, all)(
-          [T[_]] => (s: Sym[T], env: Map[VarId, T[Any]]) => body(s, covered, env, _)))
-      case _              => None).filter(_.calls.nonEmpty)
+    t.code.attached.toList.sortBy(_._1.value).flatMap((d, a) =>
+      a.code.proven.flatMap(t.vocabulary.define).map(coded(d, _, all)(
+        [T[_]] => (s: Sym[T], env: Map[VarId, T[Any]]) => body(s, covered, env, _)))).filter(_.calls.nonEmpty)
 
   private type Read = [T[_]] => (Sym[T], Map[VarId, T[Any]]) => Define => List[AtCall[T]]
 

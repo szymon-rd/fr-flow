@@ -37,13 +37,13 @@ import scala.concurrent.duration.*
 
   /** Each model's digests: of its Rocq, and of its nodes' content. */
   private val expected: Map[String, (String, String)] = Map(
-    "links" -> ("36a72ae084aa9ca8", "53f4eaeeeb532e21"),
+    "links" -> ("efade6593bbb8a63", "53f4eaeeeb532e21"),
     "auth" -> ("6eb320733900aeb5", "5ef1cc0961bcd7fe"),
-    "payments" -> ("555080996518efa8", "9f236695fc96643d"),
-    "prices" -> ("4a623e791825ebd0", "c55df6f055a7bc15"),
-    "counter" -> ("fb5d27bb6aa4b3e0", "6ce488dd43988124"),
-    "rates" -> ("1b59be6fbbfa16c8", "f74274715f6497e0"),
-    "agree" -> ("4b8e3ef8dfd7c4d8", "b1f9d53f1ade8371"))
+    "payments" -> ("c409b46d99a9d567", "9f236695fc96643d"),
+    "prices" -> ("643dd44ca66ea99f", "c55df6f055a7bc15"),
+    "counter" -> ("cdfa8e1c380a5f4b", "6ce488dd43988124"),
+    "rates" -> ("4e8629370b231e4e", "f74274715f6497e0"),
+    "agree" -> ("105ace2f08d9fcd7", "b1f9d53f1ade8371"))
 
   test("the Rocq generated for each model, and the content of its nodes, are what they were") {
     models.traverse((name, model, examples) => digests(model, examples()).map(name -> _)).map { got =>

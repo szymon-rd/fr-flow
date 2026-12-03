@@ -13,7 +13,7 @@
     The readings here are of the types a model's values have; the reading of each type of a model is generated
     from them, where the model is. *)
 
-From Stdlib Require Import String List ZArith Lia Bool Classical PropExtensionality.
+From Stdlib Require Import String List ZArith Lia Bool Classical ClassicalDescription PropExtensionality.
 Require Import FrFlow.Jvm.Machine FrFlow.Scala.Value FrFlow.Scala.Library.
 Import ListNotations.
 Open Scope string_scope.
@@ -347,6 +347,77 @@ Section Object.
   Definition r_object : reading X := Reading X read_object (cls :: field_touches fs) object_kept object_made.
 End Object.
 
+(** ** A value of one of two kinds: an enum's value, an object of one of its cases' classes *)
+
+(** No value is read both ways. *)
+Definition disjoint {A B : Type} (ra : reading A) (rb : reading B) : Prop :=
+  forall h v a b, read ra h v = Some a -> read rb h v = Some b -> False.
+
+Section Either.
+  Context {A B : Type} (ra : reading A) (rb : reading B) (apart : disjoint ra rb).
+
+  Definition read_either (h : heap) (v : val) : option (A + B) :=
+    match read ra h v with Some a => Some (inl a) | None => option_map inr (read rb h v) end.
+
+  Lemma either_kept h h' v x :
+    read_either h v = Some x -> agree (touches ra ++ touches rb) h h' -> read_either h' v = Some x.
+  Proof.
+    unfold read_either. intros H Ha. apply agree_more in Ha as [Ha Hb].
+    destruct (read ra h v) as [a |] eqn:Ea; [rewrite (kept ra Ea Ha); exact H |].
+    destruct (read rb h v) as [b |] eqn:Eb; [| discriminate]. pose proof (kept rb Eb Hb) as Eb'.
+    destruct (read ra h' v) as [a' |] eqn:Ea'; [destruct (apart _ _ _ _ Ea' Eb') |]. rewrite Eb'. exact H.
+  Qed.
+
+  Lemma either_made h x : room h -> exists h' v, extends h h' /\ room h' /\ read_either h' v = Some x.
+  Proof.
+    intros Hr. unfold read_either. destruct x as [a | b].
+    - destruct (made ra h a Hr) as (h' & v & He & Hr' & Hv). exists h', v. rewrite Hv. auto.
+    - destruct (made rb h b Hr) as (h' & v & He & Hr' & Hv). exists h', v. repeat split; auto.
+      destruct (read ra h' v) as [a |] eqn:Ea; [destruct (apart _ _ _ _ Ea Hv) |]. rewrite Hv. reflexivity.
+  Qed.
+
+  Definition r_either : reading (A + B) :=
+    Reading _ read_either (touches ra ++ touches rb) either_kept either_made.
+
+  Lemma read_either_inv h v x :
+    read r_either h v = Some x ->
+    match x with inl a => read ra h v = Some a | inr b => read rb h v = Some b end.
+  Proof.
+    cbn. unfold read_either. destruct (read ra h v) as [a |]; [intros [= <-]; reflexivity |].
+    destruct (read rb h v) as [b |]; [intros [= <-]; reflexivity | discriminate].
+  Qed.
+
+  Lemma read_inl h v a : read ra h v = Some a -> read r_either h v = Some (inl a).
+  Proof. intros H. cbn. unfold read_either. rewrite H. reflexivity. Qed.
+
+  Lemma read_inr h v b : read rb h v = Some b -> read r_either h v = Some (inr b).
+  Proof.
+    intros H. cbn. unfold read_either. destruct (read ra h v) as [a |] eqn:Ea; [destruct (apart _ _ _ _ Ea H) |].
+    rewrite H. reflexivity.
+  Qed.
+End Either.
+
+(** Objects of two classes are read apart. *)
+Lemma objects_disjoint {X Y} c (fs : fields X) ok c' (fs' : fields Y) ok' :
+  String.eqb c c' = false -> disjoint (r_object c fs ok) (r_object c' fs' ok').
+Proof.
+  intros Hne h v a b Ha Hb. cbn in Ha, Hb. unfold read_object in Ha, Hb.
+  destruct v as [| | | | o | |]; try discriminate. destruct o; try discriminate.
+  destruct (h _) as [[k vs] |]; [| discriminate].
+  destruct (String.eqb _ c && String.eqb k c) eqn:E; [| discriminate].
+  destruct (String.eqb _ c' && String.eqb k c') eqn:E'; [| discriminate].
+  apply andb_prop in E as [_ E]. apply andb_prop in E' as [_ E']. apply String.eqb_eq in E, E'. subst.
+  rewrite String.eqb_refl in Hne. discriminate.
+Qed.
+
+(** What is read apart from each of two readings is read apart from either. *)
+Lemma either_disjoint {A B C} (ra : reading A) (rb : reading B) (rc : reading C) apart :
+  disjoint ra rb -> disjoint ra rc -> disjoint ra (r_either rb rc apart).
+Proof.
+  intros Hb Hc h v a x Ha Hx. apply read_either_inv in Hx. destruct x; [exact (Hb _ _ _ _ Ha Hx) |].
+  exact (Hc _ _ _ _ Ha Hx).
+Qed.
+
 (** ** What a reading that gave a value says of the value read *)
 
 Lemma plain_field (fs : list (string * val)) name v : plain fs name = Some v -> writer fs name = None /\ field fs name = Some v.
@@ -367,6 +438,30 @@ Proof. cbn. unfold read_prop. intros H. read_cases H. injection H as <-. eauto. 
 (** A truth value read as a proposition it is true exactly when. *)
 Lemma read_prop_of h b (P : Prop) : (b = true <-> P) -> read r_prop h (VBool b) = Some P.
 Proof. intros H. cbn. f_equal. apply propositional_extensionality. exact H. Qed.
+
+(** The values read as numbers, texts and truth values, each named as the value it is. *)
+Ltac read_plain :=
+  repeat match goal with
+    | H : read r_string _ ?v = Some _ |- _ => is_var v; apply read_string_inv in H; subst v
+    | H : read r_Z _ ?v = Some _ |- _ => is_var v; apply read_Z_inv in H; subst v
+    | H : read r_unit _ ?v = Some _ |- _ => is_var v; apply read_unit_inv in H; subst v
+    | H : read r_prop _ ?v = Some ?P |- _ => is_var v; is_var P; apply read_prop_inv in H as (? & -> & ->)
+    end.
+
+(** A proposition tested, as a truth value: true exactly when it holds. *)
+Lemma test_true (P : Prop) : (if excluded_middle_informative P then true else false) = true <-> P.
+Proof. destruct (excluded_middle_informative P); split; auto; discriminate. Qed.
+
+Lemma test_false (P : Prop) : (if excluded_middle_informative P then true else false) = false <-> ~ P.
+Proof. destruct (excluded_middle_informative P); split; auto; try discriminate. intros H. contradiction. Qed.
+
+(** A truth value that is true exactly when a proposition holds is the proposition tested. *)
+Lemma test_of (b : bool) (P : Prop) : (b = true <-> P) -> (if excluded_middle_informative P then true else false) = b.
+Proof.
+  intros H. destruct (excluded_middle_informative P) as [p | n].
+  - symmetry. apply H. exact p.
+  - destruct b; [destruct n; apply H; reflexivity | reflexivity].
+Qed.
 
 Lemma read_iso_inv {A B} (r : reading A) (to : A -> B) from back h v y :
   read (r_iso r to from back) h v = Some y -> exists x, read r h v = Some x /\ y = to x.

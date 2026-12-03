@@ -88,6 +88,19 @@ Section Collections.
     intros y σ' [-> HI']. apply yields_ret. auto.
   Qed.
 
+  (** `contains`: whether an element is the value given, as the code's own equality tells each (`p`). *)
+  Lemma alone_contains p (x : val) (f : val -> bool) σ (Q : A -> state -> Prop) :
+    Prims.call_extern T s (VList xs) targs [x] = (b <~ any p xs ;; oret (VBool b)) ->
+    I σ ->
+    (forall y σ1, In y xs -> I σ1 -> yields (Conforms.run known) t (p y) σ1 (fun b σ2 => b = f y /\ I σ2)) ->
+    (forall σ', I σ' -> alone (k (Ok (VBool (existsb f xs)))) σ' Q) ->
+    alone (pbind (Prims.call_extern T s (VList xs) targs [x]) k) σ Q.
+  Proof.
+    intros -> HI Hp Hk. apply total_after, yields_bind.
+    eapply yields_wand; [apply (yields_any _ _ I _ f); [exact HI | exact Hp] |].
+    intros y σ' [-> HI']. apply yields_ret. auto.
+  Qed.
+
   Lemma alone_map (g : val -> val) σ (Q : A -> state -> Prop) :
     Prims.call_extern T s (VList xs) targs [VCode c] =
       (ys <~ each (fun x => apply_fn (VCode c) [x]) xs ;; oret (VList ys)) ->

@@ -1,7 +1,7 @@
 package frflow.dsl.kb
 
 import cats.syntax.all.*
-import frflow.core.code.{Attachment, Code}
+import frflow.core.code.{Attachment, Code, Method}
 import frflow.core.name.RelPath
 import frflow.core.ty.Ty
 import frflow.dsl.build.{Declarations, Deferred, Fault, Site}
@@ -22,6 +22,8 @@ object Implementing:
   def proven(kb: FrModel, d: Declaration[?], proven: Definition[?], at: RelPath): FrModel = (d, proven) match
     case (structure: StructureDeclaration[?], given_ : StructureCode[?]) =>
       val members = structure.members.map(m => structure.member(m.name) -> given_.code.get(m.name))
+      val methods = structure.members.flatMap(m =>
+        given_.ran.methods.get(m.name).map(structure.member(m.name).name -> _)).toMap
       val among = structure.members.filter(_.changes).map(m =>
         structure.among(m.name) -> given_.code.get(StructureCode.among(m.name)))
       val held = given_.held.map(h => h.word.asInstanceOf[Definition[Any]] -> Option(h.code))
@@ -29,10 +31,18 @@ object Implementing:
         FrModel.Holding(structure.name, h.part, h.word.name, h.members)(h.word)))
       (members ++ among ++ held).foldLeft(holding) { case (k, (symbol, read)) =>
         k.attachMember(symbol.name, declared(symbol, code(symbol, read, at).andThen(a =>
-          Deferred((given_.state.declares |+| symbol.notes.declares, a).validNec))))
+          Deferred((given_.state.declares |+| symbol.notes.declares,
+            a.copy(code = computed(given_.ran, methods.get(symbol.name))(a.code))).validNec))))
       }
     case _                                                                   =>
       attach(kb, d.word, code(d.word, Some(proven), at))
+
+  /** A member's code as a method of the class's code read, evaluated by its define: of a word that is a member's,
+    * not of one among other calls, nor of what the class holds.
+    */
+  private def computed(ran: StructureCode.Ran, method: Option[Method])(code: Code): Code = (code, method) match
+    case (Code.Proven(define), Some(m)) => Code.Computed(m, ran.units, define)
+    case _                              => code
 
   /** A structure provided where the code runs: each member's word provided, as a value is (`Code.Provided`). */
   def provided(kb: FrModel, structure: StructureDeclaration[?], at: RelPath): FrModel =

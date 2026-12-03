@@ -2,6 +2,7 @@ package frflow.dsl.compiled.source
 
 import frflow.core.code.Datum
 import frflow.dsl.compiled.Inspect
+import scala.annotation.tailrec
 import scala.quoted.Quotes
 
 /** Compiled Scala read as the trees its TASTy holds, whole: each TASTy file of the place a class was compiled
@@ -17,5 +18,19 @@ object ReadSource:
   def only(cls: Class[?], keep: String => Boolean): List[(String, Datum)] =
     Inspect.files(cls, keep)(q => files =>
       files.sortBy(_._1).map((path, ast) => path -> Reader[q.type](q).tree(ast)))
+
+  /** The files `first` takes and, however far, those the trees read lead to (`next` says which, of a tree), each
+    * read on its own: its tree is the same whatever is read beside it.
+    */
+  def reaching(cls: Class[?], first: String => Boolean)(next: Datum => String => Boolean): List[(String, Datum)] =
+    Inspect.files(cls, _ => true)(q => files =>
+      @tailrec def more(read: List[(String, Datum)], wanted: String => Boolean): List[(String, Datum)] =
+        files.filter((path, _) => wanted(path) && !read.exists(_._1 == path)).map((path, ast) =>
+          path -> Reader[q.type](q).tree(ast)) match
+          case Nil   => read.sortBy(_._1)
+          case fresh =>
+            val led = fresh.map((_, tree) => next(tree))
+            more(read ++ fresh, path => led.exists(_(path)))
+      more(Nil, first))
 
   private final class Reader[Q <: Quotes & Singleton](val q: Q) extends SourceDefs

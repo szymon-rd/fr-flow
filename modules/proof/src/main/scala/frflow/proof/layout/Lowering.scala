@@ -10,10 +10,11 @@ import frflow.core.term.interpret.Guard
 import frflow.core.term.language.Sym
 import frflow.core.ty.Ty
 import frflow.core.vocab.SymbolType
-import frflow.proof.prover.ast.{LExpr, Names}
-import frflow.proof.prover.lower.{LowerEnv, LowerProp, Naming}
+import frflow.proof.obligation.Prop
+import frflow.proof.prover.ast.{LExpr, ModuleName, Names}
+import frflow.proof.prover.lower.{LowerComputes, LowerEnv, LowerProp, Naming}
 import frflow.proof.prover.term.Printed
-import frflow.proof.terms.TermTable
+import frflow.proof.terms.{Computes, TermTable}
 
 /** How one FrModel is lowered, computed once for every module: its environment, the names a binder may not take
   * (every symbol, every domain type), what always holds of what each statement is about, and the lowering of
@@ -43,7 +44,18 @@ final class Lowering(val resolved: Resolved, val table: TermTable, canonical: Bo
   val props: LowerProp[LExpr] = LowerProp[LExpr](table, env, naming, LowerProp.Values(fromOutside,
     s => resolved.theory.code.attached.get(s).exists(a => a.code.proven.nonEmpty || (a.code match
       case Code.Valued(_) | Code.Provided => true
-      case _                              => false))))
+      case _                              => false)),
+    s => Computes.of(resolved.theory, s).map(LowerComputes[LExpr](kb, naming)(_)).toList))
+
+  /** What a module holding these statements imports for those of the code read: the code, how its values are
+    * read, and the library's modules they name.
+    */
+  def ofCode(statements: List[Prop]): List[ModuleName] =
+    val any = statements.exists {
+      case Prop.OfCode(_, _) => true
+      case _                 => false
+    }
+    if any then layout.code :: layout.readings :: Layout.ofCode else Nil
 
   def node(n: NodeId): Boolean = resolved.theory.node(n).nonEmpty
   def isDefine(name: String): Boolean = v.defines.exists(d => d.name.value == name ||

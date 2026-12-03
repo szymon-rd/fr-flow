@@ -201,6 +201,10 @@ Ltac frflow_auto :=
   repeat (progress (frflow_props; frflow_simpl)); frflow_props;
   frflow_close.
 
+(** What stands for the proof of a statement about the code read until its node's proof file proves it: nothing
+    of FrFlow's automation goes through code. *)
+Ltac frflow_by_hand := fail "A statement about the code read is proven by hand, in the node's proof file.".
+
 (** What is left of a statement about the theory as a whole once its witnesses are given. *)
 (** One part of what an anonymous constructor gives: a witness of an `exists`, or a proof of a conjunct. *)
 Ltac frflow_give x := first [ exists x | split; [ exact x | ] | exact x ].

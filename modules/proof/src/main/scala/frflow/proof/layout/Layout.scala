@@ -7,9 +7,13 @@ import frflow.proof.prover.ast.{ModuleName, Names}
 final case class Layout(kb: KbName):
   private def generated(rest: String*): ModuleName = ModuleName(Names.path("FrFlowGen" :: kb.value :: rest.toList*))
   def types: ModuleName = generated("Types")
-  /** The code read for a model that speaks of its execution: its files as trees, and what an execution of it is. */
+  /** The code read for a model that speaks of its execution, or whose structures are given classes: its files as
+    * trees, what they define, and what an execution of it is.
+    */
   def code: ModuleName = generated("Code")
   def codeUnit(name: String): ModuleName = generated("Code", name)
+  /** How the values of the code read are read as the model's typed values (`rocq.ReadingsModule`). */
+  def readings: ModuleName = generated("Readings")
   /** The names of what the statements call by a label (`rocq.LabelModules`). */
   def labels: ModuleName = generated("Labels")
   /** Every define's module: what a proof file imports to state things about the domain. */
@@ -32,3 +36,10 @@ final case class Layout(kb: KbName):
   def proofs(n: NodeId): ModuleName = ModuleName(Names.path("Proofs", kb.value, n.value))
   def lemmas: ModuleName = ModuleName(Names.path("Proofs", kb.value, "Lemmas"))
   def proofsDir: RelPath = RelPath.fromIdentifiers("rocq", s"Proofs/${kb.value}")
+
+object Layout:
+  /** The library's modules a statement of the code read names things of, each by the module it is in: loaded, and
+    * never imported, so that no name of a model is read as the library's.
+    */
+  val ofCode: List[ModuleName] = List("Code" -> "Computes", "Code" -> "Reading", "Code" -> "Conforms",
+    "Scala" -> "Tree").map((in, m) => ModuleName(Names.path("FrFlow", in, m)))

@@ -46,7 +46,8 @@ object NodeModules:
     })
     val declared = o.required.flatMap(x => kept(x.goal)).flatMap(lowered(l, _))
     val obligations = (o.required ++ o.tried).map(LowerObligation(l.props)(_))
-    module(l, o.node, NodePart.Spec, claim.toList ++ conjuncts ++ declared ++ obligations :+ Decl.MatchEqns)
+    val m = module(l, o.node, NodePart.Spec, claim.toList ++ conjuncts ++ declared ++ obligations :+ Decl.MatchEqns)
+    m.copy(imports = (m.imports ++ l.ofCode(o.required.map(_.goal))).distinct)
 
   /** The binders of a node's claim: its opaque types, then its symbols, as `LowerProp` applies it. */
   private def claimParams(l: Lowering, n: NodeId): List[LBinder] =
@@ -58,6 +59,7 @@ object NodeModules:
   private def kept(p: Prop): List[Prop.Makes] = p match
     case m: Prop.Makes      => List(m)
     case Prop.Forall(_, b)  => kept(b)
+    case Prop.OfCode(_, b)  => kept(b)
     case Prop.Implies(_, c) => kept(c)
     case _                  => Nil
 
@@ -121,12 +123,20 @@ object NodeModules:
       case _                    => theorem(l, o.node, x))
     Option.when(tried.nonEmpty)(module(l, o.node, NodePart.Tries, tried))
 
-  /** `theorem name : Obl.name`, by FrFlow's automation or by the proof file's theorem of that name. */
+  /** `theorem name : Obl.name`, by FrFlow's automation or by the proof file's theorem of that name. A statement
+    * about the code read has no automation: until the proof file proves it, it stands open at once
+    * (`frflow_by_hand`).
+    */
   private def theorem(l: Lowering, n: NodeId, x: Obligation): Decl =
     val name = LowerObligation.name(x.name)
+    val tried = if atRest(l, x) then "frflow_feasible" else if ofCode(x.goal) then "frflow_by_hand" else "frflow_auto"
     val proof = if x.discharge == Discharge.Authored then Proof.Below(path(l, n, "Proofs", name.text))
-      else Proof.Tactics(List(if atRest(l, x) then "frflow_feasible" else "frflow_auto"))
+      else Proof.Tactics(List(tried))
     Decl.Theorem(Nil, name, Nil, LExpr.Const(List(Names.builtin("Obl"), name)), proof, Break.SameLine)
+
+  private def ofCode(p: Prop): Boolean = p match
+    case Prop.OfCode(_, _) => true
+    case _                 => false
 
   private def audit(l: Lowering, n: NodeId, part: NodePart, name: String): Decl =
     Decl.PrintAxioms(Names.path(l.kb.value, n.value, part.toString, name))

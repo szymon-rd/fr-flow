@@ -6,8 +6,8 @@ Require Export Proofs.Shortener.Lemmas.
 Lemma shortenIsIdempotent_Proofs_impl : shortenIsIdempotent_Obl_impl.
 Proof.
   unfold shortenIsIdempotent_Obl_impl, shortenIsIdempotent_claim.
-  intros s u.
-  destruct (Lemmas_shorten_cases s u) as [[l [_ [_ e]]] | [_ [k [_ e]]]]; rewrite e; cbn [fst snd].
+  intros shorten shortens s u.
+  destruct (Lemmas_shorten_cases _ shortens s u) as [[l [_ [_ e]]] | [_ [k [_ e]]]]; rewrite e; cbn [fst snd].
   - rewrite e. split; reflexivity.
-  - rewrite Lemmas_shorten_first. split; reflexivity.
+  - rewrite (Lemmas_shorten_first _ shortens). split; reflexivity.
 Qed.

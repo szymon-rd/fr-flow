@@ -34,7 +34,7 @@ object VocabularyModules:
   private def types(l: Lowering): ProverModule =
     val (library, own) = l.resolved.theory.vocabulary.types.partition(ExecutionsLibrary.has)
     val imported = ModuleName(Names.path("FrFlow")) :: Option.when(library.nonEmpty)(ExecutionsLibrary.module).toList ++
-      Option.when(l.resolved.theory.code.read.nonEmpty)(l.layout.code)
+      Option.when(l.resolved.theory.code.executes)(l.layout.code)
     ProverModule(l.layout.types, imported, Preamble.generated, Names.path(l.kb.value), Nil,
       inOrder(own, Nil).map(typeDecl))
 

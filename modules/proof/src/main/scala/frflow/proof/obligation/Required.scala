@@ -6,6 +6,7 @@ import frflow.core.name.{NodeId, SymbolName}
 import frflow.core.spec.NodeKind
 import frflow.core.ty.Ty
 import frflow.core.vocab.SymbolType
+import frflow.proof.terms.Computes
 
 /** What must hold of a node, each read off its statement, its place and the code (owner §15), in today's order:
   * `complete` (proven from its parts), `feasible`, `impl` (checked against the proven code of the Definitions it
@@ -56,22 +57,37 @@ object Required:
     * what its code relies on, as written: the statements about what the code calls (`Resolved.reliesOn`). A fixed
     * value the claim or its code reads stands as that value (2.7), in the claim and in each part reading it. The
     * members of a structure the claim reaches through its holder (`CodeTable.held`) are left as they are stated:
-    * known by the parts, as what the holder's code calls is.
+    * known by the parts, as what the holder's code calls is. A member a method of the code read computes
+    * (`Computes`) is left as it is stated too, and taken to be what the method computes: the statement is of the
+    * code read, not of the member's define. Where the holder's own member is such a one, so is each member the
+    * claim mentions of a structure reached through it: the holder's code read calls that method.
     */
   def impl(r: Resolved, n: NodeId): List[Obligation] =
-    SaysWhat.checkedAgainst(r.theory, n).toList.map(reached(r, n, _)).map { c =>
+    SaysWhat.checkedAgainst(r.theory, n).toList.map { all =>
+      val (c, computed) = ofCode(r, n, all)
       val hyps = hypotheses(r, n)
       val fixed = Fixed.of(r, (n :: hyps).flatMap(Constrained.of(r.theory, _)) ++ c.standsFor.keys)
-      val code = c.standsFor.view.mapValues(Substitute.Code(_)).toMap ++ fixed
+      val code = (c.standsFor -- computed).view.mapValues(Substitute.Code(_)).toMap ++ fixed
       val parts = r.theory.refinement.parts(n).toSet
       val assumed = hyps.map(h => if !parts(h) then Hyp.of(h)
         else Hyp(Hyp.of(h).name, Prop.ClaimOf(h, code.filter((s, _) => fixed.contains(s) || mentions(r, h, s)))))
       val goal = Prop.over(Nil, Prop.Implies(assumed, Prop.ClaimOf(n, code)))
-      Obligation(ObligationName.Impl, goal, Discharge.Auto,
-        (if c.standsFor.isEmpty then s"${n.value} holds"
-          else s"Every result of ${c.standsFor.values.map(_.value).mkString(" and ")} meets ${n.value}") +
-          givenWhat(hyps))
+      Obligation(ObligationName.Impl, if computed.isEmpty then goal else Prop.OfCode(computed, goal), Discharge.Auto,
+        met(n, c, computed) + givenWhat(hyps))
     }
+
+  /** The code a node is asked of, and the members among it a method of the code read computes. */
+  private def ofCode(r: Resolved, n: NodeId, all: Callees): (Callees, List[SymbolName]) =
+    def computed(c: Callees) = c.standsFor.keys.toList.filter(Computes.of(r.theory, _).nonEmpty).sortBy(_.value)
+    val own = reached(r, n, all)
+    if computed(own).isEmpty then (own, Nil)
+    else (own.copy(standsFor = own.standsFor ++ all.standsFor.view.filterKeys(computed(all).contains)), computed(all))
+
+  /** Whose results meet the node, in words: each define's, and of a member the code read computes, that code's. */
+  private def met(n: NodeId, c: Callees, computed: List[SymbolName]): String =
+    c.standsFor.toList.map((s, d) => if computed.contains(s) then s"the code read for ${s.value}" else d.value) match
+      case Nil => s"${n.value} holds"
+      case of  => s"Every result of ${of.mkString(" and ")} meets ${n.value}"
 
   /** The code a node is asked of, less that of the structures it reaches through their holder. */
   private def reached(r: Resolved, n: NodeId, c: Callees): Callees =

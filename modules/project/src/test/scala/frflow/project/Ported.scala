@@ -69,7 +69,13 @@ object Ported:
     * by name.
     */
   def proofs(example: String, kb: String): List[(String, String)] =
-    val dir = Projects.base.resolve(s"examples/$example/rocq/Proofs/$kb")
+    kept(Projects.base.resolve(s"examples/$example/rocq/Proofs/$kb"))
+
+  /** The proof files of a model of the tests, kept beside it (`modules/testing/src/test/rocq/Proofs/<Kb>`). */
+  def ofTests(kb: String): List[(String, String)] =
+    kept(Projects.base.resolve(s"modules/testing/src/test/rocq/Proofs/$kb"))
+
+  private def kept(dir: Path): List[(String, String)] =
     val all = Files.list(dir)
     try all.iterator.asScala.toList.filter(_.toString.endsWith(".v")).sortBy(_.toString).map(p =>
       p.getFileName.toString.stripSuffix(".v") -> Files.readString(p))

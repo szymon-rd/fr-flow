@@ -2,7 +2,7 @@ package frflow.project.pipeline
 
 import frflow.core.analysis.resolution.{Constrained, Resolved}
 import frflow.core.code.Code
-import frflow.core.name.NodeId
+import frflow.core.name.{DefName, NodeId}
 import frflow.core.Theory
 import frflow.wire.snapshot.Rows
 
@@ -16,8 +16,12 @@ object CodeTexts:
     Option(Constrained.of(t, id).sortBy(_.value).flatMap(s => t.code.attached.get(s).map(a =>
       s"${s.value}: ${coded(t, a.code)}"))).filter(_.nonEmpty).map(_.mkString("\n"))
 
+  private def proven(t: Theory, d: DefName): String =
+    s"proven, ${t.vocabulary.define(d).fold(d.value)(_.written.source.value)}"
+
   private def coded(t: Theory, c: Code): String = c match
-    case Code.Proven(d)       => s"proven, ${t.vocabulary.define(d).fold(d.value)(_.written.source.value)}"
+    case Code.Proven(d)       => proven(t, d)
+    case Code.Computed(_, _, d) => proven(t, d)
     case Code.Tested(runs, _) => s"Scala, ${runs.written.value}"
     case Code.Valued(v)       => s"the value ${Rows.shown(v)}"
     case Code.Provided        => "provided where the code runs"

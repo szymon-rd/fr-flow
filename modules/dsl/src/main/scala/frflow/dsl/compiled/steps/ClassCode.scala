@@ -1,12 +1,14 @@
 package frflow.dsl.compiled.steps
 
+import frflow.core.code.{Effect, Method}
 import frflow.core.name.TypeName
 import frflow.core.ty.Ty
 import frflow.dsl.build.Source
 import frflow.dsl.compiled.{Compiler, Known}
+import frflow.dsl.compiled.source.{MemberName, ReadCode}
 import frflow.dsl.lifted.{FrSpec, NotRead}
 import frflow.dsl.lifted.steps.{StructureCode, StructureType}
-import frflow.dsl.structure.{StructureDeclaration, StructureMacros}
+import frflow.dsl.structure.{Lifted, StructureDeclaration, StructureMacros}
 import frflow.dsl.term.RocqType
 import frflow.dsl.vocab.Definition as Defined
 import scala.quoted.Quotes
@@ -18,11 +20,14 @@ import scala.quoted.Quotes
   * member is a call of that word's, so the class is proven from the claims on the structures it is made with.
   */
 object ClassCode:
-  /** The class named `name`, compiled: `words` are the words of the structures it holds. */
-  def of(q: Quotes, name: String, words: List[StructureDeclaration[?]], loader: ClassLoader): StructureCode[Any] =
+  /** The class named, compiled: its words are those of the structures it holds. The files of its code are read
+    * but those of the structures' traits, whose members' bodies are the classes'.
+    */
+  def of(q: Quotes, lifted: Lifted[?]): StructureCode[Any] =
+    val (words, loader) = (lifted.words, lifted.cls.getClassLoader)
     val plain = Compiler(q, Known(Map.empty, Map.empty, Set.empty, loader))
     import plain.q.reflect.*
-    val cls = Symbol.requiredClass(name)
+    val cls = Symbol.requiredClass(lifted.cls.getName.replace('$', '.'))
     val trt = implemented(plain)(cls)
     val held = holding(plain)(cls)
     given_(plain)(cls, held.map((f, s) => (f.name, s.name)), words)
@@ -31,7 +36,8 @@ object ClassCode:
     val state = record(Compiler(q, Known(Map.empty, Map.empty, traits, loader)))(cls, trt.name)
     val members = Members(Steps(Compiler(q, Known(Map(trt.fullName -> state), wiring, traits, loader))), state)
     val (all, parts) = codes(members)(cls, trt, wiring)
-    new StructureCode[Any](cls.name, state, all, parts)
+    new StructureCode[Any](cls.name, state, all, parts,
+      StructureCode.Ran(ReadCode.reaching(lifted.cls, traits), methods(members)(cls, trt)))
 
   /** Each member's code, by the member's name, and what the class holds: of each field given a word, that
     * word's part of the class's state.
@@ -47,6 +53,19 @@ object ClassCode:
       StructureDeclaration.held(members.state, word.name, word.rocqType),
       members.held(cls, cls.fieldMember(field))))
     (Map[String, Defined[?]](all*), parts)
+
+  /** Each member's method as the code read names it, by the member's name: the class's method, or the field it
+    * has the member as.
+    */
+  private def methods(members: Members)(implementing: Any, structure: Any): Map[String, Method] =
+    import members.steps.c.q.reflect.*
+    val (cls, trt) = (implementing.asInstanceOf[Symbol], structure.asInstanceOf[Symbol])
+    StructureMacros.members(using members.steps.c.q)(trt.typeRef).flatMap { (m, _, _) =>
+      cls.declaredMethod(m.name).headOption.orElse(Option(cls.fieldMember(m.name)).filter(_.exists)).map { made =>
+        val List(owner, name, signature) = MemberName.of(using members.steps.c.q)(made): @unchecked
+        m.name -> Method(owner, name, signature, if m.flags.is(Flags.Mutable) then Effect.Changes else Effect.Asks)
+      }
+    }.toMap
 
   /** The record an object of a class that implements a structure has as a state of it: its constructor's fields,
     * an object among them that implements a structure the record of that object's own class.

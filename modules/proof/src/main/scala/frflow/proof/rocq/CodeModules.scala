@@ -5,10 +5,10 @@ import frflow.core.anf.Normalize
 import frflow.proof.layout.Lowering
 import frflow.proof.prover.ast.*
 
-/** The code a model's execution is of (`Code.Executing`), as Rocq: a module for each file read, holding its tree,
-  * and `Code`: the files together, the table of what they define, and what it is for an execution to be one of
-  * the code (`FrFlow.Code.Conforms`). Every statement that binds the execution takes that as a hypothesis
-  * (`Lowering`).
+/** The code a model's execution is of (`Code.Executing`), or its structures' members are methods of
+  * (`Code.Computed`), as Rocq: a module for each file read, holding its tree, and `Code`: the files together, the
+  * table of what they define, and, of a model with an execution, what it is for one to be of the code
+  * (`FrFlow.Code.Conforms`). Every statement that binds the execution takes that as a hypothesis (`Lowering`).
   */
 object CodeModules:
   def of(l: Lowering): List[ProverModule] = l.resolved.theory.code.read match
@@ -45,8 +45,7 @@ object CodeModules:
 
   private def requires(l: Lowering, us: List[ReadUnit]): String =
     val logical = (u: ReadUnit) => RocqProject.logical(l.layout.codeUnit(u.name))
-    s"""From FrFlow Require Import Executions.
-       |From Stdlib Require Import String List.
+    s"""${if executes(l) then "From FrFlow Require Import Executions.\n" else ""}From Stdlib Require Import String List.
        |Require Import FrFlow.Scala.Tree FrFlow.Scala.Table FrFlow.Code.Conforms.
        |Require FrFlow.Code.Anf.
        |Require Import ${RocqProject.logical(functions(l))}.
@@ -63,7 +62,13 @@ object CodeModules:
        |(** What they define. *)
        |Definition Code_table : table := Eval vm_compute in build Code_files.
        |
-       |${classes(us)}
+       |${classes(us)}${if executes(l) then runs else ""}""".stripMargin
+
+  /** Whether a word of the model is an execution of the code: a statement that binds it takes `Code_runs`. */
+  private def executes(l: Lowering): Boolean = l.resolved.theory.code.executes
+
+  private val runs: String =
+    """|
        |
        |(** The execution is one of the code. *)
        |Definition Code_runs (history : Z -> Event) : Prop :=

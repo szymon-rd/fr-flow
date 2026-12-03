@@ -4,7 +4,6 @@ import cats.syntax.all.*
 import frflow.core.analysis.outside.{Guards, Premises}
 import frflow.core.analysis.resolution.{Callees, Constrained, Resolved}
 import frflow.core.analysis.outside.Scope
-import frflow.core.code.Code
 import frflow.core.expr.Expr
 import frflow.core.graph.Walk
 import frflow.core.name.{DefName, ProverNames, NodeId, SymbolName}
@@ -130,6 +129,6 @@ object Made:
   /** The Definitions in `n`'s scope whose proven code is a define returning a `ty` or a list of them. */
   private def defines(r: Resolved, n: NodeId, ty: Ty): List[(SymbolName, DefName, Ty)] =
     Scope.of(r.theory, n).flatMap(op =>
-      (r.theory.code.attached.get(op).map(_.code), Required.typeOf(r, op)).tupled.collect {
-      case (Code.Proven(d), fn) if Guards.applies(r.theory, ty, Ty.resultOf(fn)) => (op, d, fn)
+      (r.theory.code.attached.get(op).flatMap(_.code.proven), Required.typeOf(r, op)).tupled.collect {
+      case (d, fn) if Guards.applies(r.theory, ty, Ty.resultOf(fn)) => (op, d, fn)
     })

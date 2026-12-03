@@ -26,7 +26,7 @@ object ClassSyntax:
     * with its file and line.
     */
   def compiled[C](l: Lifted[C]): StructureCode[C] =
-    Inspect(l.cls)(q => ClassCode.of(q, l.cls.getName.replace('$', '.'), l.words, l.cls.getClassLoader))
+    Inspect(l.cls)(q => ClassCode.of(q, l))
       .asInstanceOf[StructureCode[C]] // typed by the class it was asked of
 
   extension [T](structure: StructureDeclaration[T])

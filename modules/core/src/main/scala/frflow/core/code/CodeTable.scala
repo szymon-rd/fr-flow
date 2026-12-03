@@ -11,7 +11,15 @@ import frflow.core.name.SymbolName
   */
 final case class CodeTable(attached: Map[SymbolName, Attachment], unclaimed: Set[SymbolName] = Set.empty,
     held: Map[SymbolName, Set[SymbolName]] = Map.empty):
-  /** The files of code read for the words that are executions of it (`Code.Executing`), each once. */
+  /** The files of code read, each once: those of the words that are executions of it (`Code.Executing`), then
+    * those of the members a method of it computes (`Code.Computed`), by name.
+    */
   def read: List[ReadUnit] =
-    attached.toList.sortBy(_._1.value).map(_._2.code).collect { case Code.Executing(us) => us }.flatten
-      .distinctBy(_.name)
+    val codes = attached.toList.sortBy(_._1.value).map(_._2.code)
+    (codes.collect { case Code.Executing(us) => us }.flatten ++
+      codes.collect { case Code.Computed(_, us, _) => us }.flatten.sortBy(_.name)).distinctBy(_.name)
+
+  /** Whether a word is an execution of the code read. */
+  def executes: Boolean = attached.values.exists(_.code match
+    case Code.Executing(_) => true
+    case _                 => false)

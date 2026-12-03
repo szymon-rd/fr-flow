@@ -49,4 +49,5 @@ object WellFormed:
     case Prop.Exists(_, b)      => terms(b)
     case Prop.ForEvery(_, b)    => terms(b)
     case Prop.ForSome(_, b)     => terms(b)
+    case Prop.OfCode(_, b)      => terms(b)
     case _                      => Nil
