@@ -68,6 +68,7 @@ Section Meaning.
     | VObj (Ref c _) | VObj (Ext c _) => Some c
     | VObj (Int _) => Some "scala.Int"
     | VObj (Long _) => Some "scala.Long"
+    | VObj (Big _) => Some "scala.math.BigInt"
     | VObj (Str _) | VObj Text => Some "java.lang.String"
     | VObj (Data c _) => Some c
     | VObj (Module m) => Some m
@@ -135,6 +136,8 @@ Section Meaning.
         | VList xs, VList ys => all xs ys
         | VObj (Int x), VObj (Int y) | VObj (Long x), VObj (Long y) => Some (Z.eqb x y)
         | VObj (Int x), VObj (Long y) | VObj (Long x), VObj (Int y) => Some (Z.eqb x y)
+        | VObj (Big x), VObj (Big y) | VObj (Big x), VObj (Int y) | VObj (Big x), VObj (Long y)
+        | VObj (Int x), VObj (Big y) | VObj (Long x), VObj (Big y) => Some (Z.eqb x y)
         | VObj (Str x), VObj (Str y) => Some (String.eqb x y)
         | VObj Null, VObj Null => Some true
         | VObj (Ext c r), VObj (Ext c' r') => Some (same_place r r' && String.eqb c c')
@@ -151,18 +154,50 @@ Section Meaning.
         end
     end.
 
-  (** `a == b`: the `equals` of `a`'s class where the code gives it one, else the comparison of data. *)
+  (** What an object's `equals` gives: the method the code has for its class. *)
+  Definition by_equals (d : tree) (a b : val) : X bool :=
+    r <~ ocall (Method (def_sym d)) (VList [a; b]) ;;
+    match r with VBool x => oret x | _ => stuck "equals gave no truth value" end.
+
+  (** Two values that are not compared as data alone, because they hold objects of classes with their own
+      `equals`: a list and data are compared part by part, in order, up to the first parts that differ, and
+      an object by its class's `equals`. *)
+  Fixpoint deep_equal (fuel : nat) (a b : val) : X bool :=
+    match fuel with
+    | 0 => stuck "two values compared that this meaning cannot compare"
+    | S fuel' =>
+        let all := fix all (xs ys : list val) : X bool :=
+          match xs, ys with
+          | [], [] => oret true
+          | x :: xs', y :: ys' => r <~ deep_equal fuel' x y ;; if r then all xs' ys' else oret false
+          | _, _ => oret false
+          end in
+        match a, b with
+        | VObj (Ref c r), VObj (Ref c' r') =>
+            if same_place r r' && String.eqb c c' then oret true else
+            match named T c "equals" with Some d => by_equals d a b | None => oret false end
+        | VList xs, VList ys => all xs ys
+        | VObj (Data c xs), VObj (Data c' ys) => if String.eqb c c' then all xs ys else oret false
+        | _, _ =>
+            match same_val 64 a b with
+            | Some r => oret r
+            | None => stuck "two values compared that this meaning cannot compare"
+            end
+        end
+    end.
+
+  (** `a == b`: the `equals` of `a`'s class where the code gives it one, else the comparison of data, and of
+      data that holds such objects part by part. *)
   Definition equal (a b : val) : X bool :=
     let plain := match same_val 64 a b with
       | Some r => oret r
-      | None => stuck "two values compared that this meaning cannot compare"
+      | None => deep_equal 64 a b
       end in
     match a, b with
     | VObj (Ref c r), VObj (Ref c' r') =>
         if same_place r r' && String.eqb c c' then oret true else
         match named T c "equals" with
-        | Some d => r <~ ocall (Method (def_sym d)) (VList [a; b]) ;;
-            match r with VBool x => oret x | _ => stuck "equals gave no truth value" end
+        | Some d => by_equals d a b
         | None => plain
         end
     | _, _ => plain

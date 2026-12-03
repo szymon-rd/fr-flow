@@ -402,6 +402,14 @@ Section Step.
         else c
     end.
 
+  (** What a configuration is after one step, with what follows the function. *)
+  Definition stepped {A : Type} (c : config) (k : outcome val -> Machine.P code obj A) : Machine.P code obj A :=
+    match step c with
+    | Tau c' => Iter turn c' k
+    | Eff p g => pbind p (fun o => Iter turn (g o) k)
+    | Halt o => k o
+    end.
+
 End Step.
 
 (** Two programs one after the other, then a third: the first, then the two others one after the other. *)
@@ -410,6 +418,14 @@ Lemma pbind_pbind {A B C : Type} (p : Machine.P code obj A) (f : A -> Machine.P 
   pbind (pbind p f) g = pbind p (fun a => pbind (f a) g).
 Proof.
   induction p; cbn; try reflexivity; f_equal; apply functional_extensionality; intro; auto.
+Qed.
+
+(** A turn of the loop that runs a configuration is one step of it. *)
+Lemma unfold_turn (T : table) {A : Type} (c : config) (k : outcome val -> Machine.P code obj A) :
+  unfold_iter (turn T) c k = stepped T c k.
+Proof.
+  unfold unfold_iter, turn, stepped. destruct (step T c) as [c' | B p g | o]; cbn; try reflexivity.
+  rewrite pbind_pbind. reflexivity.
 Qed.
 
 (** ** The functions of some code *)

@@ -132,6 +132,12 @@ Fixpoint keep (p : val -> X bool) (xs : list val) : X (list val) :=
   | x :: rest => b <~ p x ;; ys <~ keep p rest ;; oret (if b then x :: ys else ys)
   end.
 
+Fixpoint first (p : val -> X bool) (xs : list val) : X (option val) :=
+  match xs with
+  | [] => oret None
+  | x :: rest => b <~ p x ;; if b then oret (Some x) else first p rest
+  end.
+
 Fixpoint fold (f : val -> val -> X val) (acc : val) (xs : list val) : X val :=
   match xs with
   | [] => oret acc
@@ -165,6 +171,10 @@ Definition collection (name : string) : option Run :=
     | _ => wrong name end)
   else if called "filter" then on (fun _ v xs args => match args with
     | [f] => ys <~ keep (fun x => r <~ apply_fn f [x] ;; truth r) xs ;; oret (rebuilt v ys)
+    | _ => wrong name end)
+  else if called "find" then on (fun _ _ xs args => match args with
+    | [f] => y <~ first (fun x => r <~ apply_fn f [x] ;; truth r) xs ;;
+        oret (match y with Some x => some x | None => none end)
     | _ => wrong name end)
   else if called "foldLeft" then on (fun _ _ xs args => match args with
     | [z; f] => fold (fun acc x => apply_fn f [acc; x]) z xs
@@ -489,29 +499,33 @@ Definition array (owner name : string) : option Run :=
 
 Definition number (name : string) (a b : val) : option val :=
   let called (n : string) := String.eqb name n in
-  let both (f : Z -> Z -> Z) (x y : Z) (long : bool) : option val :=
-    Some (if long then long_of (f x y) else int_of (f x y)) in
-  let test (f : Z -> Z -> bool) (x y : Z) : option val := Some (VBool (f x y)) in
-  let go (x y : Z) (long : bool) : option val :=
-    if called "+" then both Z.add x y long
-    else if called "-" then both Z.sub x y long
-    else if called "*" then both Z.mul x y long
-    else if called "/" then (if Z.eqb y 0%Z then None else both Z.quot x y long)
-    else if called "%" then (if Z.eqb y 0%Z then None else both Z.rem x y long)
-    else if called "<" then test Z.ltb x y
-    else if called "<=" then test Z.leb x y
-    else if called ">" then test Z.gtb x y
-    else if called ">=" then test Z.geb x y
-    else if called "==" then test Z.eqb x y
-    else if called "!=" then test (fun p q => negb (Z.eqb p q)) x y
-    else if called "max" then both Z.max x y long
-    else if called "min" then both Z.min x y long
+  let go (x y : Z) (made : Z -> val) : option val :=
+    let both (f : Z -> Z -> Z) : option val := Some (made (f x y)) in
+    let test (f : Z -> Z -> bool) : option val := Some (VBool (f x y)) in
+    if called "+" then both Z.add
+    else if called "-" then both Z.sub
+    else if called "*" then both Z.mul
+    else if called "/" then (if Z.eqb y 0%Z then None else both Z.quot)
+    else if called "%" then (if Z.eqb y 0%Z then None else both Z.rem)
+    else if called "<" then test Z.ltb
+    else if called "<=" then test Z.leb
+    else if called ">" then test Z.gtb
+    else if called ">=" then test Z.geb
+    else if called "==" then test Z.eqb
+    else if called "!=" then test (fun p q => negb (Z.eqb p q))
+    else if called "max" then both Z.max
+    else if called "min" then both Z.min
     else None in
   match a, b with
-  | VObj (Int x), VObj (Int y) => go x y false
-  | VObj (Int x), VObj (Long y) | VObj (Long x), VObj (Int y) | VObj (Long x), VObj (Long y) => go x y true
+  | VObj (Int x), VObj (Int y) => go x y int_of
+  | VObj (Int x), VObj (Long y) | VObj (Long x), VObj (Int y) | VObj (Long x), VObj (Long y) => go x y long_of
+  | VObj (Big x), VObj (Big y) => go x y vbig
   | _, _ => None
   end.
+
+(** The operations of a number, of the three kinds. *)
+Definition arithmetic : list string :=
+  ["+"; "-"; "*"; "/"; "%"; "<"; "<="; ">"; ">="; "=="; "!="; "max"; "min"].
 
 Definition scalar (owner name : string) : option (list bool * Run) :=
   let at_ (cls : string) := String.eqb owner cls in
@@ -533,6 +547,18 @@ Definition scalar (owner name : string) : option (list bool * Run) :=
               else if called "toLong" then oret v else wrong name
           | _ => wrong name end
       | _ => wrong name end)
+  else if at_ "scala.math.BigInt$" && known ["apply"; "int2bigInt"; "long2bigInt"] then
+    Some ([], fun _ _ _ args => match args with
+      | [VObj (Int x)] | [VObj (Long x)] => oret (vbig x)
+      | _ => wrong name end)
+  else if (at_ "scala.math.BigInt" || at_ "scala.math.Ordered") && known ("unary_-" :: arithmetic) then
+    Some ([], fun _ v _ args => match v, args with
+      | VObj (Big _), [w] => match number name v w with
+          | Some r => oret r
+          | None => if called "/" || called "%" then othrow (Machine.Other "java.lang.ArithmeticException") else wrong name
+          end
+      | VObj (Big x), [] => if called "unary_-" then oret (vbig (- x)%Z) else wrong name
+      | _, _ => wrong name end)
   else if at_ "scala.Boolean" then
     if called "&&" then Some ([true], fun _ v _ args => match v, args with
       | VBool true, [d] => apply_fn d []
@@ -627,6 +653,7 @@ Definition constant (owner name : string) : option val :=
   let called (n : string) := String.eqb name n in
   if at_ "scala" && called "None" then Some none
   else if at_ "scala.package$" && called "Nil" then Some (VList [])
+  else if at_ "scala.package$" && called "BigInt" then Some (VObj (Module "scala.math.BigInt$"))
   else if at_ "scala.package$" && called "List" then Some (VObj (Module "scala.collection.immutable.List$"))
   else if at_ "scala.package$" && called "Vector" then Some (VObj (Module "scala.collection.immutable.Vector$"))
   else if at_ "scala.package$" && called "Seq" then Some (VObj (Module "scala.collection.immutable.List$"))

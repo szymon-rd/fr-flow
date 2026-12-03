@@ -42,12 +42,12 @@ Lemma placed_by (R : list (Z * val)) (σ : state) :
   (forall k cls r, In (k, vref cls r) R -> exists fs, s_obj σ r = Some (cls, fs)) -> placed (place R) R = true.
 Proof.
   intros H. unfold placed. apply forallb_forall. intros [k v] Hin. cbn [snd].
-  destruct v as [| | | | o | |]; try reflexivity. destruct o as [c r | | | | | | | | |]; try reflexivity.
+  destruct v as [| | | | o | |]; try reflexivity. destruct o as [c r | | | | | | | | | |]; try reflexivity.
   unfold place.
   destruct (find (fun kv => match snd kv with VObj (Ref _ r') => Nat.eqb r' r | _ => false end) R)
     as [[k' v'] |] eqn:F.
   - apply find_some in F as [Hin' E]. cbn [snd] in E.
-    destruct v' as [| | | | o' | |]; try discriminate E. destruct o' as [c' r' | | | | | | | | |]; try discriminate E.
+    destruct v' as [| | | | o' | |]; try discriminate E. destruct o' as [c' r' | | | | | | | | | |]; try discriminate E.
     apply Nat.eqb_eq in E. subst r'. destruct (H _ _ _ Hin) as [fs Hfs]. destruct (H _ _ _ Hin') as [fs' Hfs'].
     rewrite Hfs in Hfs'. injection Hfs' as -> _. apply String.eqb_refl.
   - pose proof (find_none _ _ F _ Hin) as X. cbn [snd] in X. rewrite Nat.eqb_refl in X. discriminate X.

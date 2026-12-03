@@ -22,25 +22,10 @@ Section code.
   Abbreviation prog := (Machine.P code obj).
   Abbreviation wpc := (wpP (Conforms.run known) named).
 
-  (** What a configuration is after one step, with what follows the function. *)
-  Definition stepped {A} (c : Anf.config) (k : outcome val → prog A) : prog A :=
-    match Anf.step T c with
-    | Anf.Tau c' => Iter (Anf.turn T) c' k
-    | Anf.Eff p g => pbind p (λ o, Iter (Anf.turn T) (g o) k)
-    | Anf.Halt o => k o
-    end.
-
-  Lemma unfold_turn {A} (c : Anf.config) (k : outcome val → prog A) :
-    unfold_iter (Anf.turn T) c k = stepped c k.
-  Proof.
-    unfold unfold_iter, Anf.turn, stepped. destruct (Anf.step T c) as [c' | B p g | o]; simpl; [done | | done].
-    by rewrite Anf.pbind_pbind.
-  Qed.
-
   (** One step of a function. *)
   Lemma wpc_step {A} t (c : Anf.config) (k : outcome val → prog A) E Φ :
-    ▷ wpc t (stepped c k) E Φ ⊢ wpc t (Iter (Anf.turn T) c k) E Φ.
-  Proof. iIntros "H". iApply wpP_iter_then. by rewrite unfold_turn. Qed.
+    ▷ wpc t (Anf.stepped T c k) E Φ ⊢ wpc t (Iter (Anf.turn T) c k) E Φ.
+  Proof. iIntros "H". iApply wpP_iter_then. by rewrite Anf.unfold_turn. Qed.
 
   (** The steps that only move data. *)
   Lemma wpc_skip {A} n t (c : Anf.config) (k : outcome val → prog A) E Φ :
@@ -49,12 +34,12 @@ Section code.
     revert c. induction n as [| n IH]; intros c; [done |].
     simpl. destruct (Anf.silent c); [| done].
     destruct (Anf.step T c) as [c' | B p g | o] eqn:Hstep; [| done | done].
-    iIntros "H". iApply wpc_step. unfold stepped. rewrite Hstep. iNext. by iApply IH.
+    iIntros "H". iApply wpc_step. unfold Anf.stepped. rewrite Hstep. iNext. by iApply IH.
   Qed.
 
   (** The steps that only move data, then one more. *)
   Lemma wpc_stepped {A} n t (c : Anf.config) (k : outcome val → prog A) E Φ :
-    ▷ wpc t (stepped (Anf.skip T n c) k) E Φ ⊢ wpc t (Iter (Anf.turn T) c k) E Φ.
+    ▷ wpc t (Anf.stepped T (Anf.skip T n c) k) E Φ ⊢ wpc t (Iter (Anf.turn T) c k) E Φ.
   Proof. iIntros "H". iApply (wpc_skip n). by iApply wpc_step. Qed.
 
   (** A variable of a method read: the read of the object that holds it. *)
@@ -85,7 +70,7 @@ Ltac wpc_steps T known named :=
       | (true, ?c') =>
           iApply (wpc_stepped T known named 400);
           lazymatch goal with |- context [Anf.skip T 400 ?c0] => change (Anf.skip T 400 c0) with c' end; iNext;
-          lazy beta iota zeta delta [stepped Anf.step Anf.step_eval Anf.step_cont Anf.run Anf.cont
+          lazy beta iota zeta delta [Anf.stepped Anf.step Anf.step_eval Anf.step_cont Anf.run Anf.cont
             Anf.abort Anf.eval_atom Anf.eval_atoms Anf.eval_captures Anf.captured_scope Anf.eval_prim
             Anf.with_val Anf.with_vals Anf.with_exn Anf.with_join Anf.joined Anf.bound Anf.prim_atoms
             Anf.unbound forallb Anf.assoc Anf.c_env Anf.c_focus

@@ -126,7 +126,7 @@ Section Checks.
     { destruct v as [| | | e | o | |]; try discriminate; [intros _; right; exists e; reflexivity |].
       destruct o; try discriminate; intros _; first [left; reflexivity | right; eexists; reflexivity]. }
     destruct (String.eqb cls c_set).
-    { destruct v as [| | | | o | |]; try discriminate. destruct o as [| | | | | | | c args | |]; try discriminate.
+    { destruct v as [| | | | o | |]; try discriminate. destruct o as [| | | | | | | | c args | |]; try discriminate.
       destruct args as [| x rest]; try discriminate. destruct x; try discriminate.
       destruct rest; try discriminate. intros H. apply String.eqb_eq in H. subst c. eexists. reflexivity. }
     destruct (function_class cls).
@@ -135,7 +135,7 @@ Section Checks.
       - destruct c as [d sc group | | | |]; try discriminate. intros H. left. exists d, sc, group.
         split; [reflexivity | apply held_plain_sound, H]. }
     destruct (String.eqb cls "scala.Option").
-    { destruct v as [| | | | o | |]; try discriminate. destruct o as [| | | | | | | c args | |]; try discriminate.
+    { destruct v as [| | | | o | |]; try discriminate. destruct o as [| | | | | | | | c args | |]; try discriminate.
       - intros _. right. right. reflexivity.
       - destruct args as [| x rest].
         + intros H. apply String.eqb_eq in H. subst c. left. reflexivity.
@@ -474,7 +474,7 @@ Section Checks.
     - apply existsb_exists in H as ([x d] & Hin & _). unfold meant_methods in Hin.
       apply in_flat_map in Hin as ([[o n] g] & Hp & Hin). cbn [fst snd] in Hin.
       apply parses_back in Hp. apply in_app_or in Hin as [Hin | Hin].
-      + destruct vs as [| [| | | | [cls r | | | | | | | | |] | |] rest]; try (destruct Hin; fail).
+      + destruct vs as [| [| | | | [cls r | | | | | | | | | |] | |] rest]; try (destruct Hin; fail).
         destruct (impl T cls (Member o n g)) as [d' |] eqn:E; [| destruct Hin].
         left. exists o, n, g, cls, r, rest, d'. auto.
       + destruct (class_of T o) as [c |] eqn:Ec; [| destruct Hin].
@@ -484,7 +484,7 @@ Section Checks.
         right. left. exists o, n, g, c, d'. auto.
     - apply existsb_exists in H as (x & Hin & _). unfold meant_values in Hin.
       apply in_flat_map in Hin as ([[o n] g] & Hp & Hin). cbn [fst snd] in Hin. apply parses_back in Hp.
-      destruct vs as [| [| | | | [cls r | | | | | | | | |] | |] [|]]; try (destruct Hin; fail).
+      destruct vs as [| [| | | | [cls r | | | | | | | | | |] | |] [|]]; try (destruct Hin; fail).
       destruct (value_of T cls (Member o n g)) eqn:E; [| destruct Hin].
       right. right. left. exists o, n, g, cls, r. auto.
     - apply existsb_exists in H as (x & Hin & Hx). apply andb_true_iff in Hx as [_ Hw].
@@ -493,7 +493,7 @@ Section Checks.
       right. right. right. left. exists c, rest. split; [reflexivity | split; [reflexivity |]].
       apply written_b_sound. exact Hw.
     - unfold alone_b in H. destruct y as [s on args | c args]; [| discriminate H].
-      destruct on as [| | | | o | |]; try discriminate H. destruct o as [| | | | | | | | owner |]; try discriminate H.
+      destruct on as [| | | | o | |]; try discriminate H. destruct o as [| | | | | | | | | owner |]; try discriminate H.
       destruct (class_of T owner) as [c |] eqn:Ec; [| discriminate H].
       destruct (module_at T owner) eqn:Ea; [discriminate H |].
       destruct (impl T owner s) as [d |] eqn:Ei; [| discriminate H].

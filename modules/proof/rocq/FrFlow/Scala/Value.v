@@ -35,6 +35,7 @@ with obj :=
   | Ext (cls : string) (r : nat)                   (* an object of a class from outside: its class, its place *)
   | Int (z : Z)
   | Long (z : Z)
+  | Big (z : Z)                                    (* a `BigInt`: a whole number of any size *)
   | Str (s : string)
   | Text                                           (* a text built from values: not known *)
   | Null
@@ -142,6 +143,7 @@ Fixpoint lookup (e : scope) (k : string) : option val :=
 
 Definition vint (z : Z) : val := VObj (Int z).
 Definition vlong (z : Z) : val := VObj (Long z).
+Definition vbig (z : Z) : val := VObj (Big z).
 Definition vstr (s : string) : val := VObj (Str s).
 Definition vnull : val := VObj Null.
 Definition vdata (c : string) (args : list val) : val := VObj (Data c args).
