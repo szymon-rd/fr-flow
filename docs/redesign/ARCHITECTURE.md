@@ -1872,7 +1872,7 @@ Concrete `IO` appears only in the web server, the CLI's `main` and the terminal;
 State, each piece named: `FrModel.elaborated` (a `lazy val`), `Running`'s lock, and a recording's reading's
 `State`. Atomics and locks are allowed only in `eval.Running` and `FlowInterpreter.concurrent`, `ThreadLocal` nowhere.
 Casts are in twenty-five files, sixty-seven in all (step 13b's count): in `core`, `Guards`, `AtValue`, `Defining`,
-`Conditions`, `Substituted` and `Written` (`term`, `retyped`); in `dsl`, `Term.bound`, `Definition.called`,
+`Conditions`, `Substituted` and `Written` (`term`); in `dsl`, `Term.bound`, `Definition.called`,
 `ValuesSyntax.apply`, `ReadRecording`, `kb.Calls` and `kb.Tested` (the `call` an operation's Scala is reached by),
 `Declaration.applied` (a Declaration applied, typed by its extension), `shape.Defines.in` and `shape.Worldly` (a
 program's and a world-reading define's inputs), and `node.Closing` (a statement closed over its world and runs); in
