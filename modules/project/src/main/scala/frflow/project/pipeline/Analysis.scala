@@ -26,7 +26,7 @@ final class Analysis(val valid: Valid, val inputs: Inputs, val computed: Compute
     * the developer's proof file (`Proofs/<Model>/Whole.v`) proves, authored (owner §39).
     */
   lazy val whole: List[Obligation] =
-    (Joint.of(decided) ++ Possible.of(decided, computed.found, models) ++
+    (Joint.of(decided, models) ++ Possible.of(decided, computed.found, models) ++
       ExampleGoals.of(decided, computed.examples.map(_._1), models))
       .map(o => if wholeProven(o.name) then o.copy(discharge = Discharge.Authored) else o)
   /** The developer's shared lemmas (`Proofs/<Model>/Lemmas.v`), if there are any. */

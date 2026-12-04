@@ -17,16 +17,23 @@ object StructureType:
   /** A structure's state as the evaluator holds it: the values of its fields, equal when they are. An object of
     * the class that implements the structure is equal only to itself, so a state is never held as one.
     */
-  final case class Held(structure: String, fields: List[Any])
+  final case class Held(structure: String, fields: List[Any])(val shape: Shape)
+
+  /** The class a state is of, and its constructor's fields' names, in order: what makes an object of the state
+    * again (`OnJvm`). No part of what makes two states equal.
+    */
+  final case class Shape(cls: Class[?], names: List[String])
 
   /** The record an implementation's state is: its constructor's fields. A value of it is a `Held`; an object of
     * the class is taken apart by reading its fields.
     */
-  def record[T](named: (String, String, Option[String]), parts: List[RocqType.Field[T, ?]]): FrSpec[T] =
+  def record[T](named: (String, String, Option[String]), cls: Class[?], parts: List[RocqType.Field[T, ?]])
+      : FrSpec[T] =
     val (name, scalaName, at) = named
-    val names = parts.map(_.selector.name)
+    val shape = Shape(cls, parts.map(_.selector.name))
     val data = DataType.Product(TypeName(name), scalaName, parts.map(f => Field(f.selector.name, f.selector.ty)))
-    val declared = Declared(data, DataRep((_, args) => Held(name, args), a => (CtorName("mk"), fieldsOf(a, names))))
+    val declared = Declared(data, DataRep((_, args) => Held(name, args)(shape),
+      a => (CtorName("mk"), fieldsOf(a, shape.names))))
     FrSpec.of(new RocqType[T]:
       val ty: Ty = Ty.Data(TypeName(name))
       val declares: Declarations = Declarations.of(declared) |+| Declarations.in(at.map(Source.path), name) |+|
@@ -44,7 +51,12 @@ object StructureType:
   def selector[S, F](field: (String, Int), of: (String, List[String]), ty: Ty): Selector[S, F] =
     val ((name, i), (structure, names)) = (field, of)
     Selector[S, F](name, i, TypeName(structure), ty, (state: S) => fieldsOf(state, names)(i).asInstanceOf[F],
-      (state: S, v: F) => Held(structure, fieldsOf(state, names).updated(i, v)).asInstanceOf[S]) // held, not made
+      (state: S, v: F) => Held(structure, fieldsOf(state, names).updated(i, v))(shapeOf(state, names))
+        .asInstanceOf[S]) // held, not made
+
+  private def shapeOf(state: Any, names: List[String]): Shape = state match
+    case held: Held => held.shape
+    case made       => Shape(made.getClass, names)
 
   /** An object of a class that implements a structure as a state the evaluator holds: its fields' values, an object
     * among them that implements a structure held the same way. A value of a domain type that is no case class is
@@ -54,7 +66,8 @@ object StructureType:
     def of(ty: Ty, a: Any): Any = (ty, a) match
       case (Ty.Data(n), made) if !made.isInstanceOf[Product] =>
         spec.declares.types.get(n).flatMap(_.headOption).fold(made)(d =>
-          Held(n.value, d.rep.split(made)._2.zip(d.data.fieldsOf(CtorName("mk"))).map((v, t) => of(t, v))))
+          Held(n.value, d.rep.split(made)._2.zip(d.data.fieldsOf(CtorName("mk"))).map((v, t) => of(t, v)))(
+            Shape(made.getClass, d.data.fieldNames)))
       case _                                                 => a
     of(spec.ty, structure)
 

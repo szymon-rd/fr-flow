@@ -10,6 +10,8 @@ import frflow.core.{Elaborated, Theory}
 import frflow.core.graph.{Edge, Walk}
 import frflow.core.name.{ProverNames, SymbolName}
 import frflow.core.spec.NodeKind
+import frflow.core.ty.Ty
+import frflow.core.vocab.SymbolType
 
 /** The structure rules (docs/DAG.md §2) as one pure function: every problem at once, or the theory as `Valid`. */
 object Validate:
@@ -92,7 +94,20 @@ object Validate:
     val unclaimed = t.code.attached.toList.collect {
       case (s, a) if !providedToCode(t, s, a.code) && Constrained.statements(t, s).isEmpty => s
     }
-    all(unclaimed.map(Problem.CodeWithoutClaim(_)) ++ Resolve.circles(t).map(Problem.RestsOnItself(_)))
+    all(unclaimed.map(Problem.CodeWithoutClaim(_)) ++ Resolve.circles(t).map(Problem.RestsOnItself(_)) ++
+      notRead(t))
+
+  /** Each member of a class of the code read with an input or a result of a type the code's values are not read
+    * as: no statement about it could be asked of the code.
+    */
+  private def notRead(t: Theory): List[Problem] =
+    t.code.attached.toList.sortBy(_._1.value).collect { case (s, a) if a.code.codeAlone => s }.flatMap(s =>
+      t.vocabulary.symbol(s).map(_.ty).toList.collect { case SymbolType.Typed(Ty.FnOf(ins, out)) =>
+        val given_ = out match
+          case Ty.TupleOf(parts) => ins ++ parts
+          case other             => ins :+ other
+        given_.distinct.filter(ReadAs.of(t, _).isEmpty).map(Problem.MemberNotRead(s, _))
+      }.flatten)
 
   /** A value with no prover type provided where the code runs (a connection), or a structure's member given a class. */
   private def providedToCode(t: Theory, s: SymbolName, c: Code): Boolean =

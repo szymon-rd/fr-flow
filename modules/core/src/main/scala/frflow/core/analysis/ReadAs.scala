@@ -1,4 +1,4 @@
-package frflow.proof.terms
+package frflow.core.analysis
 
 import cats.syntax.all.*
 import frflow.core.Theory

@@ -1,6 +1,6 @@
 package frflow.eval.run
 
-import frflow.core.code.{Code, Evaluated, Values}
+import frflow.core.code.{Code, Values}
 import frflow.core.example.Given
 import frflow.core.expr.Lambda
 import frflow.core.name.SymbolName
@@ -34,7 +34,7 @@ final class Wiring(semantics: Semantics, t: Theory):
   private def runs(d: SymbolName, code: Code): Option[Values => AnyRef] = code match
     case Code.Valued(v) => typeOf(d).map(ty => _ => Fn.ref(semantics.literal(v, ty)))
     case Code.Provided | Code.Executing(_) | Code.Among(_, _) => None
-    case Code.Computed(_, _, Evaluated.ByClass(call))         =>
+    case Code.Computed(_, _, _, call)                         =>
       typeOf(d).collect { case Ty.FnOf(ins, _) => called(ins.size, call) }
     case other          => other.proven.flatMap(t.vocabulary.define).map(x => proven(x.written))
 

@@ -35,7 +35,7 @@ class StatusProgramSuite extends munit.CatsEffectSuite:
       val grant = s.nodes.find(_.header.id == "removeKeepsOtherCodes").map(_.body)
       assert(grant.exists {
         case Body.Stated(checking, _, code) =>
-          checking.nonEmpty && code.exists(_.proven.contains("retiringLinks_remove"))
+          checking.nonEmpty && code.exists(_.proven.contains("RetiringLinks.remove"))
         case _                              => false
       }, grant)
       assertEquals(s.examples.map(_.onCode), List.fill(3)("holds"))

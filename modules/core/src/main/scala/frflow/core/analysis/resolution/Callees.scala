@@ -8,9 +8,9 @@ import frflow.core.name.{DefName, NodeId, SymbolName}
 import frflow.core.Theory
 
 /** The proven code of the Definitions a statement mentions: what stands for each when the statement is asked of the
-  * code (the define itself; none of a member only the code read says, which is taken to be what its method
-  * computes; a statement relating two Definitions asks both at once), and what that code calls, through the
-  * defines it calls.
+  * code (the define itself; none of a member of the code read, which is taken to be what its method computes; a
+  * statement relating two Definitions asks both at once), and what that code calls: a define, through the defines
+  * it calls; a member of the code read, the members of the structures its class holds that its code calls.
   */
 final case class Callees(standsFor: Map[SymbolName, Option[DefName]], calls: Mentions)
 
@@ -24,7 +24,7 @@ object Callees:
     */
   def ofDefinition(t: Theory, op: SymbolName): Option[Callees] = t.code.attached.get(op).map(_.code).flatMap {
     case Code.Among(member, _)  => Some(Callees(Map.empty, Mentions(List(member), Nil, Nil)))
-    case code if code.codeAlone => Some(Callees(Map(op -> None), Mentions.empty))
+    case Code.Computed(_, _, calls, _) => Some(Callees(Map(op -> None), Mentions(calls, Nil, Nil)))
     case code                   => code.proven.map(d => Callees(Map(op -> Some(d)), calls(t, d)))
   }
 

@@ -10,15 +10,16 @@ import frflow.core.name.{DefName, ProverNames, NodeId, SymbolName}
 import frflow.core.spec.{NodeKind, Range, Written}
 import frflow.core.term.interpret.Guard
 import frflow.core.ty.Ty
-import frflow.proof.terms.Making
+import frflow.proof.terms.{Computes, Making}
 
 /** What always holds kept by what covered code makes (owner §13): `made_<maker>` of each maker, of a statement of
   * `always[T]`.
   */
 object Made:
   /** `made_<maker>` of an `always[T]` (owner §13: the soundness of assuming it of every value), for each maker FrFlow
-    * covers whose result is a `T` or a list of them: a Definition whose proven code is a define. Every result meets
-    * the rule, the inputs meeting what always holds of their types (`Making`), given what the code relies on.
+    * covers whose result is a `T` or a list of them: a Definition whose proven code is a define, or a method of
+    * the code read. Every result meets the rule, the inputs meeting what always holds of their types (`Making`),
+    * given what the code relies on.
     */
   def of(r: Resolved, n: NodeId): List[Obligation] =
     val guards = Guards.byAlways(r.theory)
@@ -93,22 +94,30 @@ object Made:
       Hyp(ProverNames.madeByCallee(callee), Prop.Makes(n, callee, Making.ofDefine(callee, fn, g._1, g._2), Map.empty)))
 
   private type Guarding = (Guard, List[Guard])
-  private def makes(n: NodeId, op: SymbolName, code: DefName, f: Written[Expr]): Prop.Makes =
-    Prop.Makes(n, op, f, Map(op -> Substitute.Code(code)))
+  /** A maker's define stands for it; a method of the code read is left as it is stated (`relying`). */
+  private def makes(n: NodeId, op: SymbolName, code: Option[DefName], f: Written[Expr]): Prop.Makes =
+    Prop.Makes(n, op, f, code.map(d => op -> Substitute.Code(d)).toMap)
 
   private def byDefines(r: Resolved, n: NodeId, ty: Ty, g: Guarding): List[Obligation] =
     defines(r, n, ty).map((op, code, fn) => relying(r, makes(n, op, code, Making.ofDefine(op, fn, g._1, g._2)),
-      madeBy(r, n, g, op), s"Every result of ${code.value} meets ${n.value}"))
+      madeBy(r, n, g, op), s"Every result of ${code.fold(s"the code read for ${op.value}")(_.value)} meets " +
+        n.value))
 
-  /** `made_<maker>` of a maker's code, given what the code relies on and what its callees make (`madeBy`). */
+  /** `made_<maker>` of a maker's code, given what the code relies on and what its callees make (`madeBy`): of a
+    * method of the code read, the maker taken to be what the method computes (`Prop.OfCode`).
+    */
   private def relying(r: Resolved, goal: Prop.Makes, made: List[Hyp], says: String): Obligation =
     val hyps = Hyp.withoutGiven(r.theory.refinement, r.reliedOnBy(goal.maker))
-    Obligation(ObligationName.Made(goal.maker.value), Prop.over(Nil, Prop.Implies(Hyp.parts(hyps) ++ made, goal)),
+    val stated = Prop.over(Nil, Prop.Implies(Hyp.parts(hyps) ++ made, goal))
+    val computed = Option.when(goal.substitute.isEmpty)(goal.maker).filter(Computes.of(r.theory, _).nonEmpty)
+    Obligation(ObligationName.Made(goal.maker.value), computed.fold(stated)(m => Prop.OfCode(List(m), stated)),
       Discharge.Auto, says + Required.givenWhat(hyps))
 
-  /** The Definitions in `n`'s scope whose proven code is a define returning a `ty` or a list of them. */
-  private def defines(r: Resolved, n: NodeId, ty: Ty): List[(SymbolName, DefName, Ty)] =
+  /** The Definitions in `n`'s scope whose proven code (a define, or none of a method of the code read) returns
+    * a `ty` or a list of them.
+    */
+  private def defines(r: Resolved, n: NodeId, ty: Ty): List[(SymbolName, Option[DefName], Ty)] =
     Scope.of(r.theory, n).flatMap(op =>
-      (r.theory.code.attached.get(op).flatMap(_.code.proven), Required.typeOf(r, op)).tupled.collect {
-      case (d, fn) if Guards.applies(r.theory, ty, Ty.resultOf(fn)) => (op, d, fn)
+      (r.theory.code.attached.get(op).map(_.code).filter(_.coded), Required.typeOf(r, op)).tupled.collect {
+      case (code, fn) if Guards.applies(r.theory, ty, Ty.resultOf(fn)) => (op, code.proven, fn)
     })

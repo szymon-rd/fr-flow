@@ -1,7 +1,7 @@
 package frflow.dsl.kb
 
 import cats.syntax.all.*
-import frflow.core.code.{Attachment, Code, Evaluated, Method}
+import frflow.core.code.{Attachment, Code, Method}
 import frflow.core.name.{RelPath, SymbolName}
 import frflow.dsl.build.{Declarations, Deferred, Fault, Site}
 import frflow.dsl.lifted.steps.StructureCode
@@ -13,17 +13,17 @@ import frflow.dsl.vocab.{Declaration, Definition}
   */
 object Implementing:
   /** `d` given `proven`: a define or a program; or, of a structure, the class that implements it, each member's
-    * Definition given the member's code, and of a member that changes the structure, its Definitions among other
-    * calls given theirs, whether or not a statement mentions it; and of each structure the class holds, the
-    * word that is what it holds given the field read. The structure itself has no value in the model: a claim on
-    * it is said of the structure in every state (`Standing`).
+    * Definition given the member's method of the code read, and of a member that changes the structure, its
+    * Definitions among other calls given theirs, whether or not a statement mentions it; and of each structure
+    * the class holds, the word that is what it holds given the field read. The structure itself has no value in
+    * the model: a claim on it is said of the structure in every state (`Standing`).
     */
   def proven(kb: FrModel, d: Declaration[?], proven: Definition[?], at: RelPath): FrModel = (d, proven) match
     case (structure: StructureDeclaration[?], given_ : StructureCode[?]) =>
-      val members = structure.members.map(m => structure.member(m.name) -> given_.code.get(m.name))
+      val members = structure.members.map(m => structure.member(m.name) -> None)
       val methods = structure.members.flatMap(m =>
         given_.ran.methods.get(m.name).map(structure.member(m.name).name -> _)).toMap
-      val among = structure.members.filter(m => m.changes && given_.code.contains(m.name)).map(m =>
+      val among = structure.members.filter(m => given_.code.contains(StructureCode.among(m.name))).map(m =>
         structure.among(m.name) -> given_.code.get(StructureCode.among(m.name)))
       val held = given_.held.map(h => h.word.asInstanceOf[Definition[Any]] -> Option(h.code))
       val holding = kb.holding(given_.held.map(h =>
@@ -47,26 +47,17 @@ object Implementing:
         Attachment(Code.Among(member, if held.isEmpty then List(member) else held), at)).validNec)))
     }
 
-  /** What a word of the class is given: its define, as the method of the code read where it is a member's; of a
-    * member no define says (its body is beyond what a define holds), the method of the code read alone.
+  /** What a word of the class is given: a member's, its method of the code read, with what that calls of the
+    * structures the class holds; a word among other calls, or of what the class holds, its define.
     */
   private def member(given_ : StructureCode[?], word: (Definition[?], Option[Definition[?]]),
-      method: Option[Method], at: RelPath): Deferred[Attachment] =
+      method: Option[(Method, List[SymbolName])], at: RelPath): Deferred[Attachment] =
     val (symbol, read) = word
     val notes = given_.state.declares |+| symbol.notes.declares
-    (read, method) match
-      case (None, Some(m)) =>
-        val called = Evaluated.ByClass(given_.ran.onJvm(m))
-        Deferred((notes, Attachment(Code.Computed(m, given_.ran.units, called), at)).validNec)
-      case _               => code(symbol, read, at).andThen(a =>
-          Deferred((notes, a.copy(code = computed(given_.ran, method)(a.code))).validNec))
-
-  /** A member's code as a method of the class's code read, evaluated by its define: of a word that is a member's,
-    * not of one among other calls, nor of what the class holds.
-    */
-  private def computed(ran: StructureCode.Ran, method: Option[Method])(code: Code): Code = (code, method) match
-    case (Code.Proven(define), Some(m)) => Code.Computed(m, ran.units, Evaluated.ByDefine(define))
-    case _                              => code
+    method match
+      case Some((m, calls)) =>
+        Deferred((notes, Attachment(Code.Computed(m, given_.ran.units, calls, given_.ran.onJvm(m)), at)).validNec)
+      case None             => code(symbol, read, at).andThen(a => Deferred((notes, a).validNec))
 
   /** A structure provided where the code runs: each member's word provided, as a value is (`Code.Provided`). */
   def provided(kb: FrModel, structure: StructureDeclaration[?], at: RelPath): FrModel =

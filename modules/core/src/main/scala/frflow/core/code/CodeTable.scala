@@ -17,7 +17,7 @@ final case class CodeTable(attached: Map[SymbolName, Attachment], unclaimed: Set
   def read: List[ReadUnit] =
     val codes = attached.toList.sortBy(_._1.value).map(_._2.code)
     (codes.collect { case Code.Executing(us) => us }.flatten ++
-      codes.collect { case Code.Computed(_, us, _) => us }.flatten.sortBy(_.name)).distinctBy(_.name)
+      codes.collect { case Code.Computed(_, us, _, _) => us }.flatten.sortBy(_.name)).distinctBy(_.name)
 
   /** The names of the classes the files read define. */
   lazy val defined: List[String] =

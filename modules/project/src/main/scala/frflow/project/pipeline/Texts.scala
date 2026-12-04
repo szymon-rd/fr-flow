@@ -52,13 +52,11 @@ object Texts:
 
   /** What proven code is: `code, free`. */
   private def kind(code: Code): String = code match
-    case Code.Proven(c)         => s"code, ${c.value},"
-    case c @ Code.Computed(_, _, _) => s"code, ${c.proven.fold("as read")(_.value)},"
-    case _                      => "value"
+    case Code.Proven(_) | Code.Computed(_, _, _, _) => s"code, ${code.named.mkString},"
+    case _                                          => "value"
 
   private def against(d: String, code: Code): String = code match
-    case Code.Proven(c)     => s"proven of $d's code, ${c.value}"
-    case c @ Code.Computed(_, _, _) => s"proven of $d's code, ${c.proven.fold("as read")(_.value)}"
+    case Code.Proven(_) | Code.Computed(_, _, _, _) => s"proven of $d's code, ${code.named.mkString}"
     case Code.Valued(_)     => s"proven of $d's value"
     case Code.Provided      => s"stated for every value of $d provided where the code runs"
     case Code.Executing(_)  => s"stated of every execution of the code read for $d"

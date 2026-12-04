@@ -27,7 +27,7 @@ object Among:
     */
   private def method(t: Theory, s: SymbolName): Option[Option[Method]] =
     t.code.attached.get(s).map(_.code).collect {
-      case Code.Computed(m, _, _)                => Some(m)
+      case Code.Computed(m, _, _, _)             => Some(m)
       case Code.Proven(_) | Code.Among(_, _) => None
     }
 

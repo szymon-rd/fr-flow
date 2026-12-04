@@ -36,6 +36,8 @@ object Problems:
     case Problem.SaidToExist(t, at)         => s"${at.says} is said to exist of ${Values.ty(t)}, which holds a " +
         "Scala Int or Long (by the statement, a rule of always, or the theory's consistency): Rocq's integers are " +
         "unbounded, so it could find one Scala cannot hold; use BigInt"
+    case Problem.MemberNotRead(m, t)        => s"${m.value} takes or gives ${Values.ty(t)}, which FrFlow does " +
+        "not read from the code yet (a map, a set, a number of a fixed size, a structure given no class)"
     case Problem.Undefined(d)               => s"code calls ${d.value}, and nothing gives it a meaning: list a " +
         s"Definition of it in the model (${d.value}.define(…), .defineValue(…), .provided)"
     case Problem.DeclarationInCode(c, d)    => s"${c.value} is code and reaches ${d.value}, a word only statements " +

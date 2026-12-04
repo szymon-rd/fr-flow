@@ -22,8 +22,6 @@ import scala.util.Random
     case _ => Zone.Abroad(name, BigInt(random.between(40, 90)))
   def parcel: Parcel = Parcel(name, BigInt(random.between(0, 7)), zone, random.nextBoolean())
   def parcels: List[Parcel] = List.fill(random.nextInt(4))(parcel)
-  def table: Map[String, BigInt] = names.filter(_ => random.nextBoolean()).map(_ -> number).toMap
-  def tags: Set[String] = names.filter(_ => random.nextBoolean()).toSet
 
   /** `n` draws of what `one` draws. */
   def of[A](n: Int)(one: => A): List[A] = List.fill(n)(one)

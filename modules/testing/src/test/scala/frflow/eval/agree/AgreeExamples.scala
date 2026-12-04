@@ -59,15 +59,10 @@ import scala.annotation.experimental
       (lists.shape(xs, x).in(lists.holding(listed)) is listed.shape(xs, x)) &&
         (lists.facts(xs, x).in(lists.holding(listed)) is listed.facts(xs, x)))
 
-  private val tabled = PlainTables(BigInt(1))
-  example("a map read at a key and updated, a set asked of a member, a pair"):
-    all(draws.of(cases)((draws.table, draws.name, draws.number)))((m, k, n) =>
-      (tables.stock(m, k).in(tables.holding(tabled)) is tabled.stock(m, k)) &&
-        (tables.restocked(m, k, n).in(tables.holding(tabled)) is tabled.restocked(m, k, n)) &&
-        (tables.swap((n, k)).in(tables.holding(tabled)) is tabled.swap((n, k))))
-  example("a set grown and joined, asked of a member"):
-    all(draws.of(cases)((draws.tags, draws.tags, draws.name)))((s, u, t) =>
-      tables.tagged(s, u, t).in(tables.holding(tabled)) is tabled.tagged(s, u, t))
+  private val paired = PlainPairs(BigInt(1))
+  example("a pair taken apart and made"):
+    all(draws.of(cases)((draws.name, draws.number)))((k, n) =>
+      pairs.swap((n, k)).in(pairs.holding(paired)) is paired.swap((n, k)))
 
   private def journalOf(entries: List[Parcel]) = ListJournal(BigInt(5), entries, BigInt(entries.size))
   example("a member that changes its class: the result, and the state after"):

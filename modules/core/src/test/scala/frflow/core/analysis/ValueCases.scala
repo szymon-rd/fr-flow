@@ -1,6 +1,6 @@
 package frflow.core.analysis
 
-import frflow.core.code.Code
+import frflow.core.code.{Code, Effect, Method}
 import frflow.core.expr.{Binder, Value}
 import frflow.core.{Kb, Lang}
 import frflow.core.name.{DefName, NodeId, SourceText, SymbolName, TypeName, VarId}
@@ -73,7 +73,15 @@ object ValueCases:
   private val notAll = claim("notAll")(Lang.formula([T[_]] => (l: Lang[T]) =>
     l.s.not(l.forall[Int]("x", int)(x => l.s.eq(x, x)))))
 
+  private val sized = Ty.FnOf(List(int), Ty.Bool)
+  /** `∀ (x : Int), fits(x)`: a member of a class read that takes a Scala `Int`. */
+  private val ofSized = claim("ofSized")(Lang.formula([T[_]] => (l: Lang[T]) =>
+    l.forall[Int]("x", int)(x => l.call(l.sym[Int => Boolean]("fits", sized), x))))
+  private val fits = Code.Computed(Method("shop.Till", "fits", "(I)Z", Effect.Asks), Nil, Nil, _ => true)
+
   val all: List[ProblemCase] = List(
+    ProblemCase(Kb.of(ofSized).naming(definition("fits", sized)).coding(name("fits") -> fits),
+      List(Problem.MemberNotRead(name("fits"), int))),
     ProblemCase(Kb.of(notAll).naming(declaration("count", Ty.ListOf(int))),
       List(Problem.SaidToExist(int, Problem.Place.Variable(id("notAll"))),
         Problem.SaidToExist(Ty.ListOf(int), Problem.Place.Value("count")))),

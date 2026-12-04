@@ -5,7 +5,7 @@ import frflow.core.ty.{NumKind, Ty}
 import frflow.project.Projects
 import frflow.project.pipeline.Analysis
 import frflow.proof.layout.NodePart
-import frflow.proof.terms.ReadAs
+import frflow.core.analysis.ReadAs
 import scala.annotation.experimental
 
 /** A structure given a class (`lifted[C]`): what `impl` asks of its members is asked of the methods of the class's

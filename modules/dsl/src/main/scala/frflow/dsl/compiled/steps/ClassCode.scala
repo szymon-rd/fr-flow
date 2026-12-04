@@ -1,7 +1,7 @@
 package frflow.dsl.compiled.steps
 
 import frflow.core.code.{Effect, Method}
-import frflow.core.name.TypeName
+import frflow.core.name.{SymbolName, TypeName}
 import frflow.core.ty.Ty
 import frflow.dsl.build.Source
 import frflow.dsl.compiled.{Compiler, Known}
@@ -13,11 +13,10 @@ import frflow.dsl.term.RocqType
 import frflow.dsl.vocab.Definition as Defined
 import scala.quoted.Quotes
 
-/** A class that implements a structure, compiled member by member from its TASTy (`lifted[RecordedLimits]`). Its
-  * state is the record of its constructor's fields; each member's body is compiled into a function of that
-  * record: what it gives, and, of a member that changes the structure, the record after it. A class that holds
-  * structures is given the word of each, in the order its constructor takes them: a call of a held structure's
-  * member is a call of that word's, so the class is proven from the claims on the structures it is made with.
+/** A class that implements a structure, read from its TASTy (`lifted[RecordedLimits]`). Its state is the record
+  * of its constructor's fields; each member is its method of the code read. A class that holds structures is
+  * given the word of each, in the order its constructor takes them: a call of a held structure's member is a
+  * call of that word's, so the class is proven from the claims on the structures it is made with.
   */
 object ClassCode:
   /** The class named, compiled: its words are those of the structures it holds. The files of its code are read
@@ -33,39 +32,39 @@ object ClassCode:
     given_(plain)(cls, held.map((f, s) => (f.name, s.name)), words)
     val traits = (trt :: held.map(_._2)).map(_.fullName).toSet
     val wiring = held.map(_._1.name).zip(words).toMap
-    val state = record(Compiler(q, Known(Map.empty, Map.empty, traits, loader)))(cls, trt.name)
+    val state = record(Compiler(q, Known(Map.empty, Map.empty, traits, loader)))(cls, trt.name, lifted.cls)
     val members = Members(Steps(Compiler(q, Known(Map(trt.fullName -> state), wiring, traits, loader))), state)
     val (all, parts) = codes(members)(cls, trt, wiring)
     val onJvm = OnJvm(lifted.cls, trt.name, plain.stateFields(cls).map(_.name)).call
     new StructureCode[Any](cls.name, state, all, parts,
-      StructureCode.Ran(ReadCode.reaching(lifted.cls, traits), methods(members)(cls, trt), onJvm))
+      StructureCode.Ran(ReadCode.reaching(lifted.cls, traits), methods(members)(cls, trt, wiring), onJvm))
 
-  /** Each member's code, by the member's name, and what the class holds: of each field given a word, that
-    * word's part of the class's state. A member whose body no define holds has no code here: it is known by the
-    * method of the code read alone (`methods`).
+  /** Of each member that changes the structure, its code among other calls, and what the class holds: of each
+    * field given a word, that word's part of the class's state.
     */
   private def codes(members: Members)(implementing: Any, structure: Any,
       wiring: Map[String, StructureDeclaration[?]]): (Map[String, Defined[?]], List[StructureCode.Held]) =
     import members.steps.c.q.reflect.*
     val (cls, trt) = (implementing.asInstanceOf[Symbol], structure.asInstanceOf[Symbol])
     val all = StructureMacros.members(using members.steps.c.q)(trt.typeRef).flatMap((m, _, result) =>
-      members.of(cls, m, result).toList.flatMap(code => (m.name -> code) ::
-        members.among(cls, m, result).toList.map(StructureCode.among(m.name) -> _)))
+      (try members.among(cls, m, result) catch case _: NotRead => None).map(StructureCode.among(m.name) -> _))
     val parts = wiring.toList.map((field, word) => StructureCode.Held(word.name, word.words,
       StructureDeclaration.held(members.state, word.name, word.rocqType),
       members.held(cls, cls.fieldMember(field))))
     (Map[String, Defined[?]](all*), parts)
 
   /** Each member's method as the code read names it, by the member's name: the class's method, or the field it
-    * has the member as.
+    * has the member as; with the members of the structures the class holds that it calls (`Called`).
     */
-  private def methods(members: Members)(implementing: Any, structure: Any): Map[String, Method] =
+  private def methods(members: Members)(implementing: Any, structure: Any,
+      wiring: Map[String, StructureDeclaration[?]]): Map[String, (Method, List[SymbolName])] =
     import members.steps.c.q.reflect.*
     val (cls, trt) = (implementing.asInstanceOf[Symbol], structure.asInstanceOf[Symbol])
     StructureMacros.members(using members.steps.c.q)(trt.typeRef).flatMap { (m, _, _) =>
       cls.declaredMethod(m.name).headOption.orElse(Option(cls.fieldMember(m.name)).filter(_.exists)).map { made =>
         val List(owner, name, signature) = MemberName.of(using members.steps.c.q)(made): @unchecked
-        m.name -> Method(owner, name, signature, if m.flags.is(Flags.Mutable) then Effect.Changes else Effect.Asks)
+        val effect = if m.flags.is(Flags.Mutable) then Effect.Changes else Effect.Asks
+        m.name -> (Method(owner, name, signature, effect), Called.by(members.steps.c.q, wiring)(made))
       }
     }.toMap
 
@@ -80,17 +79,17 @@ object ClassCode:
     val trt = implemented(plain)(cls)
     val held = holding(plain)(cls).map((f, structure) =>
       structure.fullName -> state(q, StructureType.read(made, f.name))).toMap
-    record(Compiler(q, Known(held, Map.empty, held.keySet + trt.fullName, loader)))(cls, trt.name)
+    record(Compiler(q, Known(held, Map.empty, held.keySet + trt.fullName, loader)))(cls, trt.name, made.getClass)
 
   /** The record the state of a class that implements a structure is: named as the structure, a field for each of
     * the class's constructor's, in order.
     */
-  private def record(c: Compiler)(implementing: Any, name: String): FrSpec[Any] =
+  private def record(c: Compiler)(implementing: Any, name: String, made: Class[?]): FrSpec[Any] =
     import c.q.reflect.*
     val cls = implementing.asInstanceOf[Symbol]
     val fields = c.stateFields(cls)
     val names = fields.map(_.name)
-    StructureType.record[Any]((name, cls.fullName, cls.pos.map(p => Source.relative(p.sourceFile.path))),
+    StructureType.record[Any]((name, cls.fullName, cls.pos.map(p => Source.relative(p.sourceFile.path))), made,
       fields.zipWithIndex.map { (f, i) =>
         val spec = c.spec(c.stateOfType(cls.typeRef.memberType(f), cls.tree), cls.tree)
         RocqType.Field[Any, Any](StructureType.selector[Any, Any]((f.name, i), (name, names), spec.ty), spec)

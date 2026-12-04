@@ -21,7 +21,7 @@ object Rows:
     case FieldValue.Texts(ts)  => FieldRow.Texts(ts)
     case FieldValue.Record(fs) => FieldRow.Record(fs)
 
-  def code(s: Shown): CodeRow = CodeRow(s.proven.map(_.value), Option.when(s.assumed)("assumption").toList)
+  def code(s: Shown): CodeRow = CodeRow(s.proven, Option.when(s.assumed)("assumption").toList)
 
   def example(e: Example, onClaims: Option[ObligationStatus], onCode: OnCode): ExampleRow =
     ExampleRow(e.name, if e.givens.nonEmpty then "checked in Scala only" else onClaims.fold("unchecked")(status),

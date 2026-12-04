@@ -4,7 +4,8 @@ import cats.syntax.all.*
 import frflow.core.code.{Effect, Method}
 import frflow.core.name.{KbName, SymbolName, TypeName}
 import frflow.proof.prover.ast.{Binding, Names, ProverName, Syntax}
-import frflow.proof.terms.{Among, Computes, ReadAs}
+import frflow.core.analysis.ReadAs
+import frflow.proof.terms.{Among, Computes}
 
 /** That a member of a structure is what a method of the code read computes (`FrFlow/Code/Computes.v`):
   * `(Computes.computed Code_<member> (fun state arguments => …))`, the first the method as the model's module of

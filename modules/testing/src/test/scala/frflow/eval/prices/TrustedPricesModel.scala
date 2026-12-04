@@ -4,8 +4,8 @@ import frflow.*
 import scala.annotation.experimental
 
 /** A basket over a price list that has no class here: one from elsewhere (a library's, a remote service), known
-  * to the model only by what is assumed of it (`pricing.provided`). The model is valid; Rocq does not build it
-  * yet: a structure with no class has no type in the Rocq model.
+  * to the model only by what is assumed of it (`pricing.provided`). FrFlow does not read it yet: a structure with
+  * no class is no object the code read holds, so the basket's members are refused, and said so.
   */
 @experimental object TrustedPricesModel:
   import Prices.{Basket, Item, PricedBasket, Pricing}

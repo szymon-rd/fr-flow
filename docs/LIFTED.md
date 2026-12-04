@@ -104,12 +104,13 @@ is tested and not proven; that inputs are data (no `null`, strings well formed);
 accepted. `check` runs a model's examples on the terms read from the class and in Rocq; it does not run the class
 itself.
 
-**How the compiler is tested.** `frflow.eval.agree` holds classes with a member for each kind of Scala in the table
-below, and one that changes state and holds two structures. Each member is run on the JVM on drawn inputs, and the
-result (and the state after) is stated as an example: the terms compiled from the TASTy must give the same
-(`AgreeExamples`, in `sbt test`), and so must the Rocq generated from them (`AgreeRocqSuite`, in `sbt rocqTest`),
-which also must not show the opposite, and must show the opposite of a result the class does not give. It covers
-the classes written there on the inputs drawn, not every program.
+**How the reading is tested.** `frflow.eval.agree` holds classes with a member for each kind of Scala read, and
+one that changes state and holds two structures. Each member is run on the JVM on drawn inputs, and the result
+(and the state after) is stated as an example (`AgreeExamples`, in `sbt test`). Rocq must show the same of the
+code read (`AgreeRocqSuite`, in `sbt rocqTest`) where the member has its model lemma, must not show the
+opposite, and must show the opposite of a result the class does not give. It covers the classes written there
+on the inputs drawn, not every program. A member that takes or gives a map, a set or a number of a fixed size is
+refused when the model is built (`MemberNotRead`): the code's values have no reading as those yet.
 
 ## `FrSpec`: a type's spec and contract
 

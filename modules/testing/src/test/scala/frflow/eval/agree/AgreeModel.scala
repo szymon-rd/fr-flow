@@ -14,7 +14,7 @@ import scala.annotation.experimental
   val tariff = Declaration[Tariff]("what sending a parcel costs: records and enums")
   val maybe = Declaration[Maybe]("options")
   val lists = Declaration[Lists]("lists")
-  val tables = Declaration[Tables]("maps and sets, and pairs")
+  val pairs = Declaration[Pairs]("pairs")
   val journal = Declaration[Journal]("the journal of the parcels taken")
   val depot = Declaration[Depot]("the depot: it takes parcels into its journal, at its tariff's price")
 
@@ -23,5 +23,5 @@ import scala.annotation.experimental
 
   val model: FrModel = FrModel("Agree")(orderedOfOne, arith.define(lifted[PlainArith]),
     tariff.define(lifted[ZoneTariff]), maybe.define(lifted[PlainMaybe]), lists.define(lifted[PlainLists]),
-    tables.define(lifted[PlainTables]), journal.define(lifted[ListJournal]),
+    pairs.define(lifted[PlainPairs]), journal.define(lifted[ListJournal]),
     depot.define(lifted[TariffDepot](journal, tariff)))

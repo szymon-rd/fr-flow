@@ -12,32 +12,39 @@ import frflow.proof.obligation.{Constant, Discharge, Hyp, Obligation, Obligation
 
 /** Consistency as the prover is asked it (owner §15, §18): the bottom statements and premises hold together
   * (`consistent_<i>`, each group with the witnesses derived for it). A group nothing witnesses is still stated, and
-  * shows "consistency not proven" until the developer proves it.
+  * shows "consistency not proven" until the developer proves it. A member a method of the code read computes
+  * is bound as that function (`Modelled`), and the statement met through the members' model lemmas (`lemmas`).
   */
 object Joint:
-  def of(r: Resolved): List[Obligation] =
-    Consistency.of(r.theory).zipWithIndex.flatMap((g, i) => group(r, g, i))
+  def of(r: Resolved, lemmas: Set[SymbolName]): List[Obligation] =
+    Consistency.of(r.theory).zipWithIndex.flatMap((g, i) => group(r, g, i, lemmas))
 
-  private def group(r: Resolved, g: Group, i: Int): Option[Obligation] = g match
+  private def group(r: Resolved, g: Group, i: Int, lemmas: Set[SymbolName]): Option[Obligation] = g match
     case g @ Group.Sharing(ids, open, provided, _, premises) =>
       NonEmptyList.fromList(ids).map { ns =>
-        val some = Prop.ForSome(open, Prop.Both(ns.map(Prop.ClaimOf(_, standing(r, ids)))))
-        val says = premises.map(p => Hyp(ProverNames.hypothesis(p), Prop.ClaimOf(p, standing(r, List(p)))))
+        val computed = Modelled.of(r, (ids ++ premises).flatMap(Constrained.of(r.theory, _)))
+        def claim(n: NodeId, among: List[NodeId]) = Prop.ClaimOf(n, standing(r, among) -- computed)
+        val some = Prop.ForSome(open, Prop.Both(ns.map(claim(_, ids))))
+        val says = premises.map(p => Hyp(ProverNames.hypothesis(p), claim(p, List(p))))
         val goal = Prop.ForEvery(provided, if says.isEmpty then some else Prop.Implies(says, some))
-        Obligation(ObligationName.Consistent(i), goal, witnessed(r, g),
+        Obligation(ObligationName.Consistent(i), Modelled.over(computed, Nil, goal),
+          Modelled.by(computed, lemmas, witnessed(r, g)),
           s"${names(ids)} hold together: some meaning of ${symbols(open)} makes each true" +
             (if provided.isEmpty then "." else s", for every ${symbols(provided)} provided") +
             (if premises.isEmpty then (if provided.isEmpty then "" else ".")
             else s" as ${names(premises)} ${if premises.size == 1 then "says" else "say"}."))
       }
-    case g @ Group.Premises(_, _, _) => premised(r, g, i)
+    case g @ Group.Premises(_, _, _) => premised(r, g, i, lemmas)
 
   /** The premises over the same provided values: some value of each meets them all. */
-  private def premised(r: Resolved, g: Group.Premises, i: Int): Option[Obligation] =
+  private def premised(r: Resolved, g: Group.Premises, i: Int, lemmas: Set[SymbolName]): Option[Obligation] =
     NonEmptyList.fromList(g.statements).map { ns =>
-      Obligation(ObligationName.Consistent(i), Prop.ForSome(g.provided, Prop.Both(ns.map(Prop.ClaimOf(_,
-        standing(r, g.statements))))), if g.standing == Standing.Witnessed then
-          Discharge.Witnessed(g.witnesses.flatMap(supplied(r, _))) else Discharge.Unwitnessed,
+      val computed = Modelled.of(r, g.statements.flatMap(Constrained.of(r.theory, _)))
+      val stands = standing(r, g.statements) -- computed
+      val by = if g.standing == Standing.Witnessed then Discharge.Witnessed(g.witnesses.flatMap(supplied(r, _)))
+        else Discharge.Unwitnessed
+      Obligation(ObligationName.Consistent(i), Modelled.over(computed, Nil, Prop.ForSome(g.provided,
+        Prop.Both(ns.map(Prop.ClaimOf(_, stands))))), Modelled.by(computed, lemmas, by),
         s"${names(g.statements)} can hold together: some ${symbols(g.provided)} provided meets each.")
     }
 

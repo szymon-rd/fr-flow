@@ -4,7 +4,7 @@ import frflow.core.ty.{Ctor, DataType}
 import frflow.proof.layout.Lowering
 import frflow.proof.prover.ast.Names
 import frflow.proof.prover.lower.LowerComputes
-import frflow.proof.terms.ReadAs
+import frflow.core.analysis.ReadAs
 
 /** How an enum's values are read (`FrFlow/Code/Reading.v`). A case that holds something is an object of its class
   * (`<Enum>$.<Case>`), read as its fields. A case that holds nothing is the object the enum's module holds in the

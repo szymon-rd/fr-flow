@@ -26,6 +26,6 @@ object ProofText:
       else Findings.messages(o.messages, full))
 
   private def code(c: CodeView): List[String] =
-    val proven = c.shown.proven.map(_.value)
+    val proven = c.shown.proven
     Option.when(proven.nonEmpty)(s"proven: ${proven.mkString(", ")}").toList ++
       Option.when(c.shown.assumed)("an outside system's promise: assumed")

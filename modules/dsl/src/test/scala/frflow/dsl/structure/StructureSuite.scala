@@ -61,13 +61,14 @@ import scala.annotation.experimental
     assert(refused.getMessage.contains("Unread.scala:"), refused.getMessage)
   }
 
-  test("a member whose body no define holds has no code: it is its method of the code read, run by the class") {
+  test("a member is its method of the code read, run by the class") {
     val read = ClassSyntax.compiled(lifted[Unread.Looping])
     assertEquals(read.code.keySet, Set.empty[String])
-    val upTo = read.ran.methods("upTo")
-    assertEquals((upTo.name, upTo.effect), ("upTo", Effect.Changes))
-    assertEquals(read.ran.onJvm(upTo)(List(StructureType.Held("Counter", List(BigInt(1))), BigInt(3))),
-      (BigInt(3), StructureType.Held("Counter", List(BigInt(3)))))
+    val (upTo, calls) = read.ran.methods("upTo")
+    assertEquals((upTo.name, upTo.effect, calls), ("upTo", Effect.Changes, Nil))
+    val shape = StructureType.Shape(classOf[Unread.Looping], List("at"))
+    assertEquals(read.ran.onJvm(upTo)(List(StructureType.Held("Counter", List(BigInt(1)))(shape), BigInt(3))),
+      (BigInt(3), StructureType.Held("Counter", List(BigInt(3)))(shape)))
   }
 
   test("a trait no member changes, no `caps.Mutable`, is declared, lifted and held as any structure") {

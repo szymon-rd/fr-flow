@@ -6,7 +6,8 @@ import frflow.proof.layout.{Layout, Lowering}
 import frflow.proof.prover.ast.*
 import frflow.proof.prover.lower.LowerComputes
 import frflow.proof.rocq.RocqNames.Scope
-import frflow.proof.terms.{Computes, ReadAs}
+import frflow.core.analysis.ReadAs
+import frflow.proof.terms.Computes
 
 /** How the values of the code read are read as a model's typed values (`FrFlow/Code/Reading.v`): for each domain
   * type the members a method of the code computes hold, take or give, its reading `r_<Type>`. A record is read of

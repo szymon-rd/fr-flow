@@ -57,9 +57,9 @@ object Completeness:
 
   /** The Definitions with proven code, and their code. */
   private def proven(r: Resolved): List[(SymbolName, Code)] = r.theory.code.attached.toList.sortBy(_._1.value)
-    .map((d, a) => d -> a.code).filter(_._2.proven.nonEmpty)
+    .map((d, a) => d -> a.code).filter(_._2.coded)
 
-  /** What a proven Definition's value holds: a define's result. */
+  /** What a proven Definition's value holds: its code's result. */
   private def resultOf(r: Resolved, d: SymbolName): Option[Ty] =
     r.theory.vocabulary.symbol(d).map(_.ty).collect { case SymbolType.Typed(ty) => Ty.resultOf(ty) }
 

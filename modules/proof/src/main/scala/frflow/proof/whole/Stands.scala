@@ -18,7 +18,7 @@ object Stands:
     Callees.reaching(r.theory, symbols.distinct).flatMap(s => r.theory.code.attached.get(s).map(_.code).collect {
       case Code.Valued(v) => s -> Substitute.Fixed(Constant(v, typeOf(r, s)))
       case Code.Among(_, _) if Among.of(r.theory, s).nonEmpty => s -> Substitute.Among
-      case Code.Proven(_) | Code.Computed(_, _, _) =>
+      case Code.Proven(_) | Code.Computed(_, _, _, _) =>
         s -> Callees.ofDefinition(r.theory, s).flatMap(_.standsFor.get(s).flatten)
           .fold(Substitute.Nothing)(Substitute.Code(_))
     }).toMap

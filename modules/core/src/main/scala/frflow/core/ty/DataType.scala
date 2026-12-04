@@ -26,5 +26,10 @@ enum DataType:
     case Product(_, _, fs) => fs.map(_.ty)
     case Sum(_, _, cs)     => cs.find(_.name == c).toList.flatMap(_.fields.map(_.ty))
 
+  /** A record's fields' names, in order; none of a sum. */
+  def fieldNames: List[String] = this match
+    case Product(_, _, fs) => fs.map(_.name)
+    case Sum(_, _, _)      => Nil
+
   /** The domain types its fields name: declared before it in Rocq. */
   def uses: List[TypeName] = fieldTypes.flatMap(Ty.names).distinct.filterNot(_ == typeName)

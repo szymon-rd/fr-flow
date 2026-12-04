@@ -54,6 +54,10 @@ enum Problem:
     * cannot hold (`Bounded`).
     */
   case SaidToExist(ty: Ty, at: Problem.Place)
+  /** A member of a class of the code read that takes or gives a value of a type with no reading from the code
+    * (`ReadAs`): a map, a set, a number of a fixed size, a structure given no class.
+    */
+  case MemberNotRead(member: SymbolName, ty: Ty)
   // Declarations and Definitions (owner §15)
   /** A Definition nothing gives a meaning: no code, no value fixed or provided where code runs. */
   case Undefined(definition: SymbolName)

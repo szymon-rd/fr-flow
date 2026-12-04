@@ -80,18 +80,9 @@ import scala.annotation.experimental
     def facts(xs: List[BigInt], x: BigInt): Boolean =
       (xs.nonEmpty && xs.forall(y => y >= x)) || xs.exists(y => y == x + step) || xs.contains(step)
 
-  /** Maps and sets, read at a key or a member, and pairs. */
-  trait Tables:
-    def stock(m: Map[String, BigInt], k: String): BigInt
-    def restocked(m: Map[String, BigInt], k: String, n: BigInt): Option[BigInt]
-    def tagged(s: Set[String], u: Set[String], t: String): Boolean
+  /** Pairs. */
+  trait Pairs:
     def swap(p: (BigInt, String)): (String, BigInt)
 
-  final class PlainTables(val floor: BigInt) extends Tables:
-    def stock(m: Map[String, BigInt], k: String): BigInt =
-      if m.contains(k) then m.getOrElse(k, floor) + floor else floor
-    def restocked(m: Map[String, BigInt], k: String, n: BigInt): Option[BigInt] =
-      m.updated(k, m.getOrElse(k, floor) + n).get(if n > floor then k else "tea")
-    def tagged(s: Set[String], u: Set[String], t: String): Boolean =
-      (s + "new").contains(t) && !(s ++ u).contains("far")
+  final class PlainPairs(val floor: BigInt) extends Pairs:
     def swap(p: (BigInt, String)): (String, BigInt) = (p._2, p._1 + floor)
