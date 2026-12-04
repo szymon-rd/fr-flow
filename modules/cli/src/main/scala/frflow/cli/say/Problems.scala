@@ -37,7 +37,7 @@ object Problems:
         "Scala Int or Long (by the statement, a rule of always, or the theory's consistency): Rocq's integers are " +
         "unbounded, so it could find one Scala cannot hold; use BigInt"
     case Problem.Undefined(d)               => s"code calls ${d.value}, and nothing gives it a meaning: list a " +
-        s"Definition of it in the model (${d.value}.define(…), .defineTested(…), .defineValue(…), .provided)"
+        s"Definition of it in the model (${d.value}.define(…), .defineValue(…), .provided)"
     case Problem.DeclarationInCode(c, d)    => s"${c.value} is code and reaches ${d.value}, a word only statements " +
         "read: give it a Definition, or keep it out of code"
     case Problem.CodeWithoutClaim(d) => s"${d.value} has code, but no statement mentions it: there is nothing to " +

@@ -6,13 +6,11 @@ import frflow.core.spec.CallForms
 import frflow.eval.term.Semantics
 import frflow.project.pipeline.Analysis
 import frflow.project.port.RunCode
-import frflow.testing.derive.Case
-import frflow.testing.derive.Derive
+import frflow.testing.derive.{Case, Derive, Seed}
 import frflow.testing.search.{Refuted, StepRefutation}
-import frflow.testing.report.Seed
 
 /** The search for a case refuting a node's step, asked only once `complete` does not go through: among `Drawn`
-  * cases of the node's inputs, drawn as its tests draw them, one on which the claim fails given the answer its one
+  * cases of the node's inputs, drawn by the derived generators, one on which the claim fails given the answer its one
   * part fixes (`StepRefutation`). It runs the developer's code, through `RunCode`.
   */
 final class Refutations[F[_]](run: RunCode[F]):

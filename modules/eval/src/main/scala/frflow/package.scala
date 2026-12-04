@@ -1,7 +1,6 @@
 package frflow
 
-/** The one facade a model imports (`import frflow.*`): the DSL, examples and their generators (`Gen`), and plain
-  * code's syntax (`env(d)`, `d.fn(env)`, `knowledge.code(d)(…)`).
+/** The one facade a model imports (`import frflow.*`): the DSL, examples and their generators (`Gen`).
   *
   * Its names are an import's: a model's own top-level `val` or `def` of the same name, in scope where one is used,
   * hides it, and the use does not compile (`val after = …` hides `book(request).after`). The names it takes,
@@ -43,6 +42,3 @@ export frflow.dsl.structure.{Call, StructureDeclaration}
   */
 type StateOf[N <: String] = frflow.dsl.structure.State[N]
 export frflow.dsl.term.TermSyntax.*
-export frflow.dsl.kb.ValuesSyntax.*
-export frflow.eval.term.DefSyntax.*
-export frflow.eval.run.CodeSyntax.*

@@ -41,8 +41,8 @@ object Stating:
   private[dsl] def reading(fixed: Set[SymbolName], held: Held): Stating =
     Stating(closing = true, fixed, held = held)
 
-/** Where a word is read: in a statement, which knows what the model fixes, or in code (a define's body, plain
-  * Scala), where a word is the function it is given as.
+/** Where a word is read: in a statement, which knows what the model fixes, or in code (a define's body), where a
+  * word is the function it is given as.
   */
 final class Reading private[vocab] (val stating: Option[Stating])
 

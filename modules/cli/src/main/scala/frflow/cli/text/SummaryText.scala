@@ -15,7 +15,7 @@ object SummaryText:
     val head = s"${st.bold("FrModel")}: ${v.nodes.size} nodes$sep${counts(o, st).mkString(sep)}"
     val waits = Option.when(waiting > 0)(st.yellow(s"$waiting for the developer")).toList ++ more
     val last = if waits.nonEmpty then s"Waiting: ${waits.mkString(sep)}"
-      else if o.complete then st.green("Nothing waits: every node is accepted and proven, or its code tested.")
+      else if o.complete then st.green("Nothing waits: every node is accepted and proven.")
       else "Nothing waits for a decision."
     if v.nodes.isEmpty then List(s"${st.bold("FrModel")}: no nodes yet: propose the root statements first")
     else (head :: List(proofs(o, st), tests(o, st)).flatten) ++ List(last, Marks.legend(st))
@@ -32,7 +32,7 @@ object SummaryText:
     val consistency = if all == 0 then None
       else if groups(GroupStatus.Proven) == all then Some(st.green("consistency proven"))
       else Some(st.red(s"consistency not proven (${all - groups(GroupStatus.Proven)} of $all group(s))"))
-    val code = List(Piece.Proven -> "proven", Piece.Tested -> "tested", Piece.Assumed -> "assumed")
+    val code = List(Piece.Proven -> "proven", Piece.Assumed -> "assumed")
       .collect { case (p, w) if o.code(p) > 0 => s"${o.code(p)} $w" }
     Option.when(code.nonEmpty || consistency.isDefined)(
       ("Code: " + (if code.isEmpty then "none" else code.mkString(", "))) + consistency.fold("")(c => s"; $c"))

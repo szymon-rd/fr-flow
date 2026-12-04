@@ -27,13 +27,11 @@ enum Warning:
   case ExamplesNotRead(className: String, why: NotMade)
   /** A proof file of no node (after a rename or a removal): it proves nothing any more. */
   case ProofFileOfNoNode(file: RelPath)
-  /** A consistency group Rocq has not proven (evidence only is not proof): a failure, the whole model's proof red
+  /** A consistency group Rocq has not proven: a failure, the whole model's proof red
     * and `complete` false (owner §28); said beside the overview so the developer knows what to add.
     */
   case ConsistencyNotProven(statements: List[NodeId])
-  /** A claim nothing checks: no parts prove it, no proven code or value is checked against it, and the plain Scala it
-    * is about cannot be tested against it (it has no Scala value): "not checked".
-    */
+  /** A claim nothing checks: no parts prove it, and no proven code or value is checked against it: "not checked". */
   case NotChecked(node: NodeId)
   /** Rocq proves a node equivalent to its part (or a part to a conjunct of its parent): it says nothing of its own. */
   case Restates(node: NodeId, part: NodeId)

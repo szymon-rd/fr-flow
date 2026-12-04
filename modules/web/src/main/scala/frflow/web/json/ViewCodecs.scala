@@ -8,6 +8,7 @@ import frflow.core.analysis.Problem
 import frflow.core.consistency.{Picked, Vacuity, Witness}
 import frflow.decision.ledger.Uncounted
 import frflow.decision.rules.Refusal
+import frflow.eval.EvalError
 import frflow.eval.run.OnCode
 import frflow.web.json.Leaves.given
 import frflow.web.json.NodeCodecs.given
@@ -28,6 +29,7 @@ object ViewCodecs:
   given Encoder.AsObject[GroupStatus] = ConfiguredEncoder.derived
   given Encoder.AsObject[GroupView] = ConfiguredEncoder.derived
   given Encoder.AsObject[Vacuity] = ConfiguredEncoder.derived
+  given Encoder.AsObject[EvalError] = ConfiguredEncoder.derived
   given Encoder.AsObject[OnCode] = ConfiguredEncoder.derived
   given Encoder.AsObject[OnClaims] = ConfiguredEncoder.derived
   given Encoder.AsObject[ExampleOutcome] = ConfiguredEncoder.derived

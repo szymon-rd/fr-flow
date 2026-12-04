@@ -70,7 +70,7 @@ object Joint:
     case Witness.Empty(s)                  => r.theory.vocabulary.symbol(s).map(_.ty).collect {
         case SymbolType.Typed(ty) => Supplied.Value(Constant(Value.Many(Nil), ty))
       }
-    case Witness.Tested(_) | Witness.Missing(_) => None
+    case Witness.Missing(_)                => None
 
   private def term(r: Resolved, s: SymbolName, from: NodeId, picked: Picked): Option[Supplied] =
     r.theory.node(from).flatMap(_.statement.said).map(f => Supplied.Term(Stated(Defining.of(f.term, picked)), s))

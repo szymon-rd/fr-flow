@@ -4,14 +4,13 @@ import frflow.core.name.RelPath
 import scala.annotation.tailrec
 import frflow.core.Theory
 
-/** Which source files are the model's own (owner §38: in such a file only the definitions plain Scala refers to are
-  * governed; every other file is governed whole), and which need no node to govern them. The model's own: each file
-  * holding nodes, code given a Definition or the FrModel (`Theory.modelFiles`), and each file whose every top-level
-  * definition is vocabulary (`Own.vocabulary`: Declarations, Definitions, defines, programs, models, domain types,
-  * and objects holding only these). A file mixing vocabulary with plain code is governed whole, as before. A file a
-  * program's body refers to (`Own.referred`) needs no node when every definition in it is vocabulary or what the
-  * programs refer to (sharing's `Delivery`, the steps of `program { Delivery.run }`); it is not the model's own. A
-  * helper building terms (`only`) counts as vocabulary.
+/** Which source files are the model's own (owner §38), and which need no node to govern them. The model's own: each
+  * file holding nodes, code given a Definition or the FrModel (`Theory.modelFiles`), and each file whose every
+  * top-level definition is vocabulary (`Own.vocabulary`: Declarations, Definitions, defines, programs, models,
+  * domain types, and objects holding only these). A file mixing vocabulary with plain code is not the model's own.
+  * A file a program's body refers to (`Own.referred`) needs no node when every definition in it is vocabulary or
+  * what the programs refer to (sharing's `Delivery`, the steps of `program { Delivery.run }`); it is not the model's
+  * own. A helper building terms (`only`) counts as vocabulary.
   */
 object ModelFiles:
   def own(t: Theory, sources: Map[RelPath, String]): Set[RelPath] =

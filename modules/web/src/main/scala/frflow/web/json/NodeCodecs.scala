@@ -2,14 +2,10 @@ package frflow.web.json
 
 import frflow.api.node.*
 import frflow.api.node.proving.*
-import frflow.api.node.tests.*
-import frflow.core.checking.Shown
-import frflow.core.example.Given
+import frflow.core.analysis.Shown
 import frflow.core.expr.Mentions
 import frflow.core.spec.NodeKind
 import frflow.decision.review.{Cause, Mechanical, ReviewState, Standing, Unproven}
-import frflow.eval.EvalError
-import frflow.eval.run.Broken
 import frflow.web.json.Leaves.given
 import io.circe.Encoder
 import io.circe.derivation.{Configuration, ConfiguredEncoder}
@@ -34,17 +30,6 @@ object NodeCodecs:
   given Encoder.AsObject[Unproven] = ConfiguredEncoder.derived
   given Encoder.AsObject[ProofView] = ConfiguredEncoder.derived
   given Encoder.AsObject[Shown] = ConfiguredEncoder.derived
-  given Encoder.AsObject[Cases] = ConfiguredEncoder.derived
-  given Encoder.AsObject[EvalError] = ConfiguredEncoder.derived
-  given Encoder.AsObject[Broken] = ConfiguredEncoder.derived
-  given Encoder.AsObject[Given] = ConfiguredEncoder.derived
-  given Encoder.AsObject[Drawn] = ConfiguredEncoder.derived
-  given Encoder.AsObject[FailedCase] = ConfiguredEncoder.derived
-  given Encoder.AsObject[TestOutcome] = ConfiguredEncoder.derived
-  given Encoder.AsObject[Reach] = ConfiguredEncoder.derived
-  given Encoder.AsObject[Target] = ConfiguredEncoder.derived
-  given Encoder.AsObject[Note] = ConfiguredEncoder.derived
-  given Encoder.AsObject[TestView] = ConfiguredEncoder.derived
   given Encoder.AsObject[CodeView] = ConfiguredEncoder.derived
   given Encoder.AsObject[ReviewState] = ConfiguredEncoder.derived
   given Encoder.AsObject[Cause] = ConfiguredEncoder.derived

@@ -4,8 +4,8 @@ import cats.data.NonEmptyList
 import frflow.core.expr.Expr
 import frflow.core.name.{RelPath, SymbolName}
 
-/** What a node says: one case per kind of node, and no other (owner §15). A claim is proven (or tested, where a
-  * Definition it mentions is plain Scala), an assumption trusted, a design a decision about code no proof covers.
+/** What a node says: one case per kind of node, and no other (owner §15). A claim is proven, an assumption
+  * trusted, a design a decision about code no proof covers.
   * How each is checked is derived from its formula and from what defines each Definition it mentions
   * (`analysis.Checking`), never written beside it.
   */
@@ -32,7 +32,7 @@ enum Statement:
     */
   def rule: Boolean = range.exists(_ != Range.Possible)
 
-  /** The call of one Definition it reads as: what a test of that Definition's code checks a call against. */
+  /** The call of one Definition it reads as, with what that call must meet. */
   def call: Option[CallForm] = said.flatMap(CallForms.of)
 
   def definition: Option[SymbolName] = call.map(_.definition)

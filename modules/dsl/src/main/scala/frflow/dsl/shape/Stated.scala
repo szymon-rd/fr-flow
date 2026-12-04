@@ -7,7 +7,7 @@ import frflow.dsl.vocab.{Definition, Stating}
 import scala.collection.concurrent.TrieMap
 
 /** `stated { (a: Term[A], …) => body }`: a define whose body may apply a Declaration, so it is used only where a
-  * statement is written (`Stating`), as a Declaration is: plain code and a define not itself `stated` do not compile
+  * statement is written (`Stating`), as a Declaration is: a define not itself `stated` does not compile
   * calling it, and it is no Definition code could be given. Its body is read in the statement's `Stating`. It is a
   * define like any other in the vocabulary and to the prover.
   */

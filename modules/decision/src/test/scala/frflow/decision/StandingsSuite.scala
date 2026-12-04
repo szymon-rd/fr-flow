@@ -57,15 +57,6 @@ class StandingsSuite extends munit.FunSuite:
     assertEquals(standing(replacing(s, b.coded("f2")), acceptAll(s))("B"), ReviewState.Review -> List(Cause.Code))
   }
 
-  test("a case its code fails is said as the claim's change when the claim moved and the code did not") {
-    val s = replacing(shelf, r.coded("f"))
-    val l = acceptAll(s)
-    def causes(n: Subject) = Reading(replacing(s, n), l).causes(id("R"))
-    assert(Cause.movedUnderCode(causes(r.coded("f").remeant("Readers find every book."))))
-    assert(!Cause.movedUnderCode(causes(r.coded("g").remeant("Readers find every book."))))
-    assert(!Cause.movedUnderCode(causes(r.coded("g"))))
-  }
-
   test("a node asked to revisit is reviewed for it, and holds by its decision until then") {
     val revisit = Command.Revisit(id("B"), "the purpose now says shelves move")
     val l = right(Decide(Reading(shelf, acceptAll(shelf)), revisit, by(9)))

@@ -59,16 +59,7 @@
           "proven": [
             "free"
           ],
-          "tested": [
-            "plain"
-          ],
           "assumed": []
-        },
-        "tested": {
-          "cases": 500,
-          "seed": "42",
-          "against": "claim Book",
-          "failed": true
         }
       }
     },

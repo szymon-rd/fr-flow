@@ -8,7 +8,7 @@ import frflow.decision.review.ReviewState
 import frflow.decision.rules.{Command, Refusal}
 import frflow.project.Projects
 import frflow.project.pipeline.Analysis
-import frflow.project.port.{Records, RunCode}
+import frflow.project.port.Records
 import frflow.wire.file.Files
 import frflow.wire.ledger.LedgerFile
 
@@ -68,9 +68,8 @@ class DecideProgramSuite extends munit.CatsEffectSuite:
     for
       p      <- Projects.inMemory(Map.empty)
       a      <- Projects.analysed(p, Projects.links, Projects.linksExamples)
-      tested <- TestProgram[IO](p.files, RunCode.inline[IO])(a, None)
-      ids     = tested._2.subjects.inOrder.map(_.id)
-      out    <- ids.traverse(id => DecideProgram(p.ports)(tested._2.subjects,
+      ids     = a.subjects.inOrder.map(_.id)
+      out    <- ids.traverse(id => DecideProgram(p.ports)(a.subjects,
                   Command.Accept(List(id), "it says what the service must do", Nil, Map.empty), "ann"))
       after  <- Projects.analysed(p, Projects.links, Projects.linksExamples)
     yield

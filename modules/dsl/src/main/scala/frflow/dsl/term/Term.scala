@@ -27,8 +27,7 @@ open class Term[A](val run: Final[A])(using val rocqType: RocqType[A]) extends S
   def expr: Expr = ToExpr.of(run)
 
 object Term:
-  @implicitNotFound("FrFlow: compare terms with === (and =!=), not == (which compares Scala objects); " +
-    "in plain code, compare values (`d.fn(…)`, `env(p)`)")
+  @implicitNotFound("FrFlow: compare terms with === (and =!=), not == (which compares Scala objects)")
   sealed trait NoEquality
 
   /** The DSL's implicit conversions on values, where Scala finds them unimported (a term's companion): a value where

@@ -1,8 +1,8 @@
 # Scala compiled into the model: structures and `FrSpec`
 
-The code at the bottom of the refinement graph is given in one of three ways: plain Scala that is tested
-(`defineTested`), code written with the DSL that is proven (`define`, `program`), and a class of plain Scala that
-is proven (`lifted[Class]`). This document is about the third: a class implementing a trait, compiled into FrFlow's
+The code at the bottom of the refinement graph is given in one of two ways: code written with the DSL that is
+proven (`define`, `program`), and a class of plain Scala that
+is proven (`lifted[Class]`). This document is about the second: a class implementing a trait, compiled into FrFlow's
 term language as the model is built. Rocq is printed from the terms and the evaluator runs them; the class stays
 the Scala it is, and the JVM runs it.
 
@@ -274,7 +274,7 @@ from a library or behind a remote call, known by what is assumed of it (`Node.as
 state as a claim is). A class that holds it is read and proven from those assumptions. The model is valid; Rocq
 does not build it yet, since a structure with no class has no type in the generated modules.
 
-Not built in this shape: `defineTested` for a structure (a class FrFlow cannot read, tested against the claims);
+Not built in this shape:
 the class's Scala run against the term read from it on generated cases; two classes for one trait in one model; a
 member of more than three inputs (two, for its steps).
 
@@ -490,12 +490,10 @@ Rocq, and the property proven is not a contract annotation on the function but t
    a list or an enum needs one operation added to `core.term` and its three interpreters; general recursion needs
    a measure, stated beside the function.
 3. **A function outside a class.** A decision rule that is not a member of a structure is written with the DSL
-   (`define`) or tested (`defineTested`). Compiling a plain function from its TASTy, as a class is, is not built.
+   (`define`). Compiling a plain function from its TASTy, as a class is, is not built.
 4. **Members known by their contract.** A method whose body is not read (a class with its own data structure, a
-   library's) as an open function of the term language, known to Rocq only by the type's contract, its Scala tested
-   against the contract. This is `defineTested`'s meaning, given per member.
-5. **More of code that changes state.** Not yet: a class FrFlow cannot read given for a structure and tested
-   against its claims, a loop, a failing call, a search for the schedule that breaks a contract, and a contract
+   library's) as an open function of the term language, known to Rocq only by the type's contract.
+5. **More of code that changes state.** Not yet: a loop, a failing call, a search for the schedule that breaks a contract, and a contract
    over two calls at once (a call among others is read one call at a time).
 6. **More of Scala.** `Int` and `Long` with their bounds proven, strings' operations, tuples taken apart in a
    pattern, generic functions, the rest of the collections.

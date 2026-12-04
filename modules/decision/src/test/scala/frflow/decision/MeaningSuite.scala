@@ -38,14 +38,14 @@ class MeaningSuite extends munit.FunSuite:
     assert(!Meaning.decisionMoved(d, coded.said("parts", texts("A", "C"))))
   }
 
-  test("tested code whose text changed is the developer's to decide: not mechanical, and accepted, not confirmed") {
+  test("code not proven whose text changed is the developer's to decide: not mechanical, and accepted, not confirmed") {
     val coded = r.said("implementation", text("Shelf.find")).coded("f")
     val l = acceptAll(Subjects(List(coded)))
-    val tested = Subjects(List(coded.said("implementation", text("Shelf.lookup"))))
+    val recoded = Subjects(List(coded.said("implementation", text("Shelf.lookup"))))
     def action(s: Subjects) = right(Decide(Reading(s, l), accept("R"), by(20))).current(id("R")).map(_.action)
-    assertEquals(Reading(tested, l).notMechanical(id("R")), Some(Mechanical.Not.MeaningMoved))
-    assertEquals(action(tested), Some(Action.Accept))
-    val proven = Subjects(tested.inOrder.map(_.copy(proof = ProofStanding(Nil, false, true))))
+    assertEquals(Reading(recoded, l).notMechanical(id("R")), Some(Mechanical.Not.MeaningMoved))
+    assertEquals(action(recoded), Some(Action.Accept))
+    val proven = Subjects(recoded.inOrder.map(_.copy(proof = ProofStanding(Nil, false, true))))
     assertEquals(Reading(proven, l).notMechanical(id("R")), None)
     assertEquals(action(proven), Some(Action.Confirm))
   }

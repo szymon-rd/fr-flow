@@ -1,15 +1,14 @@
 package frflow.wire.snapshot
 
-import frflow.core.checking.Shown
+import frflow.core.analysis.Shown
 import frflow.core.consistency.{Group, Standing, Witness}
 import frflow.core.example.Example
 import frflow.core.expr.{Side, Value}
 import frflow.decision.content.{Content, FieldValue}
 import frflow.eval.EvalError
-import frflow.eval.run.{Broken, OnCode}
+import frflow.eval.run.OnCode
 import frflow.proof.prover.lower.LowerObligation
 import frflow.proof.verdict.{ObligationStatus, Result}
-import frflow.testing.report.TestReport
 
 /** The one mapping from domain values to the export's rows, each written out here: a rename in the domain does not
   * move the export.
@@ -22,8 +21,7 @@ object Rows:
     case FieldValue.Texts(ts)  => FieldRow.Texts(ts)
     case FieldValue.Record(fs) => FieldRow.Record(fs)
 
-  def code(s: Shown): CodeRow = CodeRow(s.proven.map(_.value), Option.when(s.tested)("plain").toList,
-    Option.when(s.assumed)("assumption").toList)
+  def code(s: Shown): CodeRow = CodeRow(s.proven.map(_.value), Option.when(s.assumed)("assumption").toList)
 
   def example(e: Example, onClaims: Option[ObligationStatus], onCode: OnCode): ExampleRow =
     ExampleRow(e.name, if e.givens.nonEmpty then "checked in Scala only" else onClaims.fold("unchecked")(status),
@@ -35,9 +33,6 @@ object Rows:
 
   def obligation(r: Result, statement: String): ObligationRow =
     ObligationRow(LowerObligation.name(r.name).text, status(r.status), statement)
-
-  def test(t: TestReport): TestRow =
-    TestRow(t.cases, t.seed.value.toString, s"claim ${t.against.value}", t.failure.isDefined)
 
   /** A value as today's `Example.show` writes it: `"text"`, `Some(x)`, `List(a, b)`, `Map(k -> v)`, `ctor(a, b)`. */
   def shown(v: Value): String = v match
@@ -64,21 +59,12 @@ object Rows:
   private def witness(w: Witness): String = w match
     case Witness.Equation(s, from, _) => s"${s.value}: the equation of ${from.value}"
     case Witness.Bound(s, from, _)    => s"${s.value}: the bound of ${from.value}"
-    case Witness.Tested(s)            => s"${s.value}: tested Scala (evidence)"
     case Witness.Missing(s)           => s"${s.value}: none"
     case Witness.Empty(s)             => s"${s.value}: the empty list"
 
   private def standing(s: Standing): String = s match
-    case Standing.Witnessed    => "witnessed"
-    case Standing.Evidence(ts) => s"evidence: ${ts.map(_.value).mkString(", ")} tested"
+    case Standing.Witnessed      => "witnessed"
     case Standing.Unwitnessed(_) => "consistency not proven"
-
-  def broken(b: Broken): String = b match
-    case Broken.Post            => "post"
-    case Broken.Always(i)       => s"always ${i.value}"
-    case Broken.Assumption(i)   => s"assumption ${i.value}"
-    case Broken.NotEvaluated(e) => s"not evaluated: ${notEvaluated(e)}"
-    case Broken.Threw(m)        => s"threw: $m"
 
   private def notEvaluated(e: EvalError): String = e match
     case EvalError.Quantified  => "it quantifies"

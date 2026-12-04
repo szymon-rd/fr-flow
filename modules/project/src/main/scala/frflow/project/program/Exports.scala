@@ -1,7 +1,7 @@
 package frflow.project.program
 
 import frflow.core.analysis.outside.Scope
-import frflow.core.checking.Shown
+import frflow.core.analysis.Shown
 import frflow.core.consistency.{Consistency, Group}
 import frflow.core.name.NodeId
 import frflow.core.spec.{NodeKind, Statement}
@@ -14,7 +14,7 @@ import frflow.proof.verdict.Result
 import frflow.wire.snapshot.*
 
 /** The snapshot (`.frflow/kb.json`) of an analysis: the nodes in decision order, each with its content as decided,
-  * its place, its current check with each obligation's statement, and how it is checked and tested; beside
+  * its place, its current check with each obligation's statement, and how it is checked; beside
   * them the consistency groups and the examples as checked. Made by `wire`'s rows (`Rows`) only.
   */
 object Exports:
@@ -55,6 +55,6 @@ object Exports:
     case Some(Statement.Design(gs)) => Body.Design(gs.toList.map(_.value))
     case statement                  =>
       val shown = Shown.of(a.decided.theory, id)
-      val coded = shown.proven.nonEmpty || shown.tested || shown.assumed
+      val coded = shown.proven.nonEmpty || shown.assumed
       Body.Stated(Texts.checking(a.decided.theory, id), statement.flatMap(_.definition).map(_.value),
-        Option.when(coded)(Rows.code(shown)), a.tested(id).map(Rows.test))
+        Option.when(coded)(Rows.code(shown)))

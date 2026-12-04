@@ -9,7 +9,7 @@ object Fn:
   /** A term's value, typed by the term (`Term[A]` evaluates to an `A`). */
   def as[A](v: ScalaValue): A = v.unwrap.asInstanceOf[A]
   def list(v: ScalaValue): List[Any] = as[List[Any]](v)
-  /** A value as plain code is given it (boxed). */
+  /** A value as a host function is given it (boxed). */
   def ref(v: ScalaValue): AnyRef = v.unwrap.asInstanceOf[AnyRef]
 
   def pairs(v: ScalaValue): List[(ScalaValue, ScalaValue)] =

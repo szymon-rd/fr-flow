@@ -12,7 +12,7 @@ import frflow.project.program.{DecideProgram, RebaseProgram, Decided as Recorded
 import frflow.wire.ledger.LedgerBaseFile
 
 /** `Deciding` over a session: who decides, and `DecideProgram` on the subjects analysed now; an acceptance (`Accept`,
-  * `Confirm`) on what this process checked and tested afresh (`Fresh`), never on the records on disk alone.
+  * `Confirm`) on what this process checked afresh (`Fresh`), never on the records on disk alone.
   */
 private[api] final class Decides[F[_]: Async](s: Session[F], fresh: Fresh[F]) extends Deciding[F]:
   private val program = DecideProgram(s.ports)

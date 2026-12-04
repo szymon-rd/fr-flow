@@ -2,16 +2,15 @@ package frflow.cli.text
 
 import frflow.api.node.proving.{ObligationState, ObligationView}
 import frflow.api.node.{CodeView, NodeView}
-import frflow.cli.say.{Findings, Tested}
+import frflow.cli.say.Findings
 import frflow.cli.term.Style
-import frflow.decision.review.Cause
 
 /** What running things showed of a node: Rocq's check (each obligation, why it ended where it did), and its code (how
-  * each piece is shown to meet it, what testing found). `full`: every message whole.
+  * each piece is shown to meet it). `full`: every message whole.
   */
 object ProofText:
   def sections(n: NodeView, st: Style, full: Boolean): List[(String, List[String])] =
-    List("Proofs" -> proofs(n, st, full), "Code" -> n.code.toList.flatMap(code(_, n, st)))
+    List("Proofs" -> proofs(n, st, full), "Code" -> n.code.toList.flatMap(code))
 
   private def proofs(n: NodeView, st: Style, full: Boolean): List[String] =
     val p = n.proof
@@ -26,11 +25,7 @@ object ProofText:
     s"${o.theorem}: ${tone(Findings.obligation(o.state))}" :: (if fine && !full then Nil
       else Findings.messages(o.messages, full))
 
-  private def code(c: CodeView, n: NodeView, st: Style): List[String] =
+  private def code(c: CodeView): List[String] =
     val proven = c.shown.proven.map(_.value)
-    val pieces = Option.when(proven.nonEmpty)(s"proven: ${proven.mkString(", ")}").toList ++
-      Option.when(c.shown.tested)("plain Scala, tested against it on generated cases: tested, not proven") ++
-      Option.when(c.shown.assumed)("an outside system's promise: assumed, its Scala tested against it")
-    val tests = c.tests.fold(Option.when(c.shown.tested)(st.yellow(Tested.NotYet)).toList)(t =>
-      Tested.lines(t, Cause.movedUnderCode(n.review.standing.causes)))
-    pieces ++ tests
+    Option.when(proven.nonEmpty)(s"proven: ${proven.mkString(", ")}").toList ++
+      Option.when(c.shown.assumed)("an outside system's promise: assumed")

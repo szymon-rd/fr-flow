@@ -1,7 +1,7 @@
 package frflow.api.derive
 
 import frflow.api.view.{View, Views, Warning}
-import frflow.core.checking.Checking
+import frflow.core.analysis.Checking
 import frflow.project.pipeline.Analysis
 
 /** The view derived once from the analysis: each node's view in decision order, the roots, the theory as a whole,
@@ -16,8 +16,8 @@ private[api] object Derive:
     View(nodes, a.decided.theory.refinement.roots.map(_.id), whole, Views.overview(nodes, whole, gone),
       shell ++ Warnings.of(a) ++ Wholes.warnings(whole) ++ unchecked(a), gone)
 
-  /** `status` says it of each claim nothing checks (`Checking.unchecked`): its parts do not prove it, and the plain
-    * Scala it is about cannot be tested against it.
+  /** `status` says it of each claim nothing checks (`Checking.unchecked`): its parts do not prove it, and no proven
+    * code or value is checked against it.
     */
   def unchecked(a: Analysis): List[Warning] =
     val t = a.decided.theory

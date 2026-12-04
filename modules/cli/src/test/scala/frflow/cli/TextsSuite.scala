@@ -7,13 +7,13 @@ import frflow.core.analysis.Problem
 import frflow.core.name.{NodeId, RelPath}
 import frflow.decision.content.{Chain, Content}
 import frflow.decision.ledger.{Action, Authorship, Bound, Decision, Reason, Uncounted}
-import frflow.decision.review.{Cause, ReviewState, Unproven}
+import frflow.decision.review.{ReviewState, Unproven}
 import frflow.decision.rules.Refusal
 import frflow.dsl.build.Fault
 import java.time.Instant
 
 /** Every case the API returns has its words: each refusal, warning, stop, finding, unproven case and reason a decision
-  * does not count, and the faults a model is written with; "not tested yet" is not "fails a generated case".
+  * does not count, and the faults a model is written with.
   */
 class TextsSuite extends munit.FunSuite:
   private val (a, b) = (NodeId("a"), NodeId("b"))
@@ -25,16 +25,14 @@ class TextsSuite extends munit.FunSuite:
     assert(texts.forall(_.trim.nonEmpty), texts)
     assertEquals(texts.distinct.size, texts.size, texts.mkString("\n"))
 
-  test("every refusal is said, a failing case apart from code not tested yet, the claim's change apart from both") {
+  test("every refusal is said") {
     val all = List(Refusal.NoOneDecides, Refusal.NoReason, Refusal.NoNodes, Refusal.NothingToConfirm,
       Refusal.UnknownNode(a), Refusal.NotADecider("bob"), Refusal.MovedSinceSeen(a),
       Refusal.NotAProposal(a, ReviewState.Accepted), Refusal.NotDecided(a), Refusal.AlreadyAccepted(a),
-      Refusal.AlreadyRevisited(a), Refusal.AcceptFirst(a), Refusal.CodeFails(a), Refusal.NotTested(a),
+      Refusal.AlreadyRevisited(a), Refusal.AcceptFirst(a),
       Refusal.Rewritten(List(a)), Refusal.NothingToRebase, Refusal.NotBelow(a, List(b)), Refusal.StillInModel(a),
       Refusal.Within(b, Refusal.NoNodes))
-    distinct(all.map(Refusals.text(_, _ => Nil)) :+ Refusals.text(Refusal.CodeFails(a), _ => List(Cause.Self)))
-    assert(Refusals.text(Refusal.NotTested(a), _ => Nil).contains("not tested yet"))
-    assert(Refusals.text(Refusal.CodeFails(a), _ => Nil).contains("fails a generated case"))
+    distinct(all.map(Refusals.text))
   }
 
   test("every warning is said, with why a decision does not count") {
@@ -60,25 +58,14 @@ class TextsSuite extends munit.FunSuite:
       .map(Findings.forbidden))
     distinct(List(Unproven.Check, Unproven.Parts, Unproven.OfCode, Unproven.NotNeeded(a), Unproven.Clash,
       Unproven.NothingBelow,
-      Unproven.Kept(a), Unproven.Implementation, Unproven.RootImpl, Unproven.Tests, Unproven.NotTested, Unproven.Idle,
-      Unproven.Consistency).map(Unprovens.text))
-    assertEquals(Unprovens.text(Unproven.NotTested), "not tested yet: run check")
+      Unproven.Kept(a), Unproven.Implementation, Unproven.RootImpl, Unproven.Idle, Unproven.Consistency)
+      .map(Unprovens.text))
   }
 
-  test("a value only plain code reads, spoken of in a statement, says how to let a statement speak of it") {
+  test("a value of a type with no RocqType, spoken of in a statement, says how to let a statement speak of it") {
     assertEquals(Faults.fault(Fault.CodeOnlyInStatement("Calendar")),
       "Calendar has no RocqType: add `derives RocqType` if a statement should speak of it")
     assert(Problems.text(Problem.CodeOnlyInStatement(a, frflow.core.name.SymbolName("cal"), "Calendar"))
       .contains("Calendar has no RocqType"))
     assert(Problems.text(Problem.NoRoot).startsWith("no root statement"))
-  }
-
-  test("a statement with no Scala value is said not checked, with no count of cases nor a shortfall") {
-    import frflow.api.node.tests.*
-    val cases = Cases(1000, 4, 1)
-    def view(o: TestOutcome) = TestView(cases, a, o, Nil, List(Note.NothingToVary))
-    assertEquals(Tested.lines(view(TestOutcome.NotChecked(frflow.eval.EvalError.Quantified)), movedUnderCode = false),
-      List("not checked: the statement has no Scala value to test against (it quantifies over a type)"))
-    assert(Tested.lines(view(TestOutcome.Passed), movedUnderCode = false).contains(
-      "only 4 of 1000 cases could be drawn"))
   }

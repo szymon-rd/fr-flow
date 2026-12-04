@@ -2,12 +2,11 @@ package frflow.cli.term
 
 import frflow.api.node.NodeView
 import frflow.api.node.proving.CheckState
-import frflow.api.node.tests.TestOutcome
 import frflow.decision.review.ReviewState
 
 /** The mark before a node, and the colors of its review state. */
 object Marks:
-  /** ✓ proven (nothing of it unproven), ○ not proven, ✗ fails (its check, or a generated case of its code), … waiting,
+  /** ✓ proven (nothing of it unproven), ○ not proven, ✗ fails (its check), … waiting,
     * ? not checked yet, · nothing to prove; ! a node the developer is to decide (new, or back for review), unless it
     * fails: its proof is not what to look at then.
     */
@@ -22,11 +21,7 @@ object Marks:
       case CheckState.Unchecked if nothingToProve(n)       => st.dim(st.dot)
       case _                                               => st.dim("?")
 
-  def fails(n: NodeView): Boolean =
-    n.proof.state == CheckState.Failed || n.proof.state == CheckState.ModelError ||
-      n.code.flatMap(_.tests).exists(_.outcome match
-        case TestOutcome.Failed(_) => true
-        case _                     => false)
+  def fails(n: NodeView): Boolean = n.proof.state == CheckState.Failed || n.proof.state == CheckState.ModelError
 
   private def nothingToProve(n: NodeView): Boolean = n.proof.results.isEmpty && n.proof.unproven.isEmpty
 
@@ -42,6 +37,6 @@ object Marks:
 
   /** What the marks before the nodes say, on one line. */
   def legend(st: Style): String =
-    st.dim("marks: ") + List(proven(st) -> "proven or tested", failed(st) -> "fails", open(st) -> "not proven",
+    st.dim("marks: ") + List(proven(st) -> "proven", failed(st) -> "fails", open(st) -> "not proven",
       "?" -> "not checked yet", st.dim(st.dot) -> "nothing to prove", "!" -> "to decide")
       .map((m, w) => s"$m ${st.dim(w)}").mkString("  ")

@@ -2,15 +2,15 @@ package frflow.cli.review
 
 import cats.effect.{ExitCode, IO}
 import frflow.api.FrFlowApi
-import frflow.api.view.{Decided, View}
+import frflow.api.view.Decided
 import frflow.cli.say.Refusals
 import frflow.cli.term.{Exit, Style, Terminal}
 import frflow.cli.text.ReportText
 import frflow.decision.rules.{Command as Decide, Refusal}
 
 /** Taking a decision on the developer's word, as the command line and the review do: what it records shown and
-  * confirmed on a terminal (unless `yes`), then recorded, signed; a refusal said with why. An acceptance is checked and
-  * tested afresh first (the API does it: the records on disk are not trusted), which can take a while: it is said.
+  * confirmed on a terminal (unless `yes`), then recorded, signed; a refusal said with why. An acceptance is checked
+  * afresh first (the API does it: the records on disk are not trusted), which can take a while: it is said.
   */
 final class Decisions(api: FrFlowApi[IO], term: Terminal, st: Style):
   /** Who decides: `as`, else `FRFLOW_AS`, else the name the key is listed under; none is a usage error, said. */
@@ -36,12 +36,8 @@ final class Decisions(api: FrFlowApi[IO], term: Terminal, st: Style):
     case Right(done) => term.out(s"Recorded, signed by $by:" :: ReportText.decided(done, st)).as(Some(done))
   }
 
-  /** Said with why, on stderr; what moved under each node read from the view. */
-  def refused(r: Refusal): IO[Unit] =
-    api.reading.view.attempt.map(_.toOption).flatMap(v => term.err(s"refused: ${Refusals.text(r, causes(v))}"))
-
-  private def causes(v: Option[View]) = (id: frflow.core.name.NodeId) =>
-    v.flatMap(_.node(id)).fold(Nil)(_.review.standing.causes)
+  /** Said with why, on stderr. */
+  def refused(r: Refusal): IO[Unit] = term.err(s"refused: ${Refusals.text(r)}")
 
   /** None: no one can be asked. */
   private def confirmed(p: Decided, by: String, yes: Boolean): IO[Option[Boolean]] =
@@ -52,5 +48,5 @@ final class Decisions(api: FrFlowApi[IO], term: Terminal, st: Style):
 
   private def afresh(c: Decide): IO[Unit] = c match
     case Decide.Accept(_, _, _, _) | Decide.Confirm(_) =>
-      term.err(st.dim("checking and testing afresh before accepting (only what moved since this process last did)"))
+      term.err(st.dim("checking afresh before accepting (only what moved since this process last did)"))
     case _                                             => IO.unit

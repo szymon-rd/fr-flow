@@ -33,14 +33,10 @@ class ExamplesRunnerSuite extends munit.FunSuite:
     assertEquals(verdicts(wrong).map(_._2), List(Verdict.Ran(OnCode.Fails)))
   }
 
-  test("an example the code cannot evaluate for a fault of its wiring is an error, not skipped") {
-    val unwired = new FrFlowExamples(Shelf.kb):
-      example("the length asked is not given"):
-        Shelf.picks(List(Shelf.Book("Long", 300)), 1) is List(Shelf.Book("Long", 300))
-    assertEquals(verdicts(unwired).map(_._2), List(Verdict.Threw("minPages is not given to this code")))
+  test("an example whose code threw, or that the code cannot evaluate for a fault of its wiring, is an error") {
     val task = TaskDef("Unwired", ExamplesFramework.Written, false, Array(SuiteSelector()))
     val noDefine = Verdict.Ran(OnCode.NotEvaluated(EvalError.NoDefine(frflow.core.name.DefName("gone"))))
-    assertEquals(List(verdicts(unwired).head._2, noDefine).map(ExampleEvent(task, "x", _, 0).status()),
+    assertEquals(List(Verdict.Threw("too many"), noDefine).map(ExampleEvent(task, "x", _, 0).status()),
       List(Status.Error, Status.Error))
   }
 

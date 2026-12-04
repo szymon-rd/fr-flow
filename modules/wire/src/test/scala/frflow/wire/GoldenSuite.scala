@@ -5,7 +5,6 @@ import frflow.wire.file.{FileFormat, Files}
 import frflow.wire.ledger.{DecidersFile, LedgerFile}
 import frflow.wire.sample.*
 import frflow.wire.snapshot.Snapshot
-import frflow.wire.test.TestsFile
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files as Disk, Path}
 import scala.io.{Codec, Source}
@@ -34,6 +33,4 @@ class GoldenSuite extends munit.FunSuite:
   golden("ledger.json", LedgerFile.format, LedgerSamples.ledger)
   golden("deciders", DecidersFile.format, LedgerSamples.deciders)
   golden("checks.json", ChecksFile.format, CheckSamples.checks)
-  golden("tests.json", TestsFile.format, TestSamples.tests)
-  golden("counterexamples.json", TestsFile.counterexamples, TestSamples.counterexamples)
   golden("kb.json", Snapshot.format, SnapshotSamples.snapshot)

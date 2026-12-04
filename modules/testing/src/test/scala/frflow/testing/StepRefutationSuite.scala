@@ -16,7 +16,7 @@ import frflow.testing.derive.Case
   * Definition answering `e` everywhere, a case the claim above fails on.
   */
 class StepRefutationSuite extends munit.FunSuite:
-  private val post: Lambda = Echo.theory((s: String) => s).node(Echo.claim).flatMap(_.statement.call).collect {
+  private val post: Lambda = Echo.theory(Echo.same).node(Echo.claim).flatMap(_.statement.call).collect {
     case CallForm(_, p) => p.value
   }.getOrElse(fail("echo's claim reads as a call"))
 
@@ -32,8 +32,7 @@ class StepRefutationSuite extends munit.FunSuite:
     forall((n: Term[BigInt]) => (n > 0) implies (d(n) === n))).refines(nonNegative)
 
   test("a step whose part fixes the answer only above zero is refuted at a case below it, with that answer") {
-    val e = FrModel("Steps")(nonNegative, sameAbove).defining(d.defineTested(_ => n => n.abs)).elaborated
-      .fold(es => fail(es.toString), identity)
+    val e = FrModel("Steps")(nonNegative, sameAbove).elaborated.fold(es => fail(es.toString), identity)
     val r = Resolve(Validate(e).fold(ps => fail(ps.toString), identity))
     val cases = List(1, 0, -1, -2).map(n => Case(List(Value.Num(n)), Nil))
     val found = StepRefutation.candidate(Semantics(e), r, NodeId("nonNegative"), cases)

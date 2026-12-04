@@ -11,12 +11,12 @@ import frflow.eval.term.Semantics
 
 /** An `always[T]`, enforced where a value is made: of each `T` a value in a call holds (an input, the result), as
   * its guard reaches it in Rocq (`Guards`: a list's elements, an option's value, an `Either`'s side, a pair's
-  * components, a record's or an enum case's fields), in an example, a generated test and a generated value.
+  * components, a record's or an enum case's fields), in an example and a generated value.
   */
 final case class Made(always: NodeId, ty: Ty, rule: Applied, fields: (ScalaValue, Ty) => List[(ScalaValue, Ty)]):
-  /** The `always` broken by one of `call`'s values (`types` theirs), if one is. */
-  def broken(call: List[ScalaValue], types: List[Ty], env: Env): Option[Broken] =
-    Option.unless(call.zip(types).flatMap(of).forall(holds(_, env)))(Broken.Always(always))
+  /** Whether the rule holds of every `ty` the `values` hold (`types` theirs). */
+  def meets(values: List[ScalaValue], types: List[Ty], env: Env): Boolean =
+    values.zip(types).flatMap(of).forall(holds(_, env))
 
   def holds(v: ScalaValue, env: Env): Boolean = rule.run(env, List(v)).exists(Fn.bool)
 

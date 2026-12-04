@@ -9,7 +9,7 @@ import frflow.api.view.{View, Warning}
 import frflow.project.pipeline.Analysis
 import frflow.project.port.{KeyRing, Prover, RocqLibrary, RunCode}
 import frflow.project.program.{Analyse, Committed, Ports, Project as Sources}
-import frflow.testing.Settings
+import frflow.testing.derive.Settings
 
 /** A project open in the shell: its model, the algebras it is read and written through, the prover each check is
   * run on (given the analysis, so the in-memory one answers by the model's modules), how it runs, and the version of
@@ -22,7 +22,7 @@ private[api] final class Session[F[_]: Async: Parallel](val project: Project, va
   val code: RunCode[F] = RunCode.make[F]
   val library: RocqLibrary = RocqLibrary(project.library, version)
   def analysis: F[Analysis] =
-    Analyse(ports, code, Sources(project.sources, run.tests, library))(project.model, project.examples)
+    Analyse(ports, code, Sources(project.sources, run.settings, library))(project.model, project.examples)
       .adaptError(Stops.of)
 
   def view(a: Analysis): F[View] = warnings.map(Derive.of(a, _))
@@ -47,7 +47,7 @@ private[api] object Session:
   /** The library's version where no library is read: the in-memory shell's, whose Rocq is scripted. */
   val InMemory: String = "in memory"
 
-  /** How it runs: the tests' cases and seed, who decides when no one is named (`FRFLOW_AS`), and whether there is a
-    * key to decide with.
+  /** How it runs: the seed its searches draw from, who decides when no one is named (`FRFLOW_AS`), and whether
+    * there is a key to decide with.
     */
-  final case class Run(tests: Settings, as: Option[String], keyed: Boolean)
+  final case class Run(settings: Settings, as: Option[String], keyed: Boolean)

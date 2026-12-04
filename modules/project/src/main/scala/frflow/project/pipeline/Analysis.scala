@@ -5,7 +5,6 @@ import frflow.core.consistency.{Consistency, Group}
 import frflow.core.name.{NodeId, ProverNames, RelPath, SymbolName}
 import frflow.decision.content.CodeNow
 import frflow.decision.review.{Reading, Standing, Subjects}
-import frflow.eval.run.Broken
 import frflow.project.code.{CodeFingerprints, Governance, ModelFiles}
 import frflow.proof.audit.ProverModules
 import frflow.proof.audit.Obligations
@@ -17,7 +16,6 @@ import frflow.proof.rocq.RocqProject
 import frflow.proof.terms.TermTable
 import frflow.proof.verdict.{CheckKey, NodeCheck, WholeCheck}
 import frflow.proof.whole.{ExampleGoals, Joint, Possible}
-import frflow.testing.report.{Failure, TestReport}
 
 /** The pure state of a project: every phase after elaboration, each computed once, on demand. */
 final class Analysis(val valid: Valid, val inputs: Inputs, val computed: Computed):
@@ -65,10 +63,9 @@ final class Analysis(val valid: Valid, val inputs: Inputs, val computed: Compute
   lazy val keys: CheckKeys = CheckKeys(decided.theory.name, rocq, inputs.proofs, rooted)
   private lazy val nodeKeys: Map[NodeId, CheckKey] = obligations.map(o => o.node -> keys.node(o.node)).toMap
   /** Each node's governed code now: the files it governs, fingerprinted. */
-  lazy val governed: Map[NodeId, CodeNow] = Governance.of(decided.theory, inputs.sources.keys.toList, own)
-    .map((id, fs) => id -> CodeFingerprints.of(fs.map(f => f -> inputs.sources.get(f.path))))
-  /** The files of the model's own (owner §38), and those that need no node to govern them (`ModelFiles`). */
-  lazy val own: Set[RelPath] = ModelFiles.own(decided.theory, inputs.sources)
+  lazy val governed: Map[NodeId, CodeNow] = Governance.of(decided.theory, inputs.sources.keys.toList)
+    .map((id, fs) => id -> CodeFingerprints.of(fs.map(f => f -> inputs.sources.get(f))))
+  /** The files that need no node to govern them (`ModelFiles`). */
   lazy val accounted: Set[RelPath] = ModelFiles.accounted(decided.theory, inputs.sources)
   lazy val subjects: Subjects = ReadSubjects(this)
   lazy val reading: Reading = Reading(subjects, inputs.ledger.counting)
@@ -79,16 +76,6 @@ final class Analysis(val valid: Valid, val inputs: Inputs, val computed: Compute
     inputs.recorded.checks.nodes.get(id).filter(c => nodeKeys.get(id).contains(c.key))
   /** The theory's recorded check, while its key is the theory's now. */
   def wholeCheck: Option[WholeCheck] = inputs.recorded.checks.whole.filter(_.key == keys.whole)
-  /** Its recorded test report, while its key is the node's now. */
-  def tested(id: NodeId): Option[TestReport] = currentTests.get(id)
-  /** The rules a current test report found a value breaking (`Broken.Always`), on whichever node's code the value
-    * was made or handed: tested plain Scala making it.
-    */
-  lazy val broken: Set[NodeId] = currentTests.values.flatMap(_.failure).collect {
-    case Failure(_, _, Broken.Always(rule), _) => rule
-  }.toSet
-  private lazy val currentTests: Map[NodeId, TestReport] =
-    inputs.recorded.tests.collect { case (id, (k, r)) if k == TestKeys.of(this, id) => id -> r }
   def withRecorded(r: Recorded): Analysis = Analysis(valid, inputs.copy(recorded = r), computed)
 
   private def authored: Set[(NodeId, ObligationName)] =

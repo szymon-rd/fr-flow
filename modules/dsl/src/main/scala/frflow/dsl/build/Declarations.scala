@@ -9,8 +9,8 @@ import frflow.core.vocab.{Sort, Symbol}
 
 /** The vocabulary something mentions, by name: a monoid merged by every term, so no registry is needed. Two different
   * declarations of one name are both kept, for `Validate` to report. `written`: the names of what is declared, by
-  * the file it is written in, as the compiler named it (`Source.path`); `referred`: what plain Scala refers to, by
-  * file (`SourceFiles`).
+  * the file it is written in, as the compiler named it (`Source.path`); `referred`: what a program's body refers to,
+  * by file (`WrittenAt.refers`).
   */
 final case class Declarations(types: Map[TypeName, List[Declared]], sorts: Map[TypeName, List[Sort]],
     symbols: Map[SymbolName, List[Symbol]], defines: Map[DefName, List[Deferred[Written[Lambda]]]],
@@ -25,7 +25,7 @@ object Declarations:
 
   /** That `name` is declared in `file` (none: in FrFlow's own sources). */
   def in(file: Option[RelPath], name: String): Declarations = none.copy(written = file.map(_ -> Set(name)).toMap)
-  /** That plain Scala refers to these definitions of these files. */
+  /** That a program's body refers to these definitions of these files. */
   def refers(files: List[(RelPath, List[String])]): Declarations =
     none.copy(referred = files.groupMapReduce(_._1)(_._2.toSet)(_ ++ _))
   def of(d: Declared): Declarations = none.copy(types = Map(d.data.typeName -> List(d)))

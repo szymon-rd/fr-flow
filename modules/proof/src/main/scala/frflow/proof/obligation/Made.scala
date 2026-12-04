@@ -10,10 +10,10 @@ import frflow.core.name.{DefName, ProverNames, NodeId, SymbolName}
 import frflow.core.spec.{NodeKind, Range, Written}
 import frflow.core.term.interpret.Guard
 import frflow.core.ty.Ty
-import frflow.proof.terms.{CallingCode, Making}
+import frflow.proof.terms.Making
 
-/** What always holds kept by what covered code makes (owner §13, §37): `made_<maker>` of each maker, and
-  * `made_<code>_call_<i>` at each call of plain Scala, of a statement of `always[T]`.
+/** What always holds kept by what covered code makes (owner §13): `made_<maker>` of each maker, of a statement of
+  * `always[T]`.
   */
 object Made:
   /** `made_<maker>` of an `always[T]` (owner §13: the soundness of assuming it of every value), for each maker FrFlow
@@ -24,26 +24,6 @@ object Made:
     val guards = Guards.byAlways(r.theory)
     (guards.toMap.get(n), r.theory.node(n).flatMap(_.statement.range)).tupled.toList.flatMap {
       case (kept, Range.Made(ty)) => byDefines(r, n, ty, (kept, guards.map(_._2)))
-      case _                      => Nil
-    }
-
-  /** `made_<code>_call_<i>` of an `always[T]` (owner §37): of each proven define calling a Definition given
-    * plain Scala, at call `i` (numbered across its calls of plain Scala), the rule of each argument it reaches, on
-    * every path to the call (`CallingCode`), given what the code relies on. Asked at every call.
-    */
-  def atCalls(r: Resolved, n: NodeId): List[Obligation] =
-    val guards = Guards.byAlways(r.theory)
-    (guards.toMap.get(n), r.theory.node(n).flatMap(_.statement.range)).tupled.toList.flatMap {
-      case (kept, Range.Made(ty)) => CallingCode.of(r.theory).flatMap(c => c.calls.zipWithIndex.collect {
-          case (tys, i) if tys.exists(Guards.applies(r.theory, ty, _)) =>
-            val at = ProverNames.call(c.code, i)
-            val hyps = Hyp.withoutGiven(r.theory.refinement, r.reliedOnBy(c.definition))
-            Obligation(ObligationName.Made(at), Prop.over(Nil, Prop.Implies(Hyp.parts(hyps) ++
-              madeBy(r, n, (kept, guards.map(_._2)), c.definition), Prop.Makes(n, SymbolName(at),
-                c.formula(i, kept), Map.empty))), Discharge.Auto,
-              s"What ${c.code.value} hands plain Scala at call ${i + 1} meets ${n.value}" +
-                Required.givenWhat(hyps))
-        })
       case _                      => Nil
     }
 

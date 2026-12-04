@@ -3,7 +3,6 @@ package frflow.dsl.kb
 import cats.syntax.all.*
 import frflow.core.code.{Attachment, Code, Evaluated, Method}
 import frflow.core.name.{RelPath, SymbolName}
-import frflow.core.ty.Ty
 import frflow.dsl.build.{Declarations, Deferred, Fault, Site}
 import frflow.dsl.lifted.steps.StructureCode
 import frflow.dsl.structure.StructureDeclaration
@@ -87,8 +86,3 @@ object Implementing:
   private def declared(d: Definition[?], a: Deferred[Attachment]): Deferred[Attachment] =
     d.onTheSpot.fold(a.andThen(x => Deferred((d.declares, x).validNec)))(_ =>
       Deferred.failed(Site.Meaning(d.name), Fault.MeantWhereWritten(d.name.value)))
-
-  /** How many inputs plain code of this type takes. */
-  def arity(ty: Ty): Int = ty match
-    case Ty.FnOf(ins, _) => ins.size
-    case _               => 0

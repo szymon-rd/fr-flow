@@ -11,7 +11,7 @@ import frflow.core.vocab.SymbolType
 import frflow.proof.obligation.{Discharge, Obligation, ObligationName, Prop, Supplied}
 
 /** The terms the compiler builds into obligations, checked as elaboration's are (`IrCheck`, over the theory's
-  * vocabulary): the guards, the `makes_` formulas of `made_` (`Making`, at a call `CallingCode`), the conditions and
+  * vocabulary): the guards, the `makes_` formulas of `made_` (`Making`), the conditions and
   * formulas of the whole theory's (`Conditions`), and the values a witness supplies (`Defining`).
   */
 object WellFormed:

@@ -7,9 +7,8 @@ import frflow.proof.obligation.ObligationName
 import frflow.proof.verdict.*
 import java.time.Instant
 
-/** What of a node is not proven again, as decisions read it: only current checks and reports count; Rocq proves its
-  * code only when an `impl` (or `root_impl`) is asked and proven; a report not checked (no Scala value) is no failing
-  * test, but a shortfall of cases on a checked one is.
+/** What of a node is not proven again, as decisions read it: only current checks count; Rocq proves its code only
+  * when an `impl` (or `root_impl`) is asked and proven.
   */
 class ReadProofSuite extends munit.FunSuite:
   private val a = Projects.bare(Projects.links)
@@ -17,7 +16,7 @@ class ReadProofSuite extends munit.FunSuite:
 
   private def checked(id: NodeId, key: CheckKey, results: Result*): Analysis =
     a.withRecorded(Recorded(Checks(Map(id -> NodeCheck(id, key, CheckStatus.Proven, results.toList, Nil,
-      Instant.EPOCH)), None), Map.empty, Map.empty))
+      Instant.EPOCH)), None)))
   private def standing(on: Analysis, id: NodeId) = on.subjects.get(id).map(_.proof).getOrElse(fail(id.value))
 
   test("a leaf its code checks is not one with nothing below it; a leaf nothing checks is") {

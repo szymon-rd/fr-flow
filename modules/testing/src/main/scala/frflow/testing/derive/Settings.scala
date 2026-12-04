@@ -1,15 +1,13 @@
-package frflow.testing
+package frflow.testing.derive
 
-import frflow.testing.report.Seed
-
-/** How many cases each node's code is tested on, from which seed: the checker's configuration (`project.Config`),
-  * since it says how tests run, not what the model states.
+/** From which seed a check's searches (`search.Witnesses`, `search.StepRefutation`) draw their values: the
+  * checker's configuration (`project.Config`), since it says how a check runs, not what the model states.
   */
-final case class Settings(cases: Int, seed: Seed)
+final case class Settings(seed: Seed)
 
 object Settings:
-  /** 1,000 cases from seed 1, as today's settings. */
-  val default: Settings = Settings(1000, Seed(1))
+  /** Seed 1. */
+  val default: Settings = Settings(Seed(1))
 
   /** `settings` with the seed `check` is given (`FRFLOW_SEED`): a number, or `fresh` (the run's own, `fresh`);
     * anything else keeps the settings' seed.

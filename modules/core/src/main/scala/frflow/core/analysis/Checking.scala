@@ -1,4 +1,4 @@
-package frflow.core.checking
+package frflow.core.analysis
 
 import frflow.core.analysis.outside.{Outsides, Premise, Premises, Reads}
 import frflow.core.analysis.outside.Scope
@@ -6,7 +6,7 @@ import frflow.core.analysis.resolution.{Constrained, SaysWhat}
 import frflow.core.code.Code
 import frflow.core.consistency.{Consistency, Group, Standing, Vacuity}
 import frflow.core.name.{NodeId, SymbolName}
-import frflow.core.spec.{CallForms, Range, Statement}
+import frflow.core.spec.{Range, Statement}
 import frflow.core.Theory
 import frflow.core.ty.Ty
 
@@ -21,14 +21,6 @@ enum Checking:
     * (substituted), a value provided where the code runs (stated for every one).
     */
   case AgainstCode(definition: SymbolName, code: Code)
-  /** Tested against the Definition's plain Scala on generated cases: call by call where the statement reads as its
-    * call, else the statement evaluated whole on its drawn variables, every Definition given its meaning.
-    */
-  case TestedAgainst(definition: SymbolName, whole: Boolean)
-  /** The Definition's plain Scala cannot be tested against it: the statement has no Scala value (it quantifies over
-    * every value of a type). Unless its parts prove it, nothing checks it (`status` warns).
-    */
-  case NotTested(definition: SymbolName)
   /** Says what these Declarations are (2.7): the proven code of `code` stands in it for its Definitions; nothing is
     * proven of that code from it.
     */
@@ -39,8 +31,8 @@ enum Checking:
   case Rules(rules: List[(NodeId, Boolean)])
   /** Taken as a hypothesis by the proofs of code calling the Definitions it mentions. */
   case AssumedByCallers(definitions: List[SymbolName])
-  /** `always[T]`: met where a value of `ty` is made (each of `makers`' results: proven, or tested at its inputs and
-    * result), entering values by the outside facts it rests on; a hypothesis on every value of `ty` for the prover.
+  /** `always[T]`: met where a value of `ty` is made (each of `makers`' results, proven), entering values by the
+    * outside facts it rests on; a hypothesis on every value of `ty` for the prover.
     */
   case WhereMade(ty: Ty, makers: List[SymbolName])
 
@@ -50,7 +42,7 @@ enum Checking:
   case Consistent(group: List[NodeId], standing: Standing)
   /** Shown not vacuous: its `always` admits a value, its conditions can hold. */
   case Possible(shown: List[Vacuity])
-  /** Trusted: an outside system's promise, its code tested against it where there is code. */
+  /** Trusted: an outside system's promise. */
   case Trusted
   /** Nothing checks it yet: no parts, no code. */
   case Unchecked
@@ -69,7 +61,7 @@ object Checking:
       List(SaysWhatIs(SaysWhat.declarations(t, id), Constrained.of(t, id).flatMap(d =>
         t.code.attached.get(d).map(_.code).filter(_.coded).map(d -> _))))
     case Range.Possible =>
-      val code = Constrained.of(t, id).flatMap(d => t.code.attached.get(d).map(a => against(t, s, d, a.code)))
+      val code = Constrained.of(t, id).flatMap(d => t.code.attached.get(d).map(a => AgainstCode(d, a.code)))
       val parts = t.refinement.parts(id)
       val fromParts = Option.when(parts.nonEmpty && SaysWhat.checkedAgainst(t, id).isEmpty)(FromParts(parts)).toList
       fromParts ++ code ++ callers(t, id) match
@@ -90,23 +82,8 @@ object Checking:
     val rs = (t.refinement.rules(id) ++ listed).distinct
     Option.when(rs.nonEmpty)(Rules(rs.map(r => r -> Reads.takes(t, id, r)))).toList
 
-  /** Plain Scala is tested where the statement (per call, or whole) has a Scala value; other code is proven of. */
-  private def against(t: Theory, s: Statement, d: SymbolName, code: Code): Checking = code match
-    case Code.Tested(_, _) =>
-      val perCall = s.call.filter(_.definition == d).map(_.posted.value.body)
-      val body = perCall.orElse(s.said.map(f => CallForms.whole(f).value.body))
-      if body.exists(Evaluable.of(t, _)) then TestedAgainst(d, perCall.isEmpty) else NotTested(d)
-    case other             => AgainstCode(d, other)
-
-  /** Nothing checks the statement: its parts do not prove it, no proven code or value is checked against it, and the
-    * plain Scala it is about has no test it can be judged by.
-    */
-  def unchecked(t: Theory, id: NodeId): Boolean =
-    val cs = of(t, id)
-    cs.exists { case Unchecked | NotTested(_) => true; case _ => false } && !cs.exists {
-      case FromParts(_) | AgainstCode(_, _) | TestedAgainst(_, _) | WhereMade(_, _) | SaysWhatIs(_, _) => true
-      case _                                                                                            => false
-    }
+  /** Nothing checks the statement: its parts do not prove it, and no proven code or value is checked against it. */
+  def unchecked(t: Theory, id: NodeId): Boolean = of(t, id).contains(Unchecked)
 
   private def rests(t: Theory, id: NodeId): List[Checking] =
     Premises.of(t, id).map(p => RestsOn(p, Outsides.assumed(t, id, p)))

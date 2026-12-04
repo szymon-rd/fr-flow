@@ -19,7 +19,7 @@ trait Declaration[A]:
   def rocqType: RocqType[A]
   /** The word as FrFlow carries it: its symbol, a term. What FrFlow's own modules read; a model has no use for it. */
   def word: Definition[A]
-  /** The word as a curried function (`F` the curried type of `A`), in code: what plain Scala runs (`d.fn(env)`). */
+  /** The word as a curried function (`F` the curried type of `A`). */
   def curried[F: RocqType]: Term[F] = word.curried[F]
   /** The word's value as a term, where it is read: in a statement as the model has it, in code as it is given. */
   def term(using Reading): Term[A] = Declaration.applied[A](this, Nil)(using summon[Reading], rocqType)

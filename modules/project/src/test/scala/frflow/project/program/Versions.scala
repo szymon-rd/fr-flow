@@ -9,7 +9,7 @@ object Versions:
   object Before:
     val d = Declaration[BigInt => BigInt]("a number the service gives for another")
     val nonNegative = Node.claim("The service never gives a negative number.")(forall((n: Term[BigInt]) => d(n) >= 0))
-    val kb = FrModel("Steps")(nonNegative).defining(d.defineTested(_ => n => n.abs))
+    val kb = FrModel("Steps")(nonNegative).defining(d.provided)
 
     class Shown extends FrFlowExamples(kb):
       example("one"):
@@ -18,7 +18,7 @@ object Versions:
   object After:
     val d = Declaration[BigInt => BigInt]("a number the service gives for another")
     val nonNegative = Node.claim("The service never gives a negative number.")(forall((n: Term[BigInt]) => d(n) >= 1))
-    val kb = FrModel("Steps")(nonNegative).defining(d.defineTested(_ => n => n.abs))
+    val kb = FrModel("Steps")(nonNegative).defining(d.provided)
 
     class Shown extends FrFlowExamples(Before.kb):
       example("one"):
@@ -29,22 +29,22 @@ object Versions:
     val d = Declaration[BigInt => BigInt]("a number the service gives for another")
     val nonNegative = Node.claim("The service never gives a negative number.")(forall((n: Term[BigInt]) =>
       d(n)   >=   0))
-    val kb = FrModel("Steps")(nonNegative).defining(d.defineTested(_ => n => n.abs))
+    val kb = FrModel("Steps")(nonNegative).defining(d.provided)
 
   object Renamed:
     val d = Declaration[BigInt => BigInt]("a number the service gives for another")
     val nonNegative = Node.claim("The service never gives a negative number.")(forall((m: Term[BigInt]) => d(m) >= 0))
-    val kb = FrModel("Steps")(nonNegative).defining(d.defineTested(_ => n => n.abs))
+    val kb = FrModel("Steps")(nonNegative).defining(d.provided)
 
   /** A formula written through a helper of the developer's (`rule`), the same call each time, its body changed. */
   object Helped:
     val d = Declaration[BigInt => BigInt]("a number the service gives for another")
     private def rule: Term[Boolean] = forall((n: Term[BigInt]) => d(n) >= 0)
     val nonNegative = Node.claim("The service never gives a negative number.")(rule)
-    val kb = FrModel("Steps")(nonNegative).defining(d.defineTested(_ => n => n.abs))
+    val kb = FrModel("Steps")(nonNegative).defining(d.provided)
 
   object HelpedAgain:
     val d = Declaration[BigInt => BigInt]("a number the service gives for another")
     private def rule: Term[Boolean] = forall((n: Term[BigInt]) => d(n) >= 1)
     val nonNegative = Node.claim("The service never gives a negative number.")(rule)
-    val kb = FrModel("Steps")(nonNegative).defining(d.defineTested(_ => n => n.abs))
+    val kb = FrModel("Steps")(nonNegative).defining(d.provided)

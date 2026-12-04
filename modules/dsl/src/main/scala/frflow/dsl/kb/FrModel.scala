@@ -10,7 +10,7 @@ import frflow.dsl.node.{Node, Spans}
 import frflow.dsl.term.RocqType
 import frflow.dsl.vocab.{Definition, Held}
 
-/** The nodes as the model writes them, what gives each Definition its meaning, the generators given for the tests,
+/** The nodes as the model writes them, what gives each Definition its meaning, the generators given for the searches,
   * the file it is assembled in (`FrModel("Rooms")(…)`, made relative as a node's is), and the Definitions that are
   * members of a structure given a class: their code is theirs whether or not a statement mentions them.
   */

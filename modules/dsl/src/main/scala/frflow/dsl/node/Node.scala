@@ -8,7 +8,7 @@ import frflow.dsl.vocab.Stating
 
 /** A node as the model writes it, its id its val's name as written (`val grantWhenFree = Node.claim(…)` is
   * `grantWhenFree`), what it says elaborated as the FrModel's statements read its words (`Stating`). Three kinds and no
-  * other (owner §15): a claim and an assumption are a sentence and a formula, the one proven (or tested), the other
+  * other (owner §15): a claim and an assumption are a sentence and a formula, the one proven, the other
   * trusted; a design is a decision about code no proof covers. How a claim is checked is read off its formula and what
   * defines the Definitions it mentions, never written beside it.
   */

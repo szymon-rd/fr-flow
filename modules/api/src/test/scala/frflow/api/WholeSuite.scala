@@ -21,7 +21,7 @@ class WholeSuite extends munit.CatsEffectSuite:
   test("an example passes when the code holds it and Rocq shows it; the claims not deciding it, it is reported " +
     "apart, no failure; the claims contradicting it (its opposite shown), it fails") {
     val examples = Shelf.BeforeExamples().elaborated.fold(e => fail(e.toString), identity)
-    val project = Opened.project(Shelf.Before.kb, examples)
+    val project = Opened.project(Shelf.Coded.kb, examples)
     def checked(shown: String*) = Opened.api(project, rocq = Rocq.Proving(Set.empty, shown.toSet))
       .flatMap(api => Opened.checked(api.proving.check(None)))
     for

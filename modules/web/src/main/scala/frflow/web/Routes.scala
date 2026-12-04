@@ -20,8 +20,8 @@ import org.http4s.{EntityEncoder, Header, HttpApp, HttpRoutes, MediaType, Messag
 import org.typelevel.ci.CIString
 
 /** One route per operation of the API, its views as JSON, all behind the session's token (`Gate`); what writes a
-  * file is a `POST`. Decisions are `developer`'s, signed by the API as the CLI's are (an acceptance checked and
-  * tested afresh first), and refused once the model's sources moved since `serve` started. `layers`: what the layers
+  * file is a `POST`. Decisions are `developer`'s, signed by the API as the CLI's are (an acceptance checked
+  * afresh first), and refused once the model's sources moved since `serve` started. `layers`: what the layers
   * on top add (their routes, behind the same token; their scripts, served as `/ext.js`).
   */
 final class Routes(api: FrFlowApi[IO], developer: String, gate: Gate, layers: List[WebPart]):

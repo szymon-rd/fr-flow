@@ -2,12 +2,10 @@ package frflow.cli.text
 
 import frflow.api.node.NodeView
 import frflow.api.node.proving.{CheckState, ObligationState}
-import frflow.api.node.tests.TestOutcome
 import frflow.api.view.View
-import frflow.cli.say.{Findings, Tested, Unprovens}
+import frflow.cli.say.{Findings, Unprovens}
 import frflow.cli.term.{Marks, Style}
 import frflow.core.name.NodeId
-import frflow.decision.review.Cause
 
 /** What `check` and `ci` print: each node checked, in a line and what keeps it from being proven; the theory as a
   * whole; then the summary and the warnings (`ci`: the nodes not proven, then `status`).
@@ -31,19 +29,13 @@ object CheckText:
     s"$glyph ${st.bold(n.id.value)}: ${summary(n)}" :: details(n, st).map("  " + _)
 
   private def summary(n: NodeView): String =
-    val tests = n.code.flatMap(_.tests)
-    tests.map(_.outcome) match
-      case Some(TestOutcome.Failed(f)) => Tested.failed(f, Cause.movedUnderCode(n.review.standing.causes))
-      case _ if !proven(n)             => Findings.check(n.proof.state)
-      case Some(TestOutcome.Passed)    =>
-        (if n.proof.state == CheckState.Proven then "proven; " else "") +
-          tests.fold("")(t => s"its code tested on ${t.cases.tried} cases")
-      case _                           => if n.proof.state == CheckState.Proven then "proven" else "nothing to prove"
+    if !proven(n) then Findings.check(n.proof.state)
+    else if n.proof.state == CheckState.Proven then "proven"
+    else "nothing to prove"
 
   private def details(n: NodeView, st: Style): List[String] =
     val fine = Set(ObligationState.Proven, ObligationState.Shown, ObligationState.Unchecked)
     val failing = n.proof.results.filterNot(r => fine(r.state))
     failing.flatMap(ProofText.obligation(_, st, full = false)) ++
       n.proof.findings.flatMap(Findings.lines(_, full = false)).map(st.red) ++
-      n.proof.unproven.map(u => st.yellow(s"not proven: ${Unprovens.text(u)}")) ++
-      n.code.flatMap(_.tests).toList.flatMap(t => t.unreached.map(Tested.target) ++ t.notes.map(Tested.note))
+      n.proof.unproven.map(u => st.yellow(s"not proven: ${Unprovens.text(u)}"))

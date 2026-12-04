@@ -1,15 +1,16 @@
-package frflow.wire.test
+package frflow.wire.check
 
 import cats.syntax.all.*
-import frflow.core.example.Given
 import frflow.core.expr.{Side, Value}
-import frflow.core.name.{CtorName, SymbolName}
+import frflow.core.name.CtorName
 import frflow.wire.file.Names.given
 import frflow.wire.file.{Tagged, Words}
 import io.circe.syntax.*
 import io.circe.{Codec, Decoder, Encoder, HCursor, Json}
 
-/** A value of the term language (a failing case's inputs and state), by its kind; numbers exactly, as JSON numbers. */
+/** A value of the term language (an input of the case a step is refuted at), by its kind; numbers exactly, as JSON
+  * numbers.
+  */
 object ValueCodecs:
   given Codec[Side] = Words.codec("side", Side.values) {
     case Side.Error => "error"
@@ -44,9 +45,6 @@ object ValueCodecs:
     case "tuple"  => _.get[List[Value]]("elems").map(Value.Tuple(_))
     case "inject" => c => (c.get[Side]("side"), c.get[Value]("elem")).mapN(Value.Inject(_, _))
   }
-
-  given Encoder[Given] = Encoder.instance(g => Json.obj("symbol" -> g.symbol.asJson, "value" -> g.value.asJson))
-  given Decoder[Given] = Decoder.instance(c => (c.get[SymbolName]("symbol"), c.get[Value]("value")).mapN(Given(_, _)))
 
   private def entry: Decoder[(Value, Value)] =
     Decoder.instance(c => (c.get[Value]("key"), c.get[Value]("value")).tupled)

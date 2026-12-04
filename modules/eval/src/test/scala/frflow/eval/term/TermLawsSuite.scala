@@ -61,7 +61,7 @@ class TermLawsSuite extends munit.FunSuite:
     assertNotEquals((a && b implies c).expr, (a && (b implies c)).expr)
   }
 
-  test("a function value the evaluator makes, applied outside it where it has no value, fails as `d.fn` does") {
+  test("a function value the evaluator makes, applied outside it where it has no value, throws `NotEvaluated`") {
     val lam = Evaluate.lam[BigInt, Boolean](frflow.core.term.Bound("x", Ty.Num(frflow.core.ty.NumKind.Big)))(_ =>
       Evaluate.forall[BigInt](frflow.core.term.Bound("y", Ty.Num(frflow.core.ty.NumKind.Big)))(_ => Run.pure(true)))
     val escaped = lam(env).toOption.get

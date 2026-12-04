@@ -9,7 +9,7 @@ import frflow.eval.{Env, Fn}
 import frflow.eval.term.Semantics
 
 /** An example checked against the code (owner §18): its fact evaluated with every Definition it mentions given its
-  * meaning (`Wiring`: plain Scala, proven code run by the evaluator, a fixed value) and the values the example gives.
+  * meaning (`Wiring`: proven code run by the evaluator, a fixed value) and the values the example gives.
   * A value it gives code that breaks a rule on its type (`always[T]`, `Made`) is one code is never given, so the
   * example is refused (`BreaksRule`): its verdict would be about an input that cannot occur.
   */

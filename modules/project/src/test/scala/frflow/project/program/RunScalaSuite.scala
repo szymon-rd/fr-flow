@@ -3,7 +3,6 @@ package frflow.project.program
 import cats.effect.IO
 import frflow.core.expr.Value
 import frflow.core.name.NodeId
-import frflow.eval.run.OnCode
 import frflow.project.Projects
 import frflow.project.port.RunCode
 import frflow.project.check.{CheckProgram, Refutations}
@@ -11,19 +10,11 @@ import frflow.proof.obligation.ObligationName
 import frflow.proof.verdict.{CheckStatus, Finding, ProverRun}
 import frflow.project.port.memory.ScriptedProver
 
-/** Running Scala before the pure phases: an example whose code throws is said so; the witnesses Rocq is given hold
-  * no races' winners; and a step its one part fixes the answer of is refuted on a case, which Rocq proving it
-  * makes a finding of the step's check.
+/** Running Scala before the pure phases: a step its one part fixes the answer of is refuted on a case, which Rocq
+  * proving it makes a finding of the step's check.
   */
 class RunScalaSuite extends munit.CatsEffectSuite:
   private val steps = Projects.elaborated(Steps.steps)
-
-  test("an example whose code throws is said to have thrown, with the code's message") {
-    val e = Projects.elaborated(Steps.broken)
-    val examples = Steps.BrokenExamples().elaborated.fold(es => fail(es.toString), identity)
-    Projects.inMemory(Map.empty).flatMap(p => Projects.analysed(p, e, examples)).map(a =>
-      assertEquals(a.computed.examples.map(_._2), List(OnCode.Threw("the service is down"))))
-  }
 
   test("a step its one part fixes the answer of only above zero is refuted below it") {
     Refutations(RunCode.inline[IO]).of(Projects.bare(steps), NodeId("nonNegative")).map(found =>

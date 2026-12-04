@@ -47,8 +47,6 @@ object ProverNames:
     val stem = n.reverse.dropWhile(_ == '_').reverse
     Prelude(stem)
 
-  /** Call `i` of plain Scala in proven code (`bookIfGranted_call_1`). */
-  def call(code: DefName, i: Int): String = s"${code.value}_call_$i"
   /** The hypothesis a statement is taken as (`h_grantWhenFree`). */
   def hypothesis(n: NodeId): String = s"h_${n.value}"
   /** What `made_<maker>` of a rule proves, taken as a hypothesis (`m_<rule>_<maker>`, or `m_<maker>` of a callee). */

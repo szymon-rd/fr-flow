@@ -15,8 +15,6 @@ object Unprovens:
     case Unproven.Kept(id)       => s"keeping $id is not proven"
     case Unproven.Implementation => "its code is not proven"
     case Unproven.RootImpl       => "the roots of the code are not proven (root_impl)"
-    case Unproven.Tests          => "its code fails a generated case"
-    case Unproven.NotTested      => Tested.NotYet
     case Unproven.Idle           => "doing nothing meets it: say what users can do"
     case Unproven.Consistency    => "its consistency is not proven"
 

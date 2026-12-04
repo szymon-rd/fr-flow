@@ -63,7 +63,7 @@ lazy val dsl = module("dsl", cats).dependsOn(core)
 /** Obligations, the generated AST and its printers, lowering, layout, reading Rocq's report, the judges. */
 lazy val proof = module("proof", cats).dependsOn(core % "compile->compile;test->test")
 
-/** The Scala meaning of terms and of plain code: the evaluator, examples, the values a call reads; the facade
+/** The Scala meaning of terms: the evaluator, examples, the values a call reads; the facade
   * `frflow.*` FrFlow's examples are written in. Its tests read core's generated terms and proof's printer. Its sbt
   * id is `evaluation`: `eval` is sbt's own command, so `sbt eval/test` would evaluate `/test` as Scala.
   */
@@ -78,9 +78,9 @@ lazy val eval = module("eval", cats)
   */
 lazy val executions = module("executions", cats).dependsOn(eval, shell % "test->test")
 
-/** Generators and what draws them, property tests of plain code against its claims, model tests of implementations,
-  * interleavings, the searches for witnesses and refutations, and the examples' runner (an sbt test framework, so
-  * `sbt test` runs a project's `FrFlowExamples`). Its tests read FrFlow's examples (examples/<name>).
+/** Generators and what draws them, the searches for witnesses and refutations, and the examples' runner (an sbt
+  * test framework, so `sbt test` runs a project's `FrFlowExamples`). Its tests read FrFlow's examples
+  * (examples/<name>).
   */
 lazy val testing = module("testing", cats, "org.scala-sbt" % "test-interface" % "1.0")
   .settings(libraryDependencies ++= lawTests :+ "org.typelevel" %% "cats-laws" % "2.13.0" % Test,
@@ -91,12 +91,12 @@ lazy val testing = module("testing", cats, "org.scala-sbt" % "test-interface" % 
 /** The developer's decisions: content, the ledger, the deciders, review, the rules of each command. */
 lazy val decision = module("decision", cats).dependsOn(core)
 
-/** The files FrFlow writes under a project's .frflow/ (the ledger, the deciders' list, checks, tests) and the snapshot
+/** The files FrFlow writes under a project's .frflow/ (the ledger, the deciders' list, checks) and the snapshot
   * the front ends read: rows of its own, and explicit codecs, each file with its version. Only the shell depends on it.
   */
 lazy val wire = module("wire", cats, circe, circeParser)
   .settings(libraryDependencies += "org.scalameta" %% "munit-scalacheck" % "1.0.0" % Test)
-  .dependsOn(proof, decision, testing)
+  .dependsOn(proof, decision, eval)
 
 /** The imperative shell (sbt id `project`, package `frflow.project`; `project` itself names sbt's own method here): the
   * algebras of the project's files, Rocq, git, the keys and the ledger's store, each with its live and in-memory

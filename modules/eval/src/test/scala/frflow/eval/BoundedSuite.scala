@@ -9,7 +9,7 @@ import frflow.core.ty.Ty
 final case class Score(count: Int) derives RocqType
 
 /** Nothing FrFlow asks to exist is of a type holding a Scala `Int` or `Long` (`Bounded`): not a rule of `always` over
-  * one (`inhabited_`), nor a Definition given plain Scala (its consistency), nor a
+  * one (`inhabited_`), nor a Declaration (its consistency), nor a
   * value over a condition (`satisfiable_`); each refused with a pointer to BigInt. A `forall` over one, with no
   * condition, is not.
   */
@@ -34,13 +34,12 @@ class BoundedSuite extends munit.FunSuite:
     assertEquals(problems(FrModel("Tallies")(positive)), Nil)
   }
 
-  test("a rule of always over one, a condition over one, and plain Scala of one are refused") {
+  test("a rule of always over one, a condition over one, and a Declaration of one are refused") {
     assertEquals(problems(FrModel("Tallies")(counted)),
       List(Problem.SaidToExist(tally, Problem.Place.Variable(NodeId("counted")))))
     assertEquals(problems(FrModel("Tallies")(conditioned)),
       List(Problem.SaidToExist(tally, Problem.Place.Variable(NodeId("conditioned")))))
-    val tested = FrModel("Tallies")(bigIsBig).defining(big.defineTested(_ => (t: Score) => t.count > 9))
-    assertEquals(problems(tested), List(Problem.SaidToExist(Ty.FnOf(List(tally), Ty.Bool),
+    assertEquals(problems(FrModel("Tallies")(bigIsBig)), List(Problem.SaidToExist(Ty.FnOf(List(tally), Ty.Bool),
       Problem.Place.Value("big"))))
   }
 

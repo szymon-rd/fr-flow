@@ -3,9 +3,9 @@ package frflow.eval.agree
 import frflow.*
 import frflow.core.analysis.Validate
 import frflow.eval.run.OnCode
+import frflow.testing.examples.{Verdict, Verdicts}
 import scala.annotation.experimental
 import scala.concurrent.duration.*
-import whole.Tested
 
 /** The code FrFlow reads from a class gives what the class gives on the JVM. `AgreeExamples` is that: each of its
   * examples a member run on drawn inputs, held on the terms compiled from the TASTy to what the class gave (the
@@ -21,7 +21,8 @@ import whole.Tested
   }
 
   test("a result the class does not give is not held: the code read is run, not taken at its word") {
-    assertEquals(Tested.onCode(AgreeSuite.Wrong()), List(OnCode.Fails, OnCode.Fails))
+    val onCode = Verdicts.of(AgreeSuite.Wrong()).map(_._2).collect { case Verdict.Ran(v) => v }
+    assertEquals(onCode, List(OnCode.Fails, OnCode.Fails))
   }
 
 @experimental object AgreeSuite:

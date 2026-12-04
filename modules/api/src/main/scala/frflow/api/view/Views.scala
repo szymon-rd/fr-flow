@@ -12,10 +12,9 @@ import frflow.decision.review.ReviewState
   */
 object Views:
   /** The counts by concept; complete when there are nodes, none is gone from the model, each is accepted with nothing
-    * of it unproven (its check, its parts, its code, its tests, its consistency), and each store's starting state is
-    * proven to meet what always holds of it. A consistency group not proven (owner §28: tested Scala alone is
-    * evidence, not proof) leaves each of its statements, and each root resting on one over a Declaration, with its
-    * consistency unproven (`ReadProof`), so it is not complete.
+    * of it unproven (its check, its parts, its code, its consistency), and each store's starting state is proven to
+    * meet what always holds of it. A consistency group not proven (owner §28) leaves each of its statements, and each
+    * root resting on one over a Declaration, with its consistency unproven (`ReadProof`), so it is not complete.
     */
   def overview(nodes: List[NodeView], whole: WholeView, gone: List[NodeId]): Overview = Overview(
     nodes.foldMap(n => Tally.one(n.review.standing.state)), nodes.foldMap(n => Tally.one(n.proof.state)),
@@ -26,7 +25,6 @@ object Views:
 
   private def pieces(c: CodeView): Tally[Piece] =
     c.shown.proven.foldMap(_ => Tally.one(Piece.Proven)) |+|
-      Option.when(c.shown.tested)(Piece.Tested).foldMap(Tally.one) |+|
       Option.when(c.shown.assumed)(Piece.Assumed).foldMap(Tally.one)
 
   /** What sits below a node in the tree: its parts, then the rules placed below it. */

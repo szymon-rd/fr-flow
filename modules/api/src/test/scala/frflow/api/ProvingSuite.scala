@@ -40,7 +40,6 @@ class ProvingSuite extends munit.CatsEffectSuite:
         case Some(CheckEvent.Done(checked, after)) =>
           assertEquals(checked.toSet, Set(nonNegative, sameAbove))
           assertEquals(after.nodes.map(_.proof.state).distinct, List(CheckState.Proven))
-          assert(after.node(sameAbove).flatMap(_.code).flatMap(_.tests).isDefined, after.node(sameAbove))
         case other => fail(s"the check did not end with its view: $other")
     }
   }

@@ -82,8 +82,6 @@ const refusals = {
   NotAProposal: r => `${r.id} is not a proposal`, NotDecided: r => `${r.id} is not decided yet`,
   AlreadyAccepted: r => `${r.id} is accepted already`, AlreadyRevisited: r => `${r.id} is to be revisited already`,
   AcceptFirst: r => `decide ${r.id} first: what rests on it is decided after it`,
-  CodeFails: r => `${r.id}'s code fails a generated case: the code, or the claim, is wrong`,
-  NotTested: r => `${r.id}'s code is not tested yet: run check`,
   Rewritten: r => `the ledger no longer holds what was committed of ${r.ids.join(", ")}`,
   NothingToRebase: () => "the ledger counts whole: there is nothing to rebase",
   NotBelow: r => `not decisions below ${r.id}: ${r.named.join(", ")}`,
@@ -94,8 +92,7 @@ const failure = j => j.refusal ? `refused: ${refusal(j.refusal)}` : j.stop ? `st
   (j.error || "failed");
 
 function mark(n) {
-  const fails = n.proof.state.type === "Failed" || n.proof.state.type === "ModelError" ||
-    (n.code && n.code.tests && n.code.tests.outcome.type === "Failed");
+  const fails = n.proof.state.type === "Failed" || n.proof.state.type === "ModelError";
   const decide = ["Proposed", "Review"].includes(n.review.standing.state.type);
   if (fails) return '<span class="mark bad">✗</span>';
   if (decide) return '<span class="mark warn">!</span>';
@@ -121,7 +118,6 @@ function warning(w) {
     ConsistencyNotProven: `consistency not proven: ${(w.statements || []).join(", ")}`,
     StartNotProven: `${w.statement}: where its store starts is not proven`,
     NotChecked: `${w.node} is not checked`,
-    TrustedUntested: `${w.node} is trusted, not tested: ${(w.operations || []).join(", ")}'s runs cannot evaluate it`,
     ScheduleUnwritten: `${w.node} reads ${(w.models || []).join(", ")}, which no program writes: it freezes the time`,
     Restates: `${w.node} restates ${w.part}: it says nothing of its own` };
   return says[w.type] || `${words(w.type)} ${esc(JSON.stringify(Object.assign({}, w, { type: undefined })))}`;
@@ -197,11 +193,7 @@ function show(id) {
     section("Part of", items(related(n, "Parent").map(esc))) +
     section("Proofs", items(n.proof.results.map(o => `${esc(o.theorem)}: ${words(o.state.type)}` +
       o.messages.map(m => `<pre>${esc(m.file)}:${m.line}: ${esc(m.text)}</pre>`).join("")))) +
-    section("Code", n.code ? items([...n.code.shown.tested.map(() => "plain Scala, tested against it"),
-      ...n.code.shown.proven.map(d => `proven: ${esc(d)}`),
-      n.code.tests ? `tested on ${n.code.tests.cases.tried} cases: ${words(n.code.tests.outcome.type)}` +
-        (n.code.tests.outcome.failure ? `<pre>${esc(JSON.stringify(n.code.tests.outcome.failure))}</pre>` : "")
-        : "not tested yet: check"]) : "") +
+    section("Code", n.code ? items(n.code.shown.proven.map(d => `proven: ${esc(d)}`)) : "") +
     '<div class="actions" id="acts"></div><div id="said"></div>';
   const acts = $("acts");
   const button = (label, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label;

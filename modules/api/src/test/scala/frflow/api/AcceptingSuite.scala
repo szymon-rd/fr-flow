@@ -3,22 +3,18 @@ package frflow.api
 import cats.effect.{IO, Resource}
 import frflow.api.fixture.{Opened, Shelf}
 import frflow.api.fixture.Opened.id
-import frflow.api.node.tests.TestOutcome
 import frflow.api.shell.Memory
 import frflow.api.view.Listed
 import frflow.core.name.RelPath
 import frflow.decision.rules.{Command, Refusal}
-import frflow.project.port.{ProjectFiles, Records}
-import frflow.testing.report.Outcome
 import frflow.wire.file.Files as Wire
 import frflow.wire.ledger.DecidersFile
-import frflow.wire.test.TestsFile
 import java.nio.file.Files
 import java.security.KeyPairGenerator
 import java.util.Base64
 
-/** What an acceptance is decided on, and what may be decided at all: an acceptance is checked and tested afresh (the
-  * records on disk are not trusted); a node shown at one version is refused once it moved; a name the key is not
+/** What an acceptance is decided on, and what may be decided at all: an acceptance is checked afresh (the records on
+  * disk are not trusted); a node shown at one version is refused once it moved; a name the key is not
   * listed under is refused first; and the first deciders' list is written from the developer's key.
   */
 class AcceptingSuite extends munit.CatsEffectSuite:
@@ -26,21 +22,6 @@ class AcceptingSuite extends munit.CatsEffectSuite:
   private val accept = Command.Accept(List(nonNegative, sameAbove), "it says what the service must do", Nil, Map.empty)
   private def one(seen: String) = Command.Accept(List(nonNegative), "it says what the service must do", Nil,
     Map(nonNegative -> seen))
-
-  test("an acceptance is tested afresh: a failing report written over as passing is not trusted") {
-    for
-      ports    <- Opened.ports()
-      careless <- Opened.over(Opened.project(Shelf.Careless.kb), ports)
-      _        <- Opened.checked(careless.proving.check(None))
-      _        <- forged(ports.files)
-      shown    <- careless.reading.view
-      out      <- careless.deciding.decide(accept, "ann")
-    yield
-      assertEquals(shown.node(nonNegative).flatMap(_.code).flatMap(_.tests).map(_.outcome), Some(TestOutcome.Passed))
-      assert(out match
-        case Left(Refusal.CodeFails(_) | Refusal.Within(_, Refusal.CodeFails(_))) => true
-        case _                                                                    => false, out)
-  }
 
   test("a node accepted at the version shown is refused once it moved since") {
     for
@@ -78,12 +59,6 @@ class AcceptingSuite extends munit.CatsEffectSuite:
       done <- api.deciding.decide(accept, "mallory")
     yield assertEquals((seen, done), (Left(Refusal.NotADecider("mallory")), Left(Refusal.NotADecider("mallory"))))
   }
-
-  private def forged(files: ProjectFiles[IO]): IO[Unit] =
-    val path = Records.path(TestsFile.format)
-    files.read(path).map(_.flatMap(Wire.read(TestsFile.format, _).toOption).getOrElse(Map.empty))
-      .map(_.view.mapValues((k, r) => (k, r.copy(outcome = Outcome.Passed))).toMap)
-      .flatMap(t => files.writeIfChanged(path, Wire.print(TestsFile.format, t))).void
 
   private val dir = ResourceFunFixture(Resource.make(IO.blocking(Files.createTempDirectory("frflow-first")))(d =>
     IO.blocking(Files.walk(d).sorted(java.util.Comparator.reverseOrder()).forEach(p => Files.delete(p)))))

@@ -5,8 +5,8 @@ import frflow.eval.term.Semantics
 import frflow.eval.run.{ExampleRun, OnCode}
 import frflow.testing.Shelf
 
-/** The examples' code as production and the examples run it, from the FrModel alone: every example checked
-  * against the code (`ExampleRun`), and a Definition's code as plain code calls it (`knowledge.code`).
+/** The examples' code as the examples run it, from the FrModel alone: every example checked against the code
+  * (`ExampleRun`).
   */
 class OnCodeSuite extends munit.FunSuite:
   private def onCode(written: FrFlowExamples): List[(String, OnCode)] =
@@ -30,14 +30,4 @@ class OnCodeSuite extends munit.FunSuite:
       example("a short book is picked", Shelf.minPages := BigInt(100)):
         Shelf.picks(List(Shelf.Book("Short", 10)), 1) is List(Shelf.Book("Short", 10))
     assertEquals(onCode(wrong).map(_._2), List(OnCode.Fails))
-  }
-
-  test("knowledge.code: a Definition's plain code over the values given, as production calls it") {
-    val picks = Shelf.kb.code(Shelf.picks)(Shelf.minPages := BigInt(100))
-    assertEquals(picks(List(Shelf.Book("Long", 300), Shelf.Book("Short", 10)), 2), List(Shelf.Book("Long", 300)))
-  }
-
-  test("knowledge.code: a value given wins, and a Definition with no meaning given none is refused") {
-    assertEquals(Shelf.kb.code(Shelf.minPages)(Shelf.minPages := BigInt(7)), BigInt(7))
-    intercept[IllegalArgumentException](Shelf.kb.code(Shelf.minPages)())
   }

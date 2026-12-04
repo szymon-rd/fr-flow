@@ -2,8 +2,7 @@ package frflow.proof.audit
 
 import frflow.core.analysis.resolution.{Resolve, Resolved}
 import frflow.core.code.Code
-import frflow.core.expr.{Expr, Exprs}
-import frflow.core.name.{DefName, ProverNames, NodeId, SymbolName, TypeName}
+import frflow.core.name.{ProverNames, NodeId, SymbolName, TypeName}
 import frflow.core.spec.{NodeKind, Range}
 import frflow.core.ty.Ty
 import frflow.core.vocab.{SymbolType, ValueKind}
@@ -11,11 +10,10 @@ import frflow.proof.layout.{Layout, NodePart}
 import frflow.proof.prover.ast.ProverModule
 
 /** An oracle of soundness, computed apart from the obligations' own selection (`Required`, `Made`, `Scope`,
-  * `Guards`, `CallingCode`), from the theory read afresh and the modules' syntax (`Assumed`).
+  * `Guards`), from the theory read afresh and the modules' syntax (`Assumed`).
   *
   * Every rule of `always[T]` some generated statement takes as a hypothesis is discharged: `made_<d>` of each proven
-  * Definition whose result holds a `T`, and `made_<code>_call_<i>` at each call `i` of code not proven that proven
-  * code hands a `T`.
+  * Definition whose result holds a `T`.
   *
   * Every stated node is asked what its place asks: with parts, `complete` (or `impl`); a claim of proven code (but
   * one saying what a Declaration is, at the bottom), `impl`.
@@ -54,13 +52,8 @@ object Completeness:
     case Range.Possible => Nil
 
   private def made(r: Resolved, rule: NodeId, ty: Ty): List[(NodeId, String, String)] =
-    val results = proven(r).flatMap((d, _) => resultOf(r, d).filter(holds(r, ty)).map(_ => d))
+    proven(r).flatMap((d, _) => resultOf(r, d).filter(holds(r, ty)).map(_ => d))
       .map(d => (rule, s"made_${d.value}", s"${d.value}'s proven code makes it"))
-    val calls = proven(r).flatMap((_, c) => c.proven.toList).distinct.flatMap(d => plainCalls(r, d).zipWithIndex
-      .collect { case (tys, i) if tys.exists(holds(r, ty)) =>
-        (rule, s"made_${ProverNames.call(d, i)}", s"${d.value} hands one to code not proven at call ${i + 1}")
-      })
-    results ++ calls
 
   /** The Definitions with proven code, and their code. */
   private def proven(r: Resolved): List[(SymbolName, Code)] = r.theory.code.attached.toList.sortBy(_._1.value)
@@ -69,19 +62,6 @@ object Completeness:
   /** What a proven Definition's value holds: a define's result. */
   private def resultOf(r: Resolved, d: SymbolName): Option[Ty] =
     r.theory.vocabulary.symbol(d).map(_.ty).collect { case SymbolType.Typed(ty) => Ty.resultOf(ty) }
-
-  /** The calls of code not proven (plain Scala) in proven code, in the order it makes them (a call's arguments'
-    * before it), through the defines it calls (each read where it is called): each call's arguments' types.
-    */
-  private def plainCalls(r: Resolved, d: DefName): List[List[Ty]] =
-    val t = r.theory
-    def plain(s: SymbolName) = t.code.attached.get(s).exists(!_.code.coded)
-    def in(e: Expr, seen: Set[DefName]): List[List[Ty]] = Exprs.children(e).flatMap(in(_, seen)) ++ (e match
-      case Expr.Apply(Expr.Sym(s, _), as, _) if plain(s) => List(as.map(Exprs.typeOf))
-      case Expr.Call(c, _, _) if !seen(c)              =>
-        t.vocabulary.define(c).toList.flatMap(x => in(x.lambda.body, seen + c))
-      case _                                           => Nil)
-    t.vocabulary.define(d).toList.flatMap(x => in(x.lambda.body, Set(d)))
 
   /** Whether a value of `x` holds a `ty`: itself, an element of a list or an option, a side, a component, a field. */
   private def holds(r: Resolved, ty: Ty)(x: Ty): Boolean =

@@ -27,7 +27,7 @@ object Warnings:
     case Warning.GovernedTwice(f, by)     =>
       s"$f is governed by ${by.mkString(" and ")}: each would review it as its own"
     case Warning.Ungoverned(f)            => s"no node governs $f: code there changes unnoticed " +
-        "(give it a home: the claim whose code it is, or a design node)"
+        "(give it a home: a design node)"
     case Warning.GovernedMissing(f, by)   => s"$by governs $f, which names no file of the project"
 
   private val proofs: PartialFunction[Warning, String] =
@@ -35,8 +35,8 @@ object Warnings:
     case Warning.ProofFileOfNoNode(f)     => s"$f is no node's proof file (renamed or removed?): it proves nothing"
     case Warning.ConsistencyNotProven(ns) => s"consistency not proven: ${ns.mkString(", ")}; the proof is red " +
         "until Rocq proves some meaning meets them all (an equation, a bound, a value, proven code, or a proof)"
-    case Warning.NotChecked(id)           => s"$id is not checked: no parts prove it, no proven code is checked " +
-        "against it, and the plain Scala it is about has no Scala value to test against"
+    case Warning.NotChecked(id)           => s"$id is not checked: no parts prove it, and no proven code is checked " +
+        "against it"
     case Warning.Restates(id, part)       => s"$id restates $part: Rocq proves them equivalent, so it says nothing " +
         "of its own"
 

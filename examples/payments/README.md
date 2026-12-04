@@ -216,8 +216,8 @@ accepted: deciding them is the developer's, with their signing key.
   own (`EagerHandler`, `HastyHandler`) where plain Scala would have them implement `PaymentHandler`.
 - **Amounts, days and offsets are plain numbers.** Only ids have types of their own; the reader does not yet read
   arithmetic on an opaque type.
-- **A class FrFlow cannot read.** `defineTested` for a structure, a class tested against the claims, is not
-  built; nor is the classes' Scala tested against the terms read from them on generated cases.
+- **A class FrFlow cannot read** cannot be given for a structure; nor is the classes' Scala tested against the
+  terms read from them on generated cases.
 - **A member no claim mentions** has its code, and nothing is proven of it.
 - **The breaking schedules are written by hand.** Rocq proves or does not; nothing searches for the schedule.
 - **One kind of event, one payment per call, a daily limit.** No refunds, no batches (the reader has no loops), no

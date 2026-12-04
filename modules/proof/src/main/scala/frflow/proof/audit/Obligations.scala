@@ -3,12 +3,12 @@ package frflow.proof.audit
 import frflow.core.analysis.outside.{Premises, Reads}
 import frflow.core.analysis.resolution.Resolved
 import frflow.core.graph.Walk
-import frflow.core.name.{ProverNames, NodeId, SymbolName}
-import frflow.core.spec.{NodeKind, Range}
+import frflow.core.name.{NodeId, SymbolName}
+import frflow.core.spec.NodeKind
 import frflow.proof.obligation.{NodeObligations, ObligationName, Required}
 import frflow.proof.obligation.ObligationName.*
 import frflow.proof.obligation.tried.Tries
-import frflow.proof.terms.{CallingCode, TermTable}
+import frflow.proof.terms.TermTable
 
 /** What Rocq is asked of each node (docs/DAG.md §3): a function of the resolved theory and of the obligations the
   * proof files prove. What is asked of the theory as a whole is `Joint`'s and `ExampleGoals`'.
@@ -36,8 +36,8 @@ object Obligations:
     // the assumptions of `always` on the values from outside (`Made.outside`)
     case Outside                    => Reads.rulesAt(r.theory, Premises.fromOutside(r.theory))
         .filter(a => r.theory.node(a).exists(_.statement.kind == NodeKind.Assumption))
-    // the maker's inputs (`Made.of`), or the calling code's (`Made.atCalls`)
-    case Made(maker)                => made(r, maker)
+    // the maker's inputs (`Made.of`, `Making.ofDefine`)
+    case Made(maker)                => Reads.coverTaken(r.theory, SymbolName(maker))
     // none: a try; a witness; an example
     case Tried(_) | Inhabited(_) | Consistent(_) | Satisfiable(_, _) | Example(_, _) | ExampleOpposite(_, _) => Nil
   ).filterNot(_ == n)
@@ -45,18 +45,3 @@ object Obligations:
   /** The rules on the values provided where the code of `ns` runs, which each of their claims mentions. */
   private def provided(r: Resolved, ns: List[NodeId]): List[NodeId] =
     Reads.rulesAt(r.theory, ns.flatMap(Reads.provided(r.theory, _)).map(_._2))
-
-  /** `made_<maker>`: a define's inputs (`Making.ofDefine`); `made_<code>_call_<i>`: the calling code's inputs, and
-    * every value rule on what it binds.
-    */
-  private def made(r: Resolved, maker: String): List[NodeId] =
-    val t = r.theory
-    val calling = if maker.contains("_call_") then CallingCode.of(t).find(c =>
-      c.calls.indices.exists(ProverNames.call(c.code, _) == maker)) else None
-    calling.fold(Reads.coverTaken(t, SymbolName(maker))) { c =>
-      val values = t.nodes.map(_.node).filter(x => x.statement.rule && x.statement.range.exists {
-        case Range.Made(_) => true
-        case _             => false
-      }).map(_.id)
-      Reads.coverTaken(t, c.definition) ++ values
-    }

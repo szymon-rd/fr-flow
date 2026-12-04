@@ -48,8 +48,8 @@ object Consistency:
   }
 
   /** What a statement leaves open: the Declarations it mentions, and the Definitions no proof or fixed value gives
-    * a meaning (plain Scala, tested; or none), its own and those the proven code standing in it leaves open, through
-    * the proven code that code calls.
+    * a meaning, its own and those the proven code standing in it leaves open, through the proven code that code
+    * calls.
     */
   def open(t: Theory, id: NodeId): List[SymbolName] =
     Callees.reaching(t, Constrained.of(t, id)).filter(isOpen(t, _))
@@ -143,7 +143,7 @@ object Consistency:
 
   /** The group solved in substitution order (R14.6): an equation or bound whose other side mentions no value still
     * open witnesses its value, which then stands for itself in the rest; repeated until none is left to solve. What
-    * no equation reaches (a cycle, or nothing said) is tested Scala's evidence, or missing. In solving order.
+    * no equation reaches (a cycle, or nothing said) is missing. In solving order.
     */
   private def witnesses(t: Theory, ids: List[NodeId], opens: List[SymbolName]): List[Witness] =
     def solve(left: List[SymbolName], solved: List[Witness]): List[Witness] =
@@ -151,11 +151,8 @@ object Consistency:
       left.iterator.flatMap(s => ids.iterator.flatMap(id => t.node(id).flatMap(_.statement.said)
         .flatMap(f => equations.defining(id, f.value, s)))).nextOption() match
         case Some(w) => solve(left.filterNot(_ == w.meaningOf), solved :+ w)
-        case None    => solved ++ left.map(s => if tested(t, s) then Witness.Tested(s) else Witness.Missing(s))
+        case None    => solved ++ left.map(Witness.Missing(_))
     solve(opens, Nil)
-
-  private def tested(t: Theory, s: SymbolName): Boolean =
-    t.code.attached.get(s).exists(_.code.scala.nonEmpty)
 
   /** `∃ xs, A`: the `i`-th condition of `n`'s claim with the variables above it, written as the claim is, each
     * variable with what always holds of it, as the claim's own (`Guards`): a value code can make.

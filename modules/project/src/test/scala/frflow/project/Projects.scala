@@ -12,8 +12,7 @@ import frflow.project.port.memory.{MemoryFiles, MemoryGit, MemoryKeys, MemoryLed
 import frflow.project.port.{RocqLibrary, RunCode}
 import frflow.project.program.{Analyse, Ports, Project}
 import frflow.proof.reading.ProofFile
-import frflow.testing.Settings
-import frflow.testing.report.Seed
+import frflow.testing.derive.{Seed, Settings}
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import scala.jdk.OptionConverters.*
@@ -22,8 +21,8 @@ import scala.jdk.OptionConverters.*
   * ledger, git, a key made for the run), and its analysis as `Analyse` makes it.
   */
 object Projects:
-  /** Fewer cases than the default, so the suites stay quick; the seed is today's. */
-  val settings: Settings = Settings(200, Seed(1))
+  /** The seed is today's. */
+  val settings: Settings = Settings(Seed(1))
   val sources: RelPath = RelPath.fromIdentifiers("src", "main")
   /** FrFlow's Rocq library as the suites name it: no Rocq runs on it in a unit suite. */
   val library: RocqLibrary = RocqLibrary(Path.of("rocq"), "the library under test")

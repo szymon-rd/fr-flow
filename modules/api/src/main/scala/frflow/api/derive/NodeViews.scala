@@ -3,7 +3,7 @@ package frflow.api.derive
 import frflow.api.node.*
 import frflow.core.analysis.outside.Reads
 import frflow.core.analysis.resolution.{Constrained, Resolve}
-import frflow.core.checking.Shown
+import frflow.core.analysis.Shown
 import frflow.core.name.NodeId
 import frflow.core.spec.{Node, NodeKind, Statement}
 import frflow.decision.content.FieldValue
@@ -51,7 +51,7 @@ private[api] final class NodeViews(a: Analysis):
 
   def code(id: NodeId): Option[CodeView] =
     val coded = Constrained.of(r.theory, id).exists(r.theory.code.attached.contains)
-    Option.when(coded)(CodeView(Shown.of(r.theory, id), a.tested(id).map(Tests.of)))
+    Option.when(coded)(CodeView(Shown.of(r.theory, id)))
 
   def review(id: NodeId): ReviewView =
     val subject = a.subjects.get(id)

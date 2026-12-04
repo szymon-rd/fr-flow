@@ -35,9 +35,15 @@ class ReadingSuite extends munit.CatsEffectSuite:
       assertEquals((n.place(Relation.Parent), n.place.root), (List(nonNegative), false))
       assertEquals(v.node(nonNegative).map(_.place(Relation.Part)), Some(List(sameAbove)))
       assertEquals((n.proof.state, n.proof.results, n.proof.authored), (CheckState.Unchecked, Nil, false))
-      assert(n.code.exists(c => c.shown.tested && c.tests.isEmpty), n.code)
+      assertEquals(n.code.map(_.shown.proven), Some(Nil))
       assertEquals((n.review.standing.state, n.review.decisions.binding, n.review.moves.above),
         (ReviewState.Proposed, None, Nil))
+    }
+  }
+
+  test("a node of a Definition with proven code names the define proven against it") {
+    Opened.api(Opened.project(Shelf.Coded.kb)).flatMap(_.reading.view).map { v =>
+      assert(v.node(sameAbove).flatMap(_.code).exists(_.shown.proven.nonEmpty), v.node(sameAbove))
     }
   }
 

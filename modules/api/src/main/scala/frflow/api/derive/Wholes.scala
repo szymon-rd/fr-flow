@@ -3,7 +3,7 @@ package frflow.api.derive
 import frflow.api.node.proving.{ObligationState, ObligationView}
 import frflow.api.view.Warning
 import frflow.api.view.whole.*
-import frflow.core.consistency.{Consistency, Group, Standing, Vacuity}
+import frflow.core.consistency.{Consistency, Group, Vacuity}
 import frflow.proof.prover.lower.LowerObligation
 import frflow.project.pipeline.Analysis
 import frflow.proof.obligation.ObligationName
@@ -28,16 +28,14 @@ private[api] object Wholes:
     val (ids, ws) = g match
       case Group.Sharing(ids, _, _, ws, _) => ids -> ws
       case Group.Premises(ids, _, ws)      => ids -> ws
-    GroupView(ids, ws, standing(g.standing, c.state), c)
+    GroupView(ids, ws, standing(c.state), c)
 
   /** `status` says it of each group the prover has not checked witnesses for. */
   def warnings(w: WholeView): List[Warning] =
     w.groups.filter(_.status != GroupStatus.Proven).map(g => Warning.ConsistencyNotProven(g.statements))
 
-  private def standing(s: Standing, rocq: ObligationState): GroupStatus = (s, rocq) match
-    case (_, ObligationState.Proven) => GroupStatus.Proven
-    case (Standing.Evidence(ts), _)  => GroupStatus.Evidence(ts)
-    case _                           => GroupStatus.NotProven
+  private def standing(rocq: ObligationState): GroupStatus =
+    if rocq == ObligationState.Proven then GroupStatus.Proven else GroupStatus.NotProven
 
   private def possible(v: Vacuity): ObligationName = v match
     case Vacuity.Inhabited(n, _)      => ObligationName.Inhabited(n)

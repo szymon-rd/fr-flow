@@ -4,7 +4,7 @@ import cats.data.NonEmptyList
 import cats.{Monad, StackSafeMonad}
 import frflow.core.ty.Ty
 
-/** How to make values of `A` for the tests: data, interpreted by `testing.Draw` with a seed. A monad, its laws
+/** How to make values of `A` for the searches: data, interpreted by `testing.Draw` with a seed. A monad, its laws
   * checked on what `Draw` makes for fixed seeds; `Described` changes what it says, not what it makes.
   */
 enum Gen[A]:

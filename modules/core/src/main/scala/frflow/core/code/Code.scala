@@ -42,16 +42,15 @@ enum Evaluated:
 
 /** What gives a Definition its meaning (owner §15): proven code (a define), a member of a class whose code is
   * read (`Computed`: what the method of that code computes, in every statement asked of the code; `evaluated` is
-  * what evaluates it in Scala), plain Scala tested by properties, a value fixed in the
-  * model, a value provided where the code runs (bound by examples, drawn by tests, passed in production), an
-  * execution of code read from its TASTy as trees (`Executing`: every statement about it is stated of an
-  * execution of that code, and Rocq says what that is), or what holds of every call of a member made among other
-  * calls (`Among`: the member's word, and the words of the members a call of which is one of its steps).
+  * what evaluates it in Scala), a value fixed in the model, a value provided where the code runs (bound by
+  * examples, passed in production), an execution of code read from its TASTy as trees (`Executing`: every
+  * statement about it is stated of an execution of that code, and Rocq says what that is), or what holds of every
+  * call of a member made among other calls (`Among`: the member's word, and the words of the members a call of
+  * which is one of its steps).
   */
 enum Code:
   case Proven(define: DefName)
   case Computed(method: Method, units: List[ReadUnit], evaluated: Evaluated)
-  case Tested(runs: ScalaCode, calls: List[SymbolName])
   case Valued(value: Value)
   case Provided
   case Executing(units: List[ReadUnit])
@@ -70,8 +69,3 @@ enum Code:
 
   /** Whether proven code says what it gives: a define, or the code read alone. */
   def coded: Boolean = proven.nonEmpty || codeAlone
-
-  /** The Scala code it runs, if any. */
-  def scala: Option[ScalaCode] = this match
-    case Tested(r, _) => Some(r)
-    case _            => None

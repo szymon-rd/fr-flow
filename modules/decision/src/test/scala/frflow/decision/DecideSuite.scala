@@ -3,7 +3,7 @@ package frflow.decision
 import frflow.core.name.NodeId
 import frflow.decision.content.{Chain, Content}
 import frflow.decision.ledger.{Action, Authorship, Bound, Decider, Deciders, Decision, Ledger, Reason, Seal}
-import frflow.decision.review.{Cause, Reading, ReviewState, Subjects, Unproven}
+import frflow.decision.review.{Reading, ReviewState, Subjects}
 import frflow.decision.rules.{Command, Decide, Refusal}
 import Shelf.*
 
@@ -68,16 +68,6 @@ class DecideSuite extends munit.FunSuite:
     assertEquals(decide(premise, Ledger.empty, accept("R")), Left(AcceptFirst(id("D"))))
     val c = Subjects(List(r, a, node("C", "Each shelf is labelled.", List("R", "A"), Nil)))
     assertEquals(decide(c, right(decide(c, Ledger.empty, accept("R"))), accept("C")), Left(AcceptFirst(id("A"))))
-  }
-
-  test("a node whose code fails a generated case is not accepted, with the reason; it may be rejected") {
-    val failing = replacing(shelf, r.copy(proof = unproven(List(Unproven.Tests))))
-    assertEquals(decide(failing, Ledger.empty, accept("R")), Left(CodeFails(id("R"))))
-    assert(decide(failing, Ledger.empty, Command.Reject(id("R"), "it refuses free rooms", None)).isRight)
-    // decided, then its claim changed while its code did not: refused the same; the claim is what moved
-    val restated = replacing(shelf, movedR.copy(proof = unproven(List(Unproven.Tests))))
-    assertEquals(decide(restated, accepted, accept("R")), Left(CodeFails(id("R"))))
-    assert(Cause.movedUnderCode(Reading(restated, accepted).causes(id("R"))))
   }
 
   test("an accepted node is accepted again over a rival still standing, which it rejects") {

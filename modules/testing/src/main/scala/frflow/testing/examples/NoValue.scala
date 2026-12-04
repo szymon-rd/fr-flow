@@ -1,4 +1,4 @@
-package frflow.testing
+package frflow.testing.examples
 
 import frflow.core.analysis.resolution.Constrained
 import frflow.core.code.Code

@@ -9,9 +9,8 @@ import frflow.eval.term.Semantics
 import frflow.project.pipeline.Computed
 import frflow.project.port.RunCode
 import frflow.proof.obligation.Constant
-import frflow.testing.derive.Derive
+import frflow.testing.derive.{Derive, Settings}
 import frflow.testing.search.Witnesses
-import frflow.testing.Settings
 
 /** Running Scala before the pure phases (the developer's code runs, through `RunCode`): each example against the
   * code (a throw said as one), and the search for the witnesses of what must be shown possible (owner §18), from the

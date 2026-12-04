@@ -7,7 +7,7 @@ description: >-
   examples, answering the developer's requests, proving a step, or giving code its meaning; or when the work touches
   `Node.claim`, `Node.assumption`, `Node.design`, `Declaration`, `Definition`, `define`, `stated`, `lifted`,
   `FrSpec`, `contractOf`, `forall`, `exists`, `always`, `FrModel`, `FrFlowExamples`, `.refines`, `.assuming`,
-  `.replaces`, `.define`, `.defineTested`, `.defineValue`, `.provided`, `.defining`, `withGenerator`, `.holding`,
+  `.replaces`, `.define`, `.defineValue`, `.provided`, `.defining`, `withGenerator`, `.holding`,
   `.current`, `.in`, `.after`, `.result`, `.following`, `.again`, `.andThen`, `.changesNothing`, `.unchangedBy`,
   `.isIdempotent`, `.steps` or `.amongOthers`.
 ---
@@ -70,12 +70,10 @@ requests. Do not add it to a project whose developer set it up without the layer
 8. **What comes from outside has a type of its own**, and what is trusted of it is an assumption of `always` on that
    type. Never state an assumption about a function's inputs.
 9. **Offer real alternatives**: the second `.replaces` the first; say the trade-off in your `answer`.
-10. **Never weaken a node to make a proof or a test go through.** A false step means a part is wrong or missing; a
-    failing generated case means the code is wrong, or the claim as decided is. If the idea or a decided node is
-    wrong, say so.
+10. **Never weaken a node to make a proof go through.** A false step means a part is wrong or missing. If the
+    idea or a decided node is wrong, say so.
 11. **Never edit generated Rocq** (`rocq/FrFlowGen/`). Rocq you write goes only in `rocq/Proofs/<Model>/`.
-12. **Every source file is governed by one node**: the claim whose code it is, or a design node (production wiring,
-    the call to `knowledge.code` or `knowledge.running`, goes in one).
+12. **Every source file is governed by one node**: a design node (production wiring goes in one).
 13. **Say what is not modelled** (in the README, and in your `answer`), and name the waiting nodes that are
     mechanical.
 14. **Names.** A node's id is its `val`'s name, as are a Declaration's and a Definition's; ids are unique and
@@ -124,15 +122,15 @@ Three kinds of nodes, two kinds of values, two quantifiers (the owner's decision
 contract, invariant, model or definition node, no boundary, no program type, no state model. Never work around
 them.
 
-- **Nodes.** `Node.claim(statement)(formula)`: proven from its parts or of the proven code it mentions, tested where
-  that code is plain Scala. `Node.assumption(statement)(formula)`: trusted, decided by the developer: an outside
+- **Nodes.** `Node.claim(statement)(formula)`: proven from its parts or of the proven code it mentions.
+  `Node.assumption(statement)(formula)`: trusted, decided by the developer: an outside
   system's promise, what values from outside meet (`always[T]`).
   `Node.design(statement)(files*)`: a decision about code no proof covers.
 - **Values.** `Declaration[A](means)`: a word of the model, of any type, what statements speak of and code calls.
   A Definition is a Declaration with a meaning; list it in the `FrModel` beside the nodes
   (`FrModel("Rooms")(bookWhenFree, …, bookings.define(lifted[StoredBookings]))`). A word gets one, once:
   `d.define(code)` or `d.define { (a, b) => … }` (a `define`, lifted code, a class read for a structure: proven),
-  `d.defineTested(env => …)` (plain Scala, tested), `d.defineValue(v)`, `d.provided`. `define { … }` is a Definition
+  `d.defineValue(v)`, `d.provided`. `define { … }` is a Definition
   declared and defined at once, named as its val; it needs no listing. A word the model gives no meaning is known
   by the statements about it: if code calls it, it is a function from outside (say what is assumed of it).
   Type what calls a word by `Declaration`; never write `Definition[A]("…")` or `implement…`, which no longer
@@ -142,7 +140,7 @@ them.
 - **Quantifiers.** `forall(x => …)`: every possible value. `exists(x => …)`: some value (Rocq's `exists`; write it
   rather than `!forall(x => !…)`). `always[T](x => …)`: every value of `T` that can be made:
   a hypothesis in Rocq of every statement about such values, met wherever covered code makes one (`made_`), and the
-  tests draw only values meeting it. An `always` is a node's whole formula; a claim of
+  searches draw only values meeting it. An `always` is a node's whole formula; a claim of
   one placed with `.refines` is a rule below the statement it serves, no part of its step.
 - **Structures.** A value with members (a service, a store) is a trait of the developer's and a
   `Declaration[Trait]("…")` typed by its members: `bookings.book(request).result` is what a call gives,
@@ -226,7 +224,6 @@ error.
   folds `map`, `filter`, `filterNot`, `contains`, `isEmpty`, `toList`), maps (`get`,
   `getOrElse`, `updated`), sets (`contains`, `union`), and `BigInt` arithmetic and comparisons. Maps and sets are
   not iterated.
-- **In plain Scala** (implementations, wiring, tests): `d.fn(env)` runs a define, `env(d)` reads a word's value.
 
 ## Services with state
 
@@ -236,13 +233,12 @@ class. `examples/links` is one service; `examples/payments` one made of several 
 
 - **An outside system known only by its promises** is a structure given no class (`pricing.provided`), its promises
   assumptions on its members.
-- **Production** calls the classes themselves, and plain code with `knowledge.code(d)(bindings*)`; nothing checks a
+- **Production** calls the classes themselves; nothing checks a
   call there. Wire it in a file a design node governs.
 
 ## Terms or plain Scala
 
-Write terms where the code is small and worth proving (a decision rule); write plain Scala for the
-lowest-level code (a lookup through an index, a parser, SQL), and give it with `defineTested`.
+Write terms where the code is small and worth proving (a decision rule).
 
 Code that keeps state (a service) is proven as the Scala it is, written as a structure (below). Every type of a
 value in it has an `FrSpec`: `derives FrSpec`, or `given FrSpec[T] = FrSpec.derived[T].where(v => …)` with its
@@ -278,21 +274,6 @@ its holder's holder, so give the one between a member for what the claim needs. 
 reading takes for granted as design nodes (each member of a store that changes it is one transaction). Bind a value
 whose type has a contract last in a `forall`.
 
-Plain Scala given with `defineTested`, each listed in the model:
-
-```scala
-admit.defineTested(env => SessionStore(env(grants), env(sessions)).decide)
-```
-
-The test's property is the claim's own formula; its cases are drawn from the generators given for the types
-(`.withGenerator(gen.describedAs("…"))`), each meeting the rules on its type, seeded with the examples. Never write a
-property by hand, and never weaken a claim or an example to make a test pass.
-
-- **A failing case** names the inputs, the seed, the case and its size: reproduce it as an example, fix the code, and
-  run `check` again.
-- **A generator** for a type says what values can occur (a table: one row per key); say in its description what it
-  leaves out. `check` notes a generator that never makes the examples' values.
-
 ## What check reports, and what to do
 
 A try is `shown` (Rocq proved it) or `not shown`. Never write that Rocq shows a part needed unless it does.
@@ -308,7 +289,6 @@ A try is `shown` (Rocq proved it) or `not shown`. Never write that Rocq shows a 
 | `impl` open | the code does not provably meet the claim | Fix the code, or prove `impl` by hand. |
 | `made_` open; "keeping R is not proven" | a rule is not met by what the code makes | Fix the code or the rule; a statement taking an open rule stays open. |
 | consistency not proven | no meaning is shown for a group | Add an equation or bound a witness comes from, or prove `consistent_<i>` by hand. |
-| fails a generated case | tested code does not meet its claim | Add the case as an example; fix the code. |
 | `PremiseMissing`, `PremiseNotNeeded` | the `.assuming` list differs from what the check rests on | List what it names, or drop what it does not. |
 | an example fails (`x`: the code does not hold it, or the claims contradict it) | the code or the claim is wrong | Fix the code or the claim before any proof; never the example to make it pass. |
 | an example not decided by the claims (`o`) | FrFlow's automation did not decide it within its budget | Nothing to fix: leave the example as it is; prove `example_<set>_<i>` in `Whole.v` only if the developer asks. |

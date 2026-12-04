@@ -1,7 +1,6 @@
 package frflow.api.node
 
-import frflow.api.node.tests.TestView
-import frflow.core.checking.Shown
+import frflow.core.analysis.Shown
 
-/** How a node's code is shown to meet it, piece by piece (`Shown`), and what testing found while current. */
-final case class CodeView(shown: Shown, tests: Option[TestView])
+/** How a node's code is shown to meet it, piece by piece (`Shown`). */
+final case class CodeView(shown: Shown)

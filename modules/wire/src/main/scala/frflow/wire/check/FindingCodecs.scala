@@ -7,7 +7,7 @@ import frflow.proof.reading.{Diagnostic, NotAllowed}
 import frflow.proof.verdict.Finding
 import frflow.wire.check.ObligationNames.given
 import frflow.wire.file.Tagged
-import frflow.wire.test.ValueCodecs.given
+import frflow.wire.check.ValueCodecs.given
 import io.circe.syntax.*
 import io.circe.{Decoder, Encoder, HCursor, Json}
 

@@ -1,7 +1,7 @@
 package frflow.cli.text
 
 import frflow.api.view.whole.*
-import frflow.cli.say.{Findings, Tested, Values}
+import frflow.cli.say.{Findings, OnCodes, Values}
 import frflow.cli.term.{Marks, Style}
 import frflow.core.consistency.{Vacuity, Witness}
 import frflow.eval.run.OnCode
@@ -20,7 +20,6 @@ object WholeText:
   private def group(g: GroupView, st: Style, full: Boolean): List[String] =
     val status = g.status match
       case GroupStatus.Proven       => st.green("proven")
-      case GroupStatus.Evidence(ts) => st.yellow(s"evidence only: ${ts.map(_.value).mkString(", ")} tested, not proven")
       case GroupStatus.NotProven    => st.red("consistency not proven")
     s"${g.statements.mkString(", ")}: $status" :: (g.witnesses.map(w => s"  ${witness(w)}") ++
       (if g.status == GroupStatus.Proven && !full then Nil else Findings.messages(g.check.messages, full)))
@@ -28,7 +27,6 @@ object WholeText:
   private def witness(w: Witness): String = w match
     case Witness.Equation(s, from, _) => s"${s.value}: as $from defines it"
     case Witness.Bound(s, from, _)    => s"${s.value}: at the bound $from sets"
-    case Witness.Tested(s)            => s"${s.value}: its tested Scala (evidence, not proof)"
     case Witness.Missing(s)           => s"${s.value}: no witness (prove the group consistent in a proof file)"
     case Witness.Empty(s)             => s"${s.value}: the empty list"
 
@@ -48,7 +46,7 @@ object WholeText:
       case c @ OnClaims.Rocq(_, _) if c.contradicted => "Rocq: the claims contradict it"
       case OnClaims.Rocq(c, _)                       => s"Rocq: ${Findings.obligation(c.state)}" +
           (if ExampleView.shown(c.state) then "" else ", not decided by the claims")
-    val code = if e.onCode == OnCode.Holds then "" else s"; ${Tested.onCode(e.onCode)}"
+    val code = if e.onCode == OnCode.Holds then "" else s"; ${OnCodes.text(e.onCode)}"
     e.outcome match
       case ExampleOutcome.Passes    => s"${Marks.proven(st)} ${e.name}  ${st.dim(rocq)}$code"
       case ExampleOutcome.Undecided => s"${Marks.open(st)} ${e.name}  ${st.dim(rocq)}$code"

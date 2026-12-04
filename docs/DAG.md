@@ -21,8 +21,8 @@ and in them.
 4. **Domain-driven.** The roots speak in the most general terms; nodes below introduce the domain's concepts as they
    are needed. Each value has one meaning, written in words (`means`), and is given its meaning once.
 5. **Proofs are central.** Every step is a Rocq theorem; the code at the leaves is proven where it is written in the
-   DSL, and tested where it is plain Scala; what is trusted is a named, visible list of assumptions. Nothing is
-   checked when the code runs (§2): FrFlow is for testing before production and strict static guarantees.
+   DSL; what is trusted is a named, visible list of assumptions. Nothing is
+   checked when the code runs (§2): FrFlow is for strict static guarantees before production.
    A departure: a class of plain Scala (`lifted[Class]`) is proven too, as the terms compiled from it
    ([LIFTED.md](LIFTED.md) says what holds the Scala to those terms). It adds no concept: the class is a
    Definition, and a type's contract (`FrSpec`) is an `always[T]` a node states. With it, a method that changes a structure is read as a function of the
@@ -40,8 +40,8 @@ and in them.
 
 Three kinds of nodes, two kinds of values, two quantifiers (§15); nothing else, under any name.
 
-- **Nodes.** `Node.claim(statement)(formula)`: proven from its parts or of the code it mentions, or tested where the
-  code is plain Scala. `Node.assumption(statement)(formula)`: trusted, the developer's decision: an outside system's
+- **Nodes.** `Node.claim(statement)(formula)`: proven from its parts or of the code it mentions.
+  `Node.assumption(statement)(formula)`: trusted, the developer's decision: an outside system's
   promise, what values from outside meet. `Node.design(statement)(files*)`: a decision
   about code no proof covers.
 - **Values.** `Declaration[A](means)`: a word, of any type, what statements speak of and code calls. A
@@ -61,21 +61,17 @@ Three kinds of nodes, two kinds of values, two quantifiers (§15); nothing else,
 
 - A domain type is a case class or an enum deriving `RocqType`: a `Record` or an `Inductive` in Rocq. One deriving
   `FrSpec` instead is the same, with a contract a node may state, and can be a value of a class that is compiled.
-- A word gets its meaning once: from a Definition of it listed in the FrModel (`d.define`, `d.defineTested`,
+- A word gets its meaning once: from a Definition of it listed in the FrModel (`d.define`,
   `d.defineValue`, `d.provided`), or on the spot (`define`).
   `check` refuses one defined twice, and code that reaches a word only statements read.
 - Names come from the `val`s: a node's id is its val's name, a Definition's and a Declaration's too. Renaming a val
   renames the node: a new node to decide (`.replaces(old)` links them).
 
-## 1b. Proven, tested, assumed
+## 1b. Proven, assumed
 
 - **Proven**: a `define`, or a class read for a structure, of which the prover proves the claims
   mentioning it.
-- **Tested**: plain Scala, tested against the claims mentioning it on generated cases (each argument drawn meeting
-  the rules on its type).
-- **Assumed**: what an assumption says, trusted; plain Scala an assumption is about is tested against it.
-
-What proven code hands to plain Scala meets the rules on its type (`made_<code>_call_<i>`, §37): a proof only.
+- **Assumed**: what an assumption says, trusted.
 
 ## 2. Nodes
 
@@ -85,13 +81,10 @@ What proven code hands to plain Scala meets the rules on its type (`made_<code>_
 - A claim mentioning proven code is proven of the code (`impl`), its parts or the claims about what the code calls
   as hypotheses. A claim at the bottom mentioning a Declaration says what the Declaration is: it is never asked
   `impl`, and the proven code stands in it in its consistency group (§3a).
-- A claim mentioning plain Scala is tested against it: read as a call where it applies the Definition to exactly its
-  leading `forall` variables, the whole formula evaluated otherwise; one with no Scala value is not checked, and
-  `status` warns when nothing else checks it.
 - An assumption is trusted, and listed by every check resting on it (`.assuming`), which FrFlow derives and checks:
   a missing premise or one not needed is refused.
-- A design node governs files; a change to them brings it back. Every source file is governed by one node (an
-  implementation, or a design).
+- A design node governs files; a change to them brings it back. Every source file is governed by one node (a
+  design).
 - At least one root, never an assumption; no cycle over parts and premises; edges inside the model.
 
 ## 3. Rocq obligations
@@ -106,14 +99,13 @@ developers' proofs under `rocq/Proofs/<Model>/`.
 | `impl` | a claim mentioning proven code |
 | `root_impl` | the roots, of the code, through the claims saying what each Declaration is |
 | `made_<maker>` | each proven define making a value an `always[T]` is about |
-| `made_<code>_call_<i>` | each call from proven code to plain Scala, of the arguments' rules |
 | `outside` | a claim of `always[T]` whose `T`s come from outside |
 | `consistent_<i>`, `inhabited_<node>`, `satisfiable_<i>_<node>` | §3a |
 | `example_<set>_<i>` | §3b |
 
 The tries (`vacuous`, `restates`, `clash`, `unsat`, `idle`) are refuters, reported as shown or not shown. A
 step refuted carries the case Rocq confirms. A rule is kept only as every rule its obligations take is: a statement is
-open while a rule it takes is open, for any reason (its `made_`, its tests, nothing meeting it).
+open while a rule it takes is open, for any reason (its `made_`, nothing meeting it).
 
 ## 3a. Consistency and vacuity
 
@@ -121,8 +113,7 @@ open while a rule it takes is open, for any reason (its `made_`, its tests, noth
   open value, each `consistent_<i>`: some meaning of every open value makes them all hold. Witnesses are derived where
   possible (an equation, a bound, a fixed value, proven code, solved in order); a group FrFlow cannot witness is
   proven by hand (§39). A group not proven is a failure, not a warning: the whole model's proof is red, and so is
-  every statement proven from parts over a Declaration while a group below it is not proven. Tested Scala alone is
-  evidence, not proof.
+  every statement proven from parts over a Declaration while a group below it is not proven.
 - **Vacuity**: positive statements guard against a model that says nothing (a root stated as *exactly*), and two
   small proofs: `inhabited_<node>`, some value meets an `always` (with every other `always` on its type), and
   `satisfiable_<i>_<node>`, each condition `A` of `A implies B` can hold. Witnesses come from the generators or a
@@ -143,8 +134,8 @@ An export for tools, in decision order; FrFlow never reads it back.
 - `place`: `parents`, `parts`, `assumes`, `relies` (the claims about what its code calls), `keptBy` (the programs
   keeping a rule).
 - `check`: `status`, `holds`, and its `obligations`, each with its name, status and Rocq's detail.
-- `body`: for a claim or an assumption (`stated`), how it is checked, the call it reads as, its code and its tests
-  (cases, against what, seed); for a design, the files it `governs`.
+- `body`: for a claim or an assumption (`stated`), how it is checked, the call it reads as, and its code;
+  for a design, the files it `governs`.
 - Top level: `kb`, `roots`, `trusted` (what the roots rest on), the vocabulary (each value and what it means),
   `consistency` (each group: its statements, open and provided values, status), and the examples as checked.
 
@@ -170,8 +161,8 @@ A node's content is its fields as decided: `kind`, `parents`, `parts` (a claim's
   passing. The mechanical batch is one decision (`confirm`).
 - **Order.** A node waits for the first node it rests on that is not accepted: a parent, a premise, a value it uses.
 - **Alternatives** are `replaces`; accepting one rejects the other.
-- **Refused**: a decision on a node that moved since the developer saw it, a reason of fewer than three words, code
-  failing a generated case or not tested since it moved, a decider not listed, a ledger whose committed history was
+- **Refused**: a decision on a node that moved since the developer saw it, a reason of fewer than three words,
+  a decider not listed, a ledger whose committed history was
   rewritten.
 - **Who decides** (§2): `.frflow/deciders`, committed and signed by a listed key, names the keys whose decisions
   count. The ledger holds, per node, its decisions in order, each with the content it binds, the reason, the

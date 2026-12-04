@@ -2,7 +2,6 @@ package frflow.core.analysis
 
 import frflow.core.analysis.Problem
 import frflow.core.analysis.resolution.Constrained
-import frflow.core.code.Code
 import frflow.core.expr.{Expr, Exprs, Iteration, PrimOp, Quantifier}
 import frflow.core.name.TypeName
 import frflow.core.spec.Range
@@ -14,9 +13,8 @@ import frflow.core.vocab.SymbolType
   * has no arithmetic on them), and nothing may be said to exist of a type that holds one, since Rocq could find one
   * Scala cannot hold. Said to exist, by the statement or by what FrFlow asks of it: a `forall` or an `always` under a
   * negation, on the left of `implies` or in a condition (where it reads as an `∃`), one over a condition
-  * (`satisfiable_` asks that it can hold), a rule of `always` (`inhabited_` asks a value meeting it), a Declaration,
-  * and a Definition the prover has no meaning for (plain Scala, known by its statements: consistency asks the prover
-  * for a meaning of its type).
+  * (`satisfiable_` asks that it can hold), a rule of `always` (`inhabited_` asks a value meeting it), and a
+  * Declaration (known by its statements: consistency asks the prover for a meaning of its type).
   */
 object Bounded:
   def problems(t: Theory): List[Problem] = (said(t) ++ rules(t) ++ declared(t)).distinct
@@ -44,11 +42,9 @@ object Bounded:
     case _                              => Nil
   })
 
-  /** A Declaration, or a Definition given plain Scala (Rocq is given no meaning of it), of a type holding one. */
-  private def declared(t: Theory): List[Problem] = t.vocabulary.symbols.filter(s =>
-    Constrained.isDeclaration(t, s.name) || t.code.attached.get(s.name).exists(_.code match
-      case Code.Tested(_, _) => true
-      case _                 => false)).flatMap(s => s.ty match
+  /** A Declaration (Rocq is given no meaning of it) of a type holding one. */
+  private def declared(t: Theory): List[Problem] =
+    t.vocabulary.symbols.filter(s => Constrained.isDeclaration(t, s.name)).flatMap(s => s.ty match
       case SymbolType.Typed(ty) if holds(t, ty) => List(Problem.SaidToExist(ty, Problem.Place.Value(s.name.value)))
       case _                                    => Nil)
 

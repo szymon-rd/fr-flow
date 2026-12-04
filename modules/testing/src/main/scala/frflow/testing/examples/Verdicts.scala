@@ -4,7 +4,6 @@ import frflow.dsl.example.FrFlowExamples
 import frflow.eval.term.Semantics
 import frflow.core.Theory
 import frflow.eval.run.{ExampleRun, OnCode}
-import frflow.testing.NoValue
 import scala.util.Try
 
 /** Each example of a class, in the order written, checked against the code of the FrModel it is about. */

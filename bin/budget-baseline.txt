@@ -24,15 +24,5 @@ params modules/proof/src/main/scala/frflow/proof/prover/term/Printed.scala stand
 params modules/proof/src/main/scala/frflow/proof/prover/term/ProverTerm.scala foldEither
 params modules/proof/src/main/scala/frflow/proof/prover/term/ProverTerm.scala foldLeft
 params modules/proof/src/main/scala/frflow/proof/prover/term/ProverTerm.scala holding
-params modules/proof/src/main/scala/frflow/proof/terms/CallingCode.scala over
-params modules/proof/src/main/scala/frflow/proof/terms/Calls.scala foldEither
-params modules/proof/src/main/scala/frflow/proof/terms/Calls.scala foldLeft
-params modules/proof/src/main/scala/frflow/proof/terms/Calls.scala of
-params modules/testing/src/main/scala/frflow/testing/Cases.scala search
-params modules/testing/src/main/scala/frflow/testing/Judge.scala call
-params modules/testing/src/main/scala/frflow/testing/Judge.scala whole
-params modules/testing/src/main/scala/frflow/testing/PropertyTests.scala searched
-params modules/testing/src/main/scala/frflow/testing/Watching.scala foldEither
-params modules/testing/src/main/scala/frflow/testing/Watching.scala foldLeft
 params modules/web/src/main/scala/frflow/web/WebView.scala serve
 params modules/web/src/main/scala/frflow/web/WebView.scala server

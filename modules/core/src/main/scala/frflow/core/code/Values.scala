@@ -2,9 +2,8 @@ package frflow.core.code
 
 import frflow.core.name.SymbolName
 
-/** The values plain code is given, passed to it explicitly (`implement(c)(env => …)`): each symbol's value, computed
-  * when read. Whoever runs the code makes them (`eval.run.Wiring`); `dsl`'s `env(p)` reads one, typed by its
-  * declaration (`Open`, `Operation`).
+/** The values the evaluator reads the model's words as, passed to it explicitly: each symbol's value, computed when
+  * read. Whoever evaluates makes them (`eval.run.Wiring`).
   */
 final case class Values(read: Map[SymbolName, () => Any]):
   def get(s: SymbolName): Option[Any] = read.get(s).map(_())

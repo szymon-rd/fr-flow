@@ -14,7 +14,7 @@ import frflow.decision.rules.Command as Decide
 object Commands:
   def header(layers: List[CliExtension]): String = (List(
     """FrFlow: a small set of root statements refined by a DAG of small statements, each proven in Rocq from its parts
-      |(or its code tested against it) and decided by the developer.
+      |(or of its code) and decided by the developer.
       |
       |Read with tree, show, diff, inbox, find; decide with review, accept, reject, confirm, revisit, gone (rebase and
       |deciders for the ledger and who decides); prove with render, check, status, ci, export, scaffold. The web view
@@ -50,7 +50,7 @@ object Commands:
   private val deciding = List(
     command("review", "decide what waits, node by node: [a]ccept [r]eject [s]kip [v]iew [q]uit (layers add keys)")(
       as.map(Command.Review(_))),
-    decision("accept", "accept nodes (rejecting their rivals), checked and tested afresh first; --revisit names " +
+    decision("accept", "accept nodes (rejecting their rivals), checked afresh first; --revisit names " +
       "decisions below the change to review again")((nodes, revisit).mapN((ns, r) =>
         ((why: String) => Decide.Accept(ns, why, r, Map.empty), ns.headOption.filter(_ => ns.size == 1)))),
     decision("reject", "reject a proposal, saying why: what the reason asks for is proposed instead, or it is removed")(
@@ -68,7 +68,7 @@ object Commands:
 
   private val proving = List(
     command("render", "write the Rocq of the FrModel")(Opts(Command.Render)),
-    command("check", "prove each node from its parts in Rocq, test its code; record the results")(
+    command("check", "prove each node from its parts, or of its code, in Rocq; record the results")(
       (node().orNone, json).mapN(Command.Check(_, _))),
     command("status", "the tree, the warnings and the summary; exits 1 unless the FrModel is complete")(
       json.map(Command.Status(_))),

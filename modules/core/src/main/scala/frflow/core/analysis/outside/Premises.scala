@@ -27,9 +27,7 @@ object Premises:
 
   /** The Definitions with code that no code of another calls: where values enter from outside. */
   def entries(t: Theory): List[SymbolName] =
-    val called = t.code.attached.values.toList.flatMap(a => a.code match
-      case Code.Tested(_, cs) => cs
-      case c                  => c.proven.toList.flatMap(d => Callees.calledBy(t, d)))
+    val called = t.code.attached.values.toList.flatMap(_.code.proven).flatMap(Callees.calledBy(t, _))
     t.code.attached.keys.toList.filterNot(called.contains)
 
   /** What `ty`s from outside meet, when values from outside can hold one. */

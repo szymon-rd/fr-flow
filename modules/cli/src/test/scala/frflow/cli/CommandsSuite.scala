@@ -53,16 +53,17 @@ class CommandsSuite extends munit.CatsEffectSuite:
     yield
       assertEquals(open, List(ExitCode(1)))
       assertEquals(done ++ stops, List(0, 2, 2, 2, 3, 1).map(ExitCode(_)))
-      assert(text.contains("Nothing waits: every node is accepted and proven, or its code tested."), text)
+      assert(text.contains("Nothing waits: every node is accepted and proven."), text)
   }
 
   test("examples: one the claims do not decide is said apart and fails nothing; one they contradict fails") {
     val examples = Shelf.BeforeExamples().elaborated.fold(e => fail(e.toString), identity)
     val both = List(Command.Check(None, json = false), Command.Status(json = false))
-    def run(shown: String*) = Opened.api(Opened.project(Shelf.Before.kb, examples),
+    val coded = Opened.project(Shelf.Coded.kb)
+    def run(shown: String*) = Opened.api(Opened.project(Shelf.Coded.kb, examples),
       rocq = Rocq.Proving(Set.empty, shown.toSet)).flatMap(Cli.accepted).flatMap(Cli.all(_, both*))
     for
-      (plain, _)               <- Opened.api(Opened.before).flatMap(Cli.accepted).flatMap(Cli.all(_, both*))
+      (plain, _)               <- Opened.api(coded).flatMap(Cli.accepted).flatMap(Cli.all(_, both*))
       (undecided, open)        <- run()
       (shown, passing)         <- run("example_BeforeExamples_0")
       (contradicted, contrary) <- run("example_BeforeExamples_0_opposite")
@@ -105,33 +106,6 @@ class CommandsSuite extends munit.CatsEffectSuite:
       assert(text.contains("o aboveMinusOne: open\n  complete: open\n"), text)
       assert(text.contains(": the proof does not go through"), text)
       assert(done.contains("+ aboveMinusOne: proven"), done)
-  }
-
-  test("check: a claim whose code fails a generated case reads failed, with the case, shrunk") {
-    Opened.api(Opened.project(Shelf.Careless.kb)).flatMap(Cli.all(_, Command.Check(None, json = false))).map {
-      (codes, text) =>
-        assertEquals(codes, List(ExitCode(1)))
-        assert(text.contains("x nonNegative: fails a generated case: ("), text)
-        assert(text.contains("its result breaks the claim (seed "), text)
-    }
-  }
-
-  test("check: a claim whose code is tested, not proven, says it is tested; proven stays for what Rocq proves") {
-    Opened.api(Opened.before).flatMap(Cli.all(_, Command.Check(None, json = false))).map { (_, text) =>
-      assert(text.contains("+ nonNegative: proven; its code tested on 200 cases"), text)
-    }
-  }
-
-  test("check: code failing a claim that changed under it says the claim changed, on the node's line") {
-    for
-      ports         <- Opened.ports()
-      _             <- Opened.over(Opened.before, ports).flatMap(Cli.accepted)
-      strict        <- Opened.over(Opened.project(Shelves.Strict.kb), ports)
-      (codes, text) <- Cli.all(strict, Command.Check(None, json = false))
-    yield
-      assertEquals(codes, List(ExitCode(1)))
-      assert(text.contains("x nonNegative: the claim changed and its code did not: the code fails a case of the " +
-        "changed claim: (0)"), text)
   }
 
   test("check and ci stream each level on stderr as Rocq starts it; ci exits 0 only when complete, nothing warned") {

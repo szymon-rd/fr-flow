@@ -1,7 +1,7 @@
 package frflow.project.pipeline
 
 import frflow.core.analysis.resolution.Resolve
-import frflow.core.checking.Checking
+import frflow.core.analysis.Checking
 import frflow.core.code.Code
 import frflow.core.consistency.{Standing, Vacuity}
 import frflow.core.name.NodeId
@@ -26,14 +26,10 @@ object Texts:
     */
   def checking(t: Theory, id: NodeId): List[String] = Checking.of(t, id).map(c => (proven orElse world(id))(c))
 
-  /** How it is proven or tested, and where its rule is met. */
+  /** How it is proven, and where its rule is met. */
   private val proven: PartialFunction[Checking, String] =
     case Checking.FromParts(ps)        => s"proven from its parts (${names(ps.map(_.value))})"
     case Checking.AgainstCode(d, code) => against(d.value, code)
-    case Checking.TestedAgainst(d, w)  => s"tested against ${d.value}'s Scala on generated cases" +
-      (if w then ", the statement evaluated whole" else "")
-    case Checking.NotTested(d)         =>
-      s"not checked against ${d.value}'s Scala: the statement has no Scala value (it quantifies over every value)"
     case Checking.AssumedByCallers(ds) => s"assumed by the code calling ${names(ds.map(_.value))}"
     case Checking.WhereMade(ty, ds)    =>
       val makers = ds.map(_.value)
@@ -63,7 +59,6 @@ object Texts:
   private def against(d: String, code: Code): String = code match
     case Code.Proven(c)     => s"proven of $d's code, ${c.value}"
     case c @ Code.Computed(_, _, _) => s"proven of $d's code, ${c.proven.fold("as read")(_.value)}"
-    case Code.Tested(_, _)  => s"tested against $d's Scala on generated cases"
     case Code.Valued(_)     => s"proven of $d's value"
     case Code.Provided      => s"stated for every value of $d provided where the code runs"
     case Code.Executing(_)  => s"stated of every execution of the code read for $d"
@@ -74,7 +69,6 @@ object Texts:
 
   private def standing(s: Standing): String = s match
     case Standing.Witnessed      => "witnessed, for Rocq to check"
-    case Standing.Evidence(ts)   => s"evidence only (${names(ts.map(_.value))} tested), consistency not proven"
     case Standing.Unwitnessed(_) => "consistency not proven"
 
   private def vacuity(v: Vacuity): String = v match

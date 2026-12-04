@@ -1,13 +1,11 @@
 package frflow.project
 
-import frflow.core.code.CodeFile
-import frflow.core.name.RelPath
-import frflow.project.code.{Governance, Governed, ModelFiles}
+import frflow.project.code.ModelFiles
 
 /** Which files are the model's own (owner §38, as before: a file holding nodes, code given a Definition, or the
   * FrModel; and one holding only vocabulary), and which need no node to govern them (also a file a program's body
-  * refers to, holding only vocabulary and what it refers to). A file mixing vocabulary with plain code is governed
-  * whole.
+  * refers to, holding only vocabulary and what it refers to). A file mixing vocabulary with plain code is not the
+  * model's own.
   */
 class ModelFilesSuite extends munit.FunSuite:
   private val vocabulary = Set("Booking", "granted", "free", "storedBookings", "send", "mailerModel")
@@ -57,11 +55,3 @@ class ModelFilesSuite extends munit.FunSuite:
     assert(ModelFiles.only(pure, vocabulary), pure)
     assert(!ModelFiles.only(running, vocabulary), running)
   }
-
-  test("a mixed file plain Scala refers to is governed whole; a file of the model's own, by the names it uses") {
-    val (mixed, own) = (path("src/main/scala/crm/Mixed.scala"), path("src/main/scala/rooms/Domain.scala"))
-    assertEquals(Governance.governed(Set(own), CodeFile(mixed, List("SqliteDatabase"))), Some(Governed.Whole(mixed)))
-    assertEquals(Governance.governed(Set(own), CodeFile(own, List("free"))), Some(Governed.Named(own, List("free"))))
-  }
-
-  private def path(p: String): RelPath = RelPath.parse(p).getOrElse(fail(s"no path $p"))

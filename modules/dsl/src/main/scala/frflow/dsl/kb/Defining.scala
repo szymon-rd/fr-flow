@@ -1,6 +1,6 @@
 package frflow.dsl.kb
 
-import frflow.core.code.{Attachment, Code, ReadUnit, Values}
+import frflow.core.code.{Attachment, Code, ReadUnit}
 import frflow.core.name.RelPath
 import frflow.dsl.build.{Deferred, Site, Source}
 import frflow.dsl.compiled.source.ReadCode
@@ -20,8 +20,8 @@ final class Defined[A] @publicInBinary private[kb] (val of: Declaration[A], priv
 
 /** How a Declaration is given its meaning (owner §15), each a Definition of it, listed in the FrModel beside the
   * nodes and checked against every claim mentioning the Declaration: `define` (a define, lifted code, a class read
-  * for a structure; the prover proves it, `impl`), `defineTested` (plain Scala, tested on generated cases),
-  * `defineValue` (a value fixed in the model), `provided` (a value provided where the code runs).
+  * for a structure; the prover proves it, `impl`), `defineValue` (a value fixed in the model), `provided` (a value
+  * provided where the code runs).
   */
 object Defining:
   /** The files the classes named were compiled into, each once, by name. */
@@ -38,24 +38,14 @@ object Defining:
     inline def define(inline body: Defines.Lam[A]): Definition[A] =
       Defining.proven(d, Defines.of[A](body), Spans.relative(Source.file))
 
-    /** `d` is plain Scala, built from the values it is given and calling other words
-      * (`granted.defineTested(env => (held, request) => …)`), tested against each claim mentioning `d`.
-      */
-    inline def defineTested(inline code: Values => A): Definition[A] =
-      Defined(d, Tested[A](FrModel.part, List(d.word))(code))
-
-    /** The same, the plain Scala calling `calls` too, each a define the evaluator runs for it (`env(define)`). */
-    inline def defineTestedCalling(calls: Declaration[?]*)(inline code: Values => A): Definition[A] =
-      Defined(d, Tested[A](FrModel.part, d.word :: calls.toList.map(_.word))(code))
-
     /** `d` is `value`, fixed in the model. */
     inline def defineValue(value: A): Definition[A] =
       val at = Spans.relative(Source.file)
       Defined(d, Implementing.attach(FrModel.part, d.word, Reify(d.rocqType, value).fold(
         Deferred.failed(Site.Meaning(d.name), _), v => Deferred.pure(Attachment(Code.Valued(v), at)))))
 
-    /** The value of `d` is provided where the code runs: bound by an example, drawn by a test, passed in
-      * production; Rocq states every claim for each.
+    /** The value of `d` is provided where the code runs: bound by an example, passed in production; Rocq states
+      * every claim for each.
       */
     inline def provided: Definition[A] = Defined(d, Implementing.attach(FrModel.part, d.word,
       Deferred.pure(Attachment(Code.Provided, Spans.relative(Source.file)))))

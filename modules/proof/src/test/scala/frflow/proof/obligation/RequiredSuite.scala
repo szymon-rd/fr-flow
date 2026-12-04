@@ -3,12 +3,9 @@ package frflow.proof.obligation
 import frflow.core.analysis.resolution.Resolved
 import frflow.core.name.NodeId
 import frflow.proof.layout.Mini
-import frflow.proof.layout.Handed
 import frflow.proof.terms.TermTable
 
-/** One test per rule of what must hold of a node (`Required`): `complete`, `feasible`, `impl`, and `made_` at a
-  * call of plain Scala.
-  */
+/** One test per rule of what must hold of a node (`Required`): `complete`, `feasible`, `impl`. */
 class RequiredSuite extends munit.FunSuite:
   private def names(r: Resolved, n: String, authored: Set[(NodeId, ObligationName)] = Set.empty) =
     Required.of(r, authored, NodeId(n)).map(o => o.name -> o.discharge)
@@ -34,16 +31,6 @@ class RequiredSuite extends munit.FunSuite:
 
   test("impl: a node about a Definition with proven code, from what its code relies on") {
     assertEquals(names(Mini.resolved, "bookRuns"), List(ObligationName.Impl -> Discharge.Auto))
-  }
-
-  test("made_ at the call reads through proven code, and assumes nothing of what the code binds (review 11b)") {
-    val declared = AlwaysSuite().declared(frflow.proof.layout.Laid(Handed.resolved, Map.empty, Nil), Handed.resolved)
-    // Through a define on the spot and another Definition's code: the swapped booking reaches `ok`.
-    val swapped = "((b.«end» : Int) < (b.start : Int))"
-    List("spotCode", "definitionCode").foreach(c => assert(declared.linesIterator.dropWhile(l =>
-      !l.contains(s"makes_${c}_call_0")).drop(1).next().contains(swapped), c))
-    // Of each booking a tested function gives: that it is one of them, nothing more.
-    assert(declared.contains("(∀ (x : Booking), ((x ∈ (twice b)) → (x.start < x.«end»)))"), declared)
   }
 
   test("an assumption of always is kept by the covered code making its values, as a claim is; only the claim is " +

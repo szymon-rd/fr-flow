@@ -41,11 +41,11 @@ configuration, say) would place them wrongly: `status` would warn of the model's
 | decide | `review` | decide what waits, node by node: `[a]ccept [r]eject [s]kip [v]iew [q]uit` |
 | | `accept NODE... [--revisit NODE...]`, `reject NODE`, `confirm`, `revisit NODE`, `gone NODE` | one decision, with `-m REASON`; asked to confirm on a terminal, `--yes` without one |
 | | `deciders --as NAME`, `rebase` | list your key as the project's first decider; accept the ledger as it reads now as where its history starts |
-| prove | `render`, `check [NODE]`, `scaffold NODE` | write the Rocq; prove each node and test its code, recording the results; stubs for what the last check left open |
+| prove | `render`, `check [NODE]`, `scaffold NODE` | write the Rocq; prove each node, recording the results; stubs for what the last check left open |
 | | `status`, `ci`, `export` | the tree, the warnings and the summary (exit 1 unless complete); `check` then `status`; the snapshot `.frflow/kb.json` |
 
 `--as NAME` names who decides (default: `FRFLOW_AS`); `FRFLOW_ROOT` overrides the project's directory, and
-`FRFLOW_SEED` the tests' seed (a number, or `fresh`). The commands that decide, and the web view, ask for it when
+`FRFLOW_SEED` the searches' seed (a number, or `fresh`). The commands that decide, and the web view, ask for it when
 neither is set. The web view is not a command: it is an sbt task, `sbt "PROJECT/serve [--port N] [--as NAME]"`
 ([Web view](#web-view)).
 
@@ -57,7 +57,7 @@ neither is set. The web view is not a command: it is an sbt task, `sbt "PROJECT/
 2. Write the root statements: a small set of claims, each one idea, in the domain's words, over `Declaration`s where
    the purpose is more general than the code.
 3. Refine each into parts that together imply it, down to claims about the code, and give each `Definition` its
-   meaning. `check` proves each step and tests the code; `review` decides each node, parents first.
+   meaning. `check` proves each step; `review` decides each node, parents first.
 
 A project's README is ordinary documentation: FrFlow neither reads nor tracks it. The decided statement of the
 purpose is the roots and their refinements.
@@ -69,7 +69,7 @@ other lines are cut (`show --full` shows them whole). `--plain`, `NO_COLOR` or `
 terminal (CI, agents, a pipe) the output is plain ASCII and no line is cut. `--json` on `check` and `status` prints
 the result as JSON.
 
-Each node's mark: `+` proven or tested, `x` fails, `o` not proven, `?` not checked yet, `-` nothing to prove, `!` to
+Each node's mark: `+` proven, `x` fails, `o` not proven, `?` not checked yet, `-` nothing to prove, `!` to
 decide.
 
 Exit codes: 0 fine; 1 something is not accepted or proven, or a decision was refused; 2 a usage error or an unknown
@@ -82,8 +82,8 @@ A model imports one facade, `import frflow.*`. There are three kinds of node (ow
 
 | Kind | Written | Checked |
 |---|---|---|
-| claim | `Node.claim(statement)(formula)`; one with no parents is a root | proven in Rocq from its parts (`complete`), or of the proven code it mentions (`impl`); tested where it mentions plain Scala |
-| assumption | `Node.assumption(statement)(formula)` | trusted: the world outside the code, an outside system's promise, what comes from outside; Rocq takes it as given, and the Scala it is about is tested against it where a case can be evaluated |
+| claim | `Node.claim(statement)(formula)`; one with no parents is a root | proven in Rocq from its parts (`complete`), or of the proven code it mentions (`impl`) |
+| assumption | `Node.assumption(statement)(formula)` | trusted: the world outside the code, an outside system's promise, what comes from outside; Rocq takes it as given |
 | design | `Node.design(statement)(files*)` | none: a decision about code no proof covers; a change to the files it governs brings it back |
 
 Edges: `.refines(parents*)` makes a node a part of each parent (several parents, several roots: a directed acyclic
@@ -116,7 +116,7 @@ node's whole formula, one rule per node.
 ### Writing formulas
 
 Formulas and proven code are terms: a `Term[A]` is an expression of type `A`, printed as Rocq for the proofs and
-evaluated as Scala for the examples and the tests. A domain type is a case class or an enum that `derives RocqType`.
+evaluated as Scala for the examples and the searches. A domain type is a case class or an enum that `derives RocqType`.
 Lambda parameters are annotated (`(b: Term[Booking]) => …`), so the term knows its type; FrFlow reads their names off
 the lambda.
 
@@ -136,7 +136,7 @@ the lambda.
 | `+`, `-`, `<`, `<=`, `>`, `>=` on `BigInt` | arithmetic; an `Int` literal is a `Term[BigInt]` where one is expected | `Z` |
 
 A define is called by name (`covers(b, t)`) and passed where a function is expected (`held.pairwise(apart)`,
-`xs.forall(isOpen)`). In plain Scala, `d.fn(env)` runs a define and `env(d)` reads a word's value.
+`xs.forall(isOpen)`).
 
 ### Structures
 
@@ -160,11 +160,10 @@ listed.
 | Written | Code | Claims mentioning it are |
 |---|---|---|
 | `granted.define(grantIfFree)`, `granted.define { (held, request) => … }`, `limits.define(lifted[RecordedLimits])` | a `define`, lifted code, a define written there, or a class read for a structure | proven of the code in Rocq |
-| `granted.defineTested(env => (held, request) => …)` | plain Scala, given the other words' values | tested on generated cases (1,000 by default) |
 | `trashKeeps.defineValue(BigInt(30 * 86400))` | a value | stated with the value |
 | `grants.provided` | a value given where the code runs | stated for every value provided |
 
-A `define` is its own meaning, and needs no listing. `.withGenerator(gen.describedAs("…"))` gives the tests' cases of a type
+A `define` is its own meaning, and needs no listing. `.withGenerator(gen.describedAs("…"))` gives the searches' values of a type
 (`Gen.oneOf`, `for` over generators); the values drawn meet every `always` on their type.
 
 **A type's contract.** Every type of a value in compiled code has an `FrSpec`: the type's `RocqType` with its
@@ -191,9 +190,6 @@ type, and what is trusted of it is an assumption of `always` on that type
 (`Node.assumption("Every booking ends after it starts.")(always[Booking](b => b.start < b.end))`). Every value covered
 code makes or stores of that type is still proven to meet it, so an assumption cannot hide a bug in the code.
 
-**In production**, nothing is checked: `knowledge.code(admit)(grants := table, sessions := tokens)` gives a
-Definition's meaning as plain code calls it.
-
 ### What Rocq proves
 
 `check` writes the model's Rocq under `rocq/FrFlowGen/<Model>/` and compiles it with `rocq compile`, each module
@@ -207,7 +203,6 @@ text, or that of a module it imports, changed. Each node's obligations:
 | `impl` | a claim mentioning proven code | the code meets it, its parts and the claims about what the code calls as hypotheses |
 | `root_impl` | the roots | the code meets them, through the claims saying what each Declaration is |
 | `made_<maker>` | an `always[T]` | every value a proven define makes of `T` meets it |
-| `made_<code>_call_<i>` | proven code calling plain Scala | each argument meets the rules on its type, on every path to the call |
 | `outside` | a claim of `always[T]` whose `T`s come from outside | what is assumed of them gives it |
 | `consistent_<i>` | each group of statements at the bottom sharing an open value | some meaning of every open value makes them all hold |
 | `inhabited_<node>`, `satisfiable_<i>_<node>` | an `always`; a condition `A` in `A implies B` | some value meets it; it can hold |
@@ -239,7 +234,7 @@ shown. `examples/links` and `examples/payments` are written this way.
 **Consistency gates the proof.** A group not proven is a failure: the whole model's proof is red, and so is every
 statement proven from parts over a Declaration while a group below it is not proven. Witnesses are derived where they
 can be (an equation, a bound, a fixed value, proven code); otherwise the group is proven by hand
-(`consistent_<i>` in a proof file). Tested Scala alone is evidence, not proof.
+(`consistent_<i>` in a proof file).
 
 ### Examples
 
@@ -291,8 +286,8 @@ signature, and the decision before it.
   what assumes it.
 - **Mechanical decisions.** A node under review whose own content did not change, that Rocq proves again: one batch,
   `confirm`.
-- **Refused.** A decision on a node that moved since the developer saw it; a reason of fewer than three words; code
-  that fails a generated case, or is not tested since it moved; a decider not listed; a ledger whose committed
+- **Refused.** A decision on a node that moved since the developer saw it; a reason of fewer than three words;
+  a decider not listed; a ledger whose committed
   history was rewritten (a listed decider runs `rebase`).
 
 A decision binds the reason to the hash of what the developer saw. Whatever moves under it brings the node back, with
@@ -303,7 +298,7 @@ the cause:
 | `self` | what the node says: its statement, its formula, the meaning of what it mentions |
 | `above` | the meaning of what it rests on |
 | `parts` | its list of parts |
-| `code` | the code it governs: the files of its implementation, or of a design |
+| `code` | the code it governs: the files of a design |
 | `revisit` | the developer said a change elsewhere may affect it |
 | `merged` | two branches decided it, and the merge kept both |
 
@@ -314,8 +309,7 @@ lists the decisions below it that it acts on, and the developer marks those it m
 
 Trusted: the assumptions and the design decisions the developer accepted; FrFlow's reading of the code and its
 translation to Rocq, which are tested and not proven (by the examples, and by FrFlow's own suite, which runs classes
-on the JVM against the terms and the Rocq read from them: [LIFTED.md](LIFTED.md)); for tested code, the cases the
-tests reach. Not
+on the JVM against the terms and the Rocq read from them: [LIFTED.md](LIFTED.md)). Not
 modelled: liveness ("eventually"), time, values inside a map, a set or a function reached by an `always[T]`
 (refused).
 
@@ -337,15 +331,12 @@ warnings:
 ### CI
 
 Committed: the Scala, `.frflow/ledger.json`, `.frflow/deciders`, `.frflow/ledger-base` (after a rebase), the agent
-layer's records if used, and `rocq/Proofs`; the rest is derived (`.frflow/checks.json`, `tests.json`, `kb.json`,
+layer's records if used, and `rocq/Proofs`; the rest is derived (`.frflow/checks.json`, `kb.json`,
 `rocq/FrFlowGen`, `rocq/_build`). CI runs `ci`, caching `.frflow/checks.json` and `rocq/_build`, so only what changed
 is proven again.
-Run the tests a second time with a fresh seed, so a case the fixed seed never makes can still be found (a failing
-case is kept in `.frflow/counterexamples.json`, to commit):
 
 ```
 bin/frflow NAME ci
-FRFLOW_SEED=fresh bin/frflow NAME ci
 ```
 
 FrFlow's own CI (`.github/workflows/ci.yml`) runs the size budgets (`bin/budget.py modules examples`), `sbt test` and
@@ -373,7 +364,7 @@ One sbt project each, under `modules/`, each with its own top package (`frflow.<
     ▲  ▲
     │  └── proof
     └───── decision
-   wire ─► proof, decision, testing
+   wire ─► proof, decision, eval
    project ─► proof, testing, decision, wire
    api ─► project ;  cli, web ─► api ;  agent ─► cli, web
 ```
@@ -383,10 +374,8 @@ One sbt project each, under `modules/`, each with its own top package (`frflow.<
 - `dsl`: what a model is written in: terms, nodes, flows, state models, the FrModel, the macros; elaboration.
 - `proof`: obligations, the generated AST and its Rocq printer, lowering, layout, reading Rocq's report, the judges;
   the Rocq library (`modules/proof/rocq`).
-- `eval`: the Scala meaning of terms and of plain code, examples, flows run on models, production's interpreter; the
-  facade `frflow.*`.
-- `testing`: generators, property tests, model tests, interleavings, the witness and refutation searches, the
-  examples' test framework.
+- `eval`: the Scala meaning of terms, examples, flows run on models; the facade `frflow.*`.
+- `testing`: generators, the witness and refutation searches, the examples' test framework.
 - `decision`: content, the ledger, the deciders, review, the rule of each command.
 - `wire`: the files under `.frflow/` and the snapshot, with explicit codecs.
 - `project` (package `frflow.project`): the imperative shell: the project's files, Rocq, git, the keys and the

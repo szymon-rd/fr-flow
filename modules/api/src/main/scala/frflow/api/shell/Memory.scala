@@ -9,20 +9,19 @@ import frflow.decision.ledger.{Deciders, Ledger}
 import frflow.project.pipeline.Recorded
 import frflow.project.port.memory.{MemoryFiles, MemoryGit, MemoryKeys, MemoryLedger}
 import frflow.project.program.Ports
-import frflow.testing.report.Seed
-import frflow.testing.Settings
+import frflow.testing.derive.{Seed, Settings}
 
 /** The API in memory: the files as given, an empty ledger, a repository with no commit, a key made for the run (the
-  * deciders' list holding it under `decider`, as if committed), Rocq scripted, and the tests on 200 cases from seed
-  * 1, so a run repeats.
+  * deciders' list holding it under `decider`, as if committed), Rocq scripted, and the searches drawing from seed 1,
+  * so a run repeats.
   */
 private[api] object Memory:
-  val Tests: Settings = Settings(200, Seed(1))
+  val Seeded: Settings = Settings(Seed(1))
 
   def make[F[_]: Async: Parallel](p: Project, files: Map[RelPath, String], decider: Option[String], rocq: Rocq)
       : F[FrFlowApi[F]] = ports(files, decider).flatMap(ps => api(Session[F](p, ps, ScriptedRocq[F](rocq), run)))
 
-  val run: Session.Run = Session.Run(Tests, None, keyed = true)
+  val run: Session.Run = Session.Run(Seeded, None, keyed = true)
 
   def ports[F[_]: Async](files: Map[RelPath, String], decider: Option[String]): F[Ports[F]] =
     for

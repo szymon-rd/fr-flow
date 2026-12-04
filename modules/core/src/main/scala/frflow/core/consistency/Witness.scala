@@ -10,8 +10,6 @@ enum Witness:
   case Equation(symbol: SymbolName, from: NodeId, picked: Picked)
   /** `∀ xs, s(xs) ≤ e` (or `<`, `≥`, `>`): the bound itself, or one past a strict one. */
   case Bound(symbol: SymbolName, from: NodeId, picked: Picked)
-  /** None derived, and plain Scala defines it, tested: evidence that a meaning exists, not proof. */
-  case Tested(symbol: SymbolName)
   /** None derived: the developer proves the group consistent, or it shows "consistency not proven". */
   case Missing(symbol: SymbolName)
   /** A list provided where the code runs that no premise equates or bounds: the empty list, which a premise about
@@ -22,6 +20,5 @@ enum Witness:
   def meaningOf: SymbolName = this match
     case Equation(s, _, _) => s
     case Bound(s, _, _)    => s
-    case Tested(s)         => s
     case Missing(s)        => s
     case Empty(s)          => s

@@ -13,16 +13,14 @@ import frflow.project.port.*
 import frflow.project.port.memory.*
 import frflow.project.port.rocq.{RocqProver, RocqTool}
 import frflow.project.process.{Command, Output}
-import frflow.project.program.{Analyse, Ports, Project, TestProgram}
-import frflow.testing.Settings
-import frflow.testing.report.Outcome
+import frflow.project.program.{Analyse, Ports, Project}
+import frflow.testing.derive.Settings
 import java.nio.file.{Files, Path}
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 /** A model checked as `check` checks it, from cold, in a directory of its own: the developer's proofs written under
-  * `rocq/Proofs`, Rocq run on every node and on the theory, the plain Scala tested with the default settings (1,000
-  * cases from seed 1). What the suites tagged `Rocq` judge.
+  * `rocq/Proofs`, Rocq run on every node and on the theory. What the suites tagged `Rocq` judge.
   */
 object Ported:
   /** A fresh directory, removed after; or, for writing proofs, the model's own under the one `FRFLOW_PORT_DIR`
@@ -41,7 +39,7 @@ object Ported:
     RocqProver.make[IO](d.resolve("rocq"), library,
       RocqTool(Command("rocq", 30.minutes, Output.ByExit), RocqTool.Memory, RocqTool.jobs)).map(d -> _))
 
-  /** The analysis once checked and tested; `proofs`, the developer's proof files by name (`Lemmas`, a node's). */
+  /** The analysis once checked; `proofs`, the developer's proof files by name (`Lemmas`, a node's). */
   def run(e: Elaborated, examples: List[Example], proofs: List[(String, String)]): IO[Analysis] =
     workspace(e.theory.name.value).use { (dir, prover) =>
       val files = ProjectFiles.make[IO](dir)
@@ -57,8 +55,7 @@ object Ported:
                      files.writeIfChanged(RelPath.fromIdentifiers("rocq", s"Proofs/$kb/$n.v"), text))
         a       <- Analyse(ports, code, Project(Nil, Settings.default, rocq))(e, examples)
         (_, c)  <- CheckProgram(files, prover, code)(a, None)
-        (_, t)  <- TestProgram[IO](files, code)(c, None)
-      yield t
+      yield c
     }
 
   /** A resource's text, from the test class path. */
@@ -81,20 +78,15 @@ object Ported:
       p.getFileName.toString.stripSuffix(".v") -> Files.readString(p))
     finally all.close()
 
-  /** A node's standing as today's `standings.tsv` has it: kind, standing (proven, tested or assumed), its check's
-    * status, and the cases its Scala was tested on.
-    */
+  /** A node's standing: kind, standing (its check's status, or assumed), and its check's status. */
   def row(a: Analysis, id: NodeId): List[String] =
     val n = a.decided.theory.node(id).getOrElse(throw AssertionError(id.value))
     val status = a.current(id).fold("")(_.status.toString.toLowerCase)
-    val checked = a.tested(id).filter(r => r.outcome match
-      case Outcome.NotChecked(_) => false
-      case _                     => true)
     val standing = n.statement.kind match
       case NodeKind.Assumption => "assumed"
       case NodeKind.Design     => "nothing to prove"
-      case NodeKind.Claim      => checked.fold(status)(_ => "tested")
-    List(n.statement.kind.toString.toLowerCase, standing, status, checked.fold("")(_.cases.toString))
+      case NodeKind.Claim      => status
+    List(n.statement.kind.toString.toLowerCase, standing, status)
 
   /** The model's assumptions, by name. */
   def assumptions(e: Elaborated): Set[String] =

@@ -16,5 +16,5 @@ final case class Env(variables: Map[VarId, ScalaValue], symbols: SymbolName => O
   def withSymbol(s: SymbolName, v: ScalaValue): Env = copy(symbols = n => if n == s then Some(v) else symbols(n))
 
 object Env:
-  /** The values given (plain code's, an example's, a test's), and no variables. */
+  /** The values given (an example's, a search's), and no variables. */
   def of(values: Values): Env = Env(Map.empty, s => values.get(s).map(ScalaValue(_)), Nil)

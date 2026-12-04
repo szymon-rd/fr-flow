@@ -38,8 +38,6 @@ follows the method of stepwise refinement (Wirth, 1971) and the refinement calcu
      and on how they relate).
    - **Assumed**: no implementation is given. The trait is known by the assumptions about it, as an outside
      system or a library is.
-   - **Tested**: plain Scala, which FrFlow tests with property-based testing on generated cases, whose shape and
-     data are driven by the statements about it.
    - Code in FrFlow's monadic DSL, which compiles both to executable code and to a model used in a strict proof.
 
 The logical model sits alongside the code that performs the given functions, and acts as its contract: an interface
@@ -214,8 +212,8 @@ There are three kinds of statements, the nodes of the graph:
 
 | Kind | Written | What it says | How it is checked |
 |---|---|---|---|
-| claim | `Node.claim(statement)(formula)` | a property of the system, in the words of its domain | Rocq proves it from the claims that refine it, or of the code it mentions; where that code is plain Scala, it is tested on generated cases |
-| assumption | `Node.assumption(statement)(formula)` | what is trusted: the world outside the code, an outside system's promise, what comes from outside | decided by the developer; what Rocq takes as given, and plain Scala it is about is tested against it where it can be |
+| claim | `Node.claim(statement)(formula)` | a property of the system, in the words of its domain | Rocq proves it from the claims that refine it, or of the code it mentions |
+| assumption | `Node.assumption(statement)(formula)` | what is trusted: the world outside the code, an outside system's promise, what comes from outside | decided by the developer; what Rocq takes as given |
 | design | `Node.design(statement)(files*)` | an architecture decision no proof covers | decided by the developer; a change to the files it governs brings it back |
 
 Statements are about two kinds of values:
@@ -224,7 +222,7 @@ Statements are about two kinds of values:
 |---|---|---|
 | Declaration | `Declaration[A](means)` | a word of the model: what statements speak of and code calls. One nothing defines is known only by what the statements say of it |
 | Structure | `Declaration[Trait](means)`, of a trait of the developer's | a value with members: a service, a store. Its members are called on terms as the trait declares them: `shortener.shorten(u).result` is what the call gives, `.after` the structure after it, `.in(state)` the same from a given state, `shortener.current` the structure as it stands, `.following(c)`, `.andThen`, `.isIdempotent` and the like what calls say of each other, `.amongOthers(run => …)` every step of the call among other calls. A claim on a class that holds it asks it as the holder has it: `shortener.resolve(c).following(service.shortenAndLog(u))`, of a service holding the shortener |
-| Definition | `d.define(…)` of a Declaration, listed in the model beside the nodes; or `define { … }`, declared and defined at once | a Declaration with a meaning, such as `shortener`: a class that implements a structure's trait (`d.define(lifted[Class])`, compiled from its TASTy and proven), a `define` (`d.define`, proven), plain Scala (`d.defineTested`, tested), or a value (`d.defineValue`, `d.provided`) |
+| Definition | `d.define(…)` of a Declaration, listed in the model beside the nodes; or `define { … }`, declared and defined at once | a Declaration with a meaning, such as `shortener`: a class that implements a structure's trait (`d.define(lifted[Class])`, compiled from its TASTy and proven), a `define` (`d.define`, proven), or a value (`d.defineValue`, `d.provided`) |
 
 They use two quantifiers: `forall`, every possible value, and `always`, every value of a type the code FrFlow covers
 can produce (`always[T](x => …)`). A claim on a structure is said of the structure in every state.
@@ -232,24 +230,23 @@ can produce (`always[T](x => …)`). A claim on a structure is said of the struc
 A statement refines the statements it serves (`.refines`) and lists the assumptions it rests on (`.assuming`). A
 statement can refine several others, and there can be several roots, so the statements form a directed acyclic graph.
 
-## Proven, tested and assumed
+## Proven and assumed
 
-The code at the bottom of the graph is in one of three states, and `status` reports which:
+The code at the bottom of the graph is in one of two states, and `status` reports which:
 
 - **Proven** code is one of two things. A class that implements a structure's trait, lifted by its type
   (`shortener.define(lifted[RetiringLinks])`): it is compiled from its TASTy as the model is built, and each member is
   proven to meet every claim on it, alone and among other calls. Or a `define` written in the DSL.
   [docs/LIFTED.md](docs/LIFTED.md) lists the Scala that is read.
-- **Tested** code is plain Scala. It is tested against its claims with property-based testing on generated cases.
 - **Assumed** code is known only by the assumptions about it, such as an outside system's API: Rocq takes them as
-  given, and its Scala is tested against them. A structure with no class is known
+  given. A structure with no class is known
   the same way (`pricing.provided`); a model that holds one is valid, and the prover does not build it yet.
 
 Everything above the code is proven from these. Rocq is also asked that the statements can hold together: that
 each condition a claim is stated under can be met, and, of the words no code defines, that some meaning makes the
 statements about them hold. Where it shows neither, `check` says so; it is not taken as given.
 
-Nothing is checked when the code runs: FrFlow is for testing before production and for proofs. A proof here does
+Nothing is checked when the code runs: FrFlow is for proofs before production. A proof here does
 not cover, and so trusts:
 
 - The assumptions and the design decisions the developer accepted. A design node is decided, not proven: that
@@ -261,7 +258,6 @@ not cover, and so trusts:
 - How a class is read: its state its own (Scala's separation checking, where it is compiled), each call it makes
   of what it holds one step, other calls acting between the steps. Threads within a step, a call that fails, and
   time are not in the model.
-- For tested code, the cases the tests reach.
 - Rocq, with classical logic and extensionality as axioms; the Scala compiler and the JVM.
 
 Rocq 9 is the prover that checks a project (`check`): the model is printed as Rocq, each module compiled after
@@ -287,7 +283,7 @@ review; `sbt "PROJECT/run COMMAND"` gives the same, plain.
 - `show NODE` shows one statement: what it says and why it was accepted, its formula, how it is checked, where it
   sits, its parts and the rules it uses, and what Rocq proved; `diff NODE` what moved since it was decided.
 - `review` goes through the statements waiting for a decision, each with what changed; `inbox` lists them.
-- `check` renders the model as Rocq, proves it and tests the code; `status` shows the state of the whole project, and
+- `check` renders the model as Rocq and proves it; `status` shows the state of the whole project, and
   `ci` does both for CI.
 
 `sbt "PROJECT/serve --as NAME"` runs the same as a local web view, with the graph, the statement under review and its

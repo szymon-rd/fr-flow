@@ -8,9 +8,9 @@ import frflow.core.name.{NodeId, SymbolName}
   */
 enum Group:
   /** Bottom claims and the assumptions beside them that share open values (Declarations, and Definitions no proof
-    * gives a meaning: tested Scala, or none): for every value provided where code runs meeting the assumptions about
-    * it alone (`premises`), a meaning of each open one under which all of them hold. Proven code and fixed values
-    * stand for their Definitions.
+    * gives a meaning): for every value provided where code runs meeting the assumptions about it alone
+    * (`premises`), a meaning of each open one under which all of them hold. Proven code and fixed values stand for
+    * their Definitions.
     */
   case Sharing(statements: List[NodeId], open: List[SymbolName], provided: List[SymbolName], witnesses: List[Witness],
       premises: List[NodeId])

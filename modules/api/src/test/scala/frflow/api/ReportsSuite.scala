@@ -28,25 +28,20 @@ class ReportsSuite extends munit.CatsEffectSuite:
       assert(!fresh.overview.complete)
   }
 
-  test("consistency gates the proof (owner §28): a group with no witness, or with tested Scala only, is not complete") {
+  test("consistency gates the proof (owner §28): a group with no witness is not complete") {
     for
       none     <- Opened.api(Opened.project(Shelf.Unwitnessed.kb))
       _        <- Opened.acceptAll(none)
       nothing  <- none.reading.view
-      tested   <- Opened.api(Opened.before)
-      _        <- Opened.acceptAll(tested)
-      evidence <- tested.reading.view
     yield
       assertEquals(nothing.whole.groups.map(_.status), List(GroupStatus.NotProven))
       assert(!nothing.overview.complete)
       assert(nothing.nodes.forall(_.proof.unproven.contains(Unproven.Consistency)))
-      assert(evidence.whole.groups.exists(_.status.isInstanceOf[GroupStatus.Evidence]), evidence.whole.groups)
-      assert(!evidence.overview.complete)
   }
 
-  test("a leaf its code is tested against is not one nothing below proves") {
+  test("a leaf its code is proven against is not one nothing below proves") {
     for
-      api  <- Opened.api(Opened.before)
+      api  <- Opened.api(Opened.project(Shelf.Coded.kb))
       _    <- Opened.acceptAll(api)
       done <- api.reading.view
     yield

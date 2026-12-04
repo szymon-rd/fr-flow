@@ -2,8 +2,7 @@ package frflow.project.program
 
 import frflow.project.port.rocq.RocqTool
 import frflow.project.process.{Command, Output}
-import frflow.testing.report.Seed
-import frflow.testing.Settings
+import frflow.testing.derive.{Seed, Settings}
 import java.nio.file.Path
 import scala.concurrent.duration.FiniteDuration
 
@@ -11,9 +10,9 @@ import scala.concurrent.duration.FiniteDuration
   * may take (`FRFLOW_ROCQ`), the memory it may use (`FRFLOW_ROCQ_MEMORY`, megabytes) and how many compiles run at
   * once (`FRFLOW_ROCQ_JOBS`), the directory FrFlow's Rocq library is in, the developer's signing key (`FRFLOW_KEY`,
   * else `.config/frflow/signing.key` under `HOME`, both from the environment only: with neither, there is no key),
-  * and how the tests run (`FRFLOW_SEED`: a number, or `fresh` for the run's own).
+  * and the seed the searches draw from (`FRFLOW_SEED`: a number, or `fresh` for the run's own).
   */
-final case class Config(rocq: RocqTool, library: Path, key: Option[Path], tests: Settings)
+final case class Config(rocq: RocqTool, library: Path, key: Option[Path], settings: Settings)
 
 object Config:
   def of(env: Map[String, String], library: Path, fresh: Seed): Config = Config(

@@ -8,7 +8,7 @@ import frflow.api.{FrFlowApi, Project}
 import frflow.project.port.{Git, KeyRing, LedgerStore, ProjectFiles, RocqLibrary}
 import frflow.project.port.rocq.RocqProver
 import frflow.project.program.{Config, Ports}
-import frflow.testing.report.Seed
+import frflow.testing.derive.Seed
 import java.nio.file.Path
 
 /** The API over a project's directory: its files on disk, the ledger's file under its lock, `git`, the developer's
@@ -35,5 +35,5 @@ private[api] object Live:
       built  <- Resource.eval(Async[F].delay(Path.of("").toAbsolutePath)) // the build's, as `Source.relative`
       moved   = p.copy(model = Relocate(p.model, built, root))
       api    <- Resource.eval(Memory.api(Session[F](moved, ports, _ => rocq.pure[F],
-                  Session.Run(config.tests, env.get("FRFLOW_AS"), keyed), lib.version)))
+                  Session.Run(config.settings, env.get("FRFLOW_AS"), keyed), lib.version)))
     yield api
