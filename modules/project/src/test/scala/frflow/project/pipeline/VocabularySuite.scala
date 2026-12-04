@@ -10,7 +10,7 @@ import frflow.core.term.language.{Final, Sym}
 import frflow.core.ty.{Ctor, DataType, Field, Ty}
 import frflow.core.vocab.{Sort, Symbol, SymbolType, ValueKind, Vocabulary}
 
-/** The rule of the `vocabulary` field, on an excerpt of auth's ledger (`examples/auth/.frflow/ledger.json`) built by
+/** The rule of the `vocabulary` field, on an excerpt of a ledger built by
   * hand: a definition lists the term it defines with the terms its body mentions; a claim lists the opaque types its
   * terms are over. The pin that today's field is reproduced is step 0's `GoldenExamplesSuite`, over all four ledgers.
   */

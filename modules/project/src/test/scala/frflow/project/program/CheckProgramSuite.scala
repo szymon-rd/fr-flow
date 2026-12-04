@@ -26,8 +26,6 @@ class CheckProgramSuite extends munit.CatsEffectSuite:
       : IO[(List[NodeCheck], Analysis, ScriptedProver[IO], Projects.InMemory)] =
     checkedOf(Projects.links, Projects.linksExamples, only)(say)
 
-  private lazy val auth = Projects.elaborated(_root_.auth.knowledge)
-
   private def checkedOf(e: Elaborated, examples: List[Example], only: Option[NodeId])(
       say: Analysis => ModuleName => ProverRun)
       : IO[(List[NodeCheck], Analysis, ScriptedProver[IO], Projects.InMemory)] =
@@ -133,8 +131,9 @@ class CheckProgramSuite extends munit.CatsEffectSuite:
   }
 
   test("a composition whose audit Rocq did not print does not prove the node") {
-    val node = NodeId("accessNeedsGrant")
-    checkedOf(auth, Nil, None)(a => m => if m == a.lowering.layout.ofNode(node, NodePart.Theorems) then
+    val node = NodeId("five")
+    val twoPins = Projects.elaborated(_root_.whole.Seeded.TwoPins.knowledge)
+    checkedOf(twoPins, Nil, None)(a => m => if m == a.lowering.layout.ofNode(node, NodePart.Theorems) then
       unaudited(proving(a)(m)) else proving(a)(m)).map { (done, _, _, _) =>
       assertEquals(done.find(_.node == node).map(c => (c.status, c.findings)),
         Some((CheckStatus.Open, List(Finding.NotProven(Nil)))))

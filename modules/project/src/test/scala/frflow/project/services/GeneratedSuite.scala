@@ -28,7 +28,6 @@ import scala.concurrent.duration.*
 
   private val models: List[(String, FrModel, () => FrFlowExamples)] = List(
     ("links", links.links, () => links.LinksExamples()),
-    ("auth", auth.knowledge, () => auth.DecisionExamples()),
     ("payments", payments.payments, () => payments.PaymentsExamples()),
     ("prices", PricesModel.model, () => PricesExamples()),
     ("counter", CounterModel.model, () => CounterExamples()),
@@ -38,7 +37,6 @@ import scala.concurrent.duration.*
   /** Each model's digests: of its Rocq, and of its nodes' content. */
   private val expected: Map[String, (String, String)] = Map(
     "links" -> ("1d6feed27d2c2b20", "53f4eaeeeb532e21"),
-    "auth" -> ("6eb320733900aeb5", "5ef1cc0961bcd7fe"),
     "payments" -> ("3e83ed9634c32a10", "df9e14561c6225f0"),
     "prices" -> ("2c438b157844305d", "c55df6f055a7bc15"),
     "counter" -> ("923a80d1a092e99a", "6ce488dd43988124"),

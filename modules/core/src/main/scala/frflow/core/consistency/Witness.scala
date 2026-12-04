@@ -5,8 +5,7 @@ import frflow.core.name.{NodeId, SymbolName}
 /** How an open value of a group gets a meaning under which the group's statements hold (owner §15, §18). */
 enum Witness:
   /** `∀ xs, s(xs) = e` in a statement of the group, `e` mentioning nothing open: `fun xs => e`, of which the
-    * statement holds by `rfl` (`granted(held, request) === held.forall(b => noOverlap(b, request))`; auth's
-    * `authorized(u, p) === grants.contains(Grant(u, p))`).
+    * statement holds by `rfl` (`granted(held, request) === held.forall(b => noOverlap(b, request))`).
     */
   case Equation(symbol: SymbolName, from: NodeId, picked: Picked)
   /** `∀ xs, s(xs) ≤ e` (or `<`, `≥`, `>`): the bound itself, or one past a strict one. */

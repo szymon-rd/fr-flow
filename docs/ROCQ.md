@@ -86,16 +86,13 @@ rule).
 ## Where the examples stand
 
 What `frflow check` gives of each example, from cold, with Rocq 9.3 (`sbt rocqTest` asserts it:
-`LinksRocqSuite`, `PaymentsRocqSuite`, `AuthPortSuite`):
+`LinksRocqSuite`, `PaymentsRocqSuite`):
 
 - `examples/links`: everything. Its seven claims are stated over the class's code as it runs
   ([LIFTED.md](LIFTED.md), "A claim proven of the code as it runs") and proven by the proof files in
   `examples/links/rocq/Proofs/Shortener`: `Lemmas.v` goes through each method's code once and says which function
   it computes, and each claim's file is a few lines over that function. `removeChangesOnlyThatCode` is also proven
   from its two parts. The two conditions are shown possible, and the three examples are shown by running the code.
-- `examples/auth`: its nine claims are proven, each node from its parts by its proof file
-  (`examples/auth/rocq/Proofs/Auth`), and the consistency groups; the one condition FrFlow finds no values for
-  (`grantLetsIn`'s) is shown possible of the values `Proofs/Auth/Whole.v` gives.
 - `examples/payments`: everything. Of its 29 claims, the 24 about members (of the card limits, the ledger, the
   offsets and the three handlers) are stated over the classes' code as it runs and proven by proof files
   (`examples/payments/rocq/Proofs/Payments`). `Lemmas.v` goes through each method's code once; a handler's goes

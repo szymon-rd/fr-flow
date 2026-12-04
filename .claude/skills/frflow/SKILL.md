@@ -200,7 +200,7 @@ And from the others:
 
 ```scala
 val inMemorySessions = Node.design("One process decides every request, from the sessions and grants it holds " +
-  "in memory.")("src/main/scala/auth/Server.scala")                                       // auth
+  "in memory.")("src/main/scala/auth/Server.scala")
 val bookingsEndAfterStart = Node.assumption("Every booking ends after it starts.")(
   always[Booking](b => b.start < b.end))
 ```
@@ -281,7 +281,7 @@ whose type has a contract last in a `forall`.
 Plain Scala given with `defineTested`, each listed in the model:
 
 ```scala
-admit.defineTested(env => SessionStore(env(grants), env(sessions)).decide)                           // auth
+admit.defineTested(env => SessionStore(env(grants), env(sessions)).decide)
 ```
 
 The test's property is the claim's own formula; its cases are drawn from the generators given for the types
