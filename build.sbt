@@ -33,9 +33,8 @@ addCommandAlias("testAll", "; test; Rocq/test")
 addCommandAlias("frflowInit", "cli/runMain frflow.cli.Init")
 addCommandAlias("frflowInitAgent", "agent/runMain frflow.agent.Init")
 
-// The modules (docs/redesign/ARCHITECTURE.md, section 5): each `module(name, libraries*)` under modules/<name>/, sbt
-// id `<name>` (but `evaluation`, below), package `frflow.<name>`, its warnings errors. The module graph is written
-// here only (section 11).
+// The modules: each `module(name, libraries*)` under modules/<name>/, sbt id `<name>` (but `evaluation`, below),
+// package `frflow.<name>`, its warnings errors. The module graph is written here only.
 val strict = Seq("-Wunused:all", "-Wnonunit-statement", "-Wvalue-discard")
 def module(name: String, libraries: ModuleID*) = Project(name, file(s"modules/$name"))
   .configs(RocqTest).settings(rocqTagged)

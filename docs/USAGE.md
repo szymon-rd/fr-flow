@@ -1,8 +1,7 @@
 # Using FrFlow
 
 The reference for the DSL, the command line and what it checks. The [README](../README.md) explains the idea;
-[DAG.md](DAG.md) is the design of the graph; [redesign/ARCHITECTURE.md](redesign/ARCHITECTURE.md) is the design
-record of the library, in full.
+[DAG.md](DAG.md) is the design of the graph.
 
 FrFlow is in two layers. [FrFlow (core)](#frflow-core) is the method and its tools: the graph, the proofs, the
 decisions, the CLI and the web view, used by a developer with no AI. [With an AI agent](#with-an-ai-agent) is a layer

@@ -38,7 +38,7 @@ whatever its size.
 ```
 
 Examples, from the audit of the library before the rebuild (its modules were
-deleted in step 14; `docs/redesign/` records how each was resolved):
+deleted since):
 
 ```
 [H] modules/model/src/main/scala/frflow/node/Node.scala:14 D1 — 24 fields for six kinds, 20 optional or defaulted; `kind` decides which are set → enum Node with a case per kind and a shared Statement

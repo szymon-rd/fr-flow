@@ -8,7 +8,7 @@ import scala.compiletime.constValueTuple
 import scala.deriving.Mirror
 import scala.jdk.CollectionConverters.*
 
-/** The rules that keep the modules apart (ARCHITECTURE.md, section 11, rules 2 and 9), read off every module's
+/** The rules that keep the modules apart, and the owner's concepts the only ones (owner §15), read off every module's
   * sources and `project/architecture.conf`: what a module names of another, what an example names of FrFlow (only
   * the facade, and an app the front ends' entry points), package cycles, one package clause a
   * file, `private[frflow]`, `ThreadLocal`, effects, IO, randomness and the environment in the pure modules, locks

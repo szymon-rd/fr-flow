@@ -7,7 +7,7 @@ when every budget is met). `--write-baseline` records today's violations.
 The exceptions are the scala-fp skill's (its "Size budgets"), each read off the code, none listed by name:
 - a def that is one `match` whose cases are at most two lines each may be longer than 20 lines;
 - an `apply` in an extension on a `Declaration`'s, a `Definition`'s, a failing Definition's (`Fails`) or a `stated`
-  define's (`Stated`) function type, taking one parameter per input of that type (ARCHITECTURE.md section 11, rule 4), may take more than four;
+  define's (`Stated`) function type, taking one parameter per input of that type, may take more than four;
 - the facade package `frflow` (`modules/eval/src/main/scala/frflow`) may hold fewer than three files;
 - an example's app and tests (`examples/NAME/app/src/…`, `examples/NAME/src/test/…`) may hold fewer than three
   files a package: they are its model's package (`links`), which the layout splits across the example's projects.

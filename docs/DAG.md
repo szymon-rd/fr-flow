@@ -1,9 +1,8 @@
 # FrFlow on a DAG of refinements: the design
 
-This file is the design every change follows, in brief; [redesign/ARCHITECTURE.md](redesign/ARCHITECTURE.md) is the
-full record, and [redesign/owner-decisions.md](redesign/owner-decisions.md) the owner's decisions it applies (§n
-below). Where code and these disagree, they win; a change that needs to depart from them says so in its commit message
-and in them.
+This file is the design every change follows, in brief; [DECISIONS.md](DECISIONS.md) holds the owner's decisions
+it applies (§n below). Where code and these disagree, they win; a change that needs to depart from them says so
+in its commit message and in them.
 
 ## 0. Principles
 

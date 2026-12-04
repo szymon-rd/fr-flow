@@ -6,8 +6,8 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-/** Front ends depend on the API without seeing the shell (ARCHITECTURE.md, section 5: they see `api.view` and
-  * `api.node` values only): no file they can reach (the algebras, `FrFlowApi`, the views) names a type of `project`,
+/** Front ends depend on the API without seeing the shell (they see `api.view` and `api.node` values only): no
+  * file they can reach (the algebras, `FrFlowApi`, the views) names a type of `project`,
   * `proof`, `testing` or `wire`, and no public member of one of their types has such a type in its signature; what
   * derives the views and interprets the algebras (`api.derive`, `api.shell`) is `private[api]` throughout, so a
   * front end cannot name it.

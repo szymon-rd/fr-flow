@@ -352,5 +352,4 @@ FrFlow's own suites test them whole (`sbt rocqTest`).
 - [docs/CODE.md](docs/CODE.md) specifies the form Scala read from TASTy has in the prover, for a class given
   as code and for a model about an execution of code: one statement per unit of code, as data, and the step function that runs it; the machine,
   the tests against the JVM, and the limits.
-- [docs/redesign/](docs/redesign/ARCHITECTURE.md) is the design record of the library as it was rebuilt, and the
-  owner's decisions the sources cite.
+- [docs/DECISIONS.md](docs/DECISIONS.md) holds the owner's decisions the sources cite ("owner §n").

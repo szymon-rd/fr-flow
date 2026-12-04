@@ -135,8 +135,7 @@ the change satisfies, and what was deleted.
 ## Worked plan: `Node`
 
 A worked example from the library before the rebuild (deleted in step 14): the
-plan the rebuild started from. `docs/redesign/ARCHITECTURE.md` records what was
-built.
+plan the rebuild started from.
 
 **Findings it resolves.** `Node` (`modules/model/src/main/scala/frflow/node/Node.scala`)
 has 24 fields for six kinds (D1). `kind` and `isInvariant` say the same thing
