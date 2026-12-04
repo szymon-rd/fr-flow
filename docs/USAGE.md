@@ -182,7 +182,7 @@ val bookingsEndAfterStart = Node.assumption("Every booking ends after it starts.
 members (a `caps.Mutable` when a member changes it, a plain trait when none does), `Declaration[Trait]("…")` typed
 by them (`limits.authorise(p).result`, `.after`, `.in(state)`,
 `.steps`, `.amongOthers(run => …)`), claims on that word, and its Definition `limits.define(lifted[Class])`,
-the class that implements it, compiled from its TASTy as the model is built, which Rocq proves meets them
+the class that implements it, read from its TASTy as the model is built, which Rocq proves meets them
 ([the link shortener](../examples/links/README.md), [LIFTED.md](LIFTED.md) "A structure: a value with members").
 
 **Values from outside.** Statements are about values, never about a function's inputs. What comes from outside has a
@@ -309,7 +309,7 @@ lists the decisions below it that it acts on, and the developer marks those it m
 
 Trusted: the assumptions and the design decisions the developer accepted; FrFlow's reading of the code and its
 translation to Rocq, which are tested and not proven (by the examples, and by FrFlow's own suite, which runs classes
-on the JVM against the terms and the Rocq read from them: [LIFTED.md](LIFTED.md)). Not
+on the JVM against the Rocq read from them: [LIFTED.md](LIFTED.md)). Not
 modelled: liveness ("eventually"), time, values inside a map, a set or a function reached by an `always[T]`
 (refused).
 

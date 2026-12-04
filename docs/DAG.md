@@ -23,10 +23,10 @@ and in them.
 5. **Proofs are central.** Every step is a Rocq theorem; the code at the leaves is proven where it is written in the
    DSL; what is trusted is a named, visible list of assumptions. Nothing is
    checked when the code runs (§2): FrFlow is for strict static guarantees before production.
-   A departure: a class of plain Scala (`lifted[Class]`) is proven too, as the terms compiled from it
-   ([LIFTED.md](LIFTED.md) says what holds the Scala to those terms). It adds no concept: the class is a
-   Definition, and a type's contract (`FrSpec`) is an `always[T]` a node states. With it, a method that changes a structure is read as a function of the
-   structure's state, and among other calls as a function of a schedule too; what the reading takes for granted
+   A departure: a class of plain Scala (`lifted[Class]`) is proven too, as the code read from its TASTy
+   ([LIFTED.md](LIFTED.md) says how the code is read and what a claim on it means). It adds no concept: the class is a
+   Definition, and a type's contract (`FrSpec`) is an `always[T]` a node states. With it, a method that changes a structure is stated as a function of the
+   structure's state, and among other calls over the runs of its code in which the others move before each step; what the reading takes for granted
    (a store's member is one step) is said by design nodes. A value with members (a structure: a service whole) is a word too: a Declaration of a trait's type,
    its members called in claims, the class that implements the trait its Definition; a claim on it is said of the
    structure in every state. A second:
@@ -60,7 +60,7 @@ Three kinds of nodes, two kinds of values, two quantifiers (§15); nothing else,
 ## 1. Vocabulary
 
 - A domain type is a case class or an enum deriving `RocqType`: a `Record` or an `Inductive` in Rocq. One deriving
-  `FrSpec` instead is the same, with a contract a node may state, and can be a value of a class that is compiled.
+  `FrSpec` instead is the same, with a contract a node may state, and can be a value of a class that is read.
 - A word gets its meaning once: from a Definition of it listed in the FrModel (`d.define`,
   `d.defineValue`, `d.provided`), or on the spot (`define`).
   `check` refuses one defined twice, and code that reaches a word only statements read.

@@ -13,14 +13,21 @@ final class OnJvm(cls: Class[?], structure: String, fields: List[String]):
     * names it.
     */
   def call(method: Method)(given_ : List[Any]): Any =
-    val was = given_.head match
-      case held: Held => held
-      case made       => Held(structure, fields.map(StructureType.read(made, _)))(Shape(cls, fields))
+    val was = held(given_.head)
     val made = OnJvm.made(was)
-    val gave = unwrapped(found(method.name, given_.size - 1).invoke(made, given_.tail.map(OnJvm.boxed)*))
+    val gave = invoke(method, made, given_.tail)
     method.effect match
       case Effect.Asks    => gave
       case Effect.Changes => (gave, OnJvm.heldAs(was, made))
+
+  /** A state as it is held: itself, or an object of the class taken apart. */
+  def held(state: Any): Held = state match
+    case held: Held => held
+    case made       => Held(structure, fields.map(StructureType.read(made, _)))(Shape(cls, fields))
+
+  /** The method called on an object of the class. */
+  def invoke(method: Method, on: Any, inputs: List[Any]): Any =
+    unwrapped(found(method.name, inputs.size).invoke(on, inputs.map(OnJvm.boxed)*))
 
   private def found(name: String, inputs: Int): java.lang.reflect.Method =
     val method = cls.getMethods.find(m => m.getName == name && m.getParameterCount == inputs).getOrElse(
@@ -38,13 +45,18 @@ object OnJvm:
     * an object made the same way. A value that is no state is itself.
     */
   def made(value: Any): Any = value match
-    case held: Held =>
-      val (of, values) = (held.shape.cls, held.fields.map(made))
-      val constructor = of.getDeclaredConstructors.find(_.getParameterCount == values.size).getOrElse(
-        throw UnsupportedOperationException(s"${of.getName} has no constructor of ${values.size} inputs"))
-      constructor.setAccessible(true)
-      constructor.newInstance(values.map(boxed)*)
+    case held: Held => constructed(held.shape.cls, held.fields.map(made))
     case other      => other
+
+  /** An object of `cls`, its constructor given `values`. */
+  def constructed(cls: Class[?], values: List[Any]): Any = constructor(cls, values.size).newInstance(values.map(boxed)*)
+
+  /** The constructor of `cls` that takes `inputs` values. */
+  def constructor(cls: Class[?], inputs: Int): java.lang.reflect.Constructor[?] =
+    val found = cls.getDeclaredConstructors.find(_.getParameterCount == inputs).getOrElse(
+      throw UnsupportedOperationException(s"${cls.getName} has no constructor of $inputs inputs"))
+    found.setAccessible(true)
+    found
 
   /** The state an object is in, as `was` was held: its fields read, a structure it holds read the same way. */
   def heldAs(was: Any, made: Any): Any = was match

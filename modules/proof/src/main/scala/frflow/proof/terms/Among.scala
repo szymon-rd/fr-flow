@@ -28,7 +28,7 @@ object Among:
   private def method(t: Theory, s: SymbolName): Option[Option[Method]] =
     t.code.attached.get(s).map(_.code).collect {
       case Code.Computed(m, _, _, _)             => Some(m)
-      case Code.Proven(_) | Code.Among(_, _) => None
+      case Code.Proven(_) | Code.Among(_, _) | Code.Scheduled(_, _) => None
     }
 
   /** Every such word among `ss`. */

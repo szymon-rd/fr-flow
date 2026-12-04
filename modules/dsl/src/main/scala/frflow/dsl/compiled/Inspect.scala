@@ -11,8 +11,8 @@ import scala.util.control.NonFatal
 
 /** The TASTy of a compiled class, opened: the compiler writes a `.tasty` file beside each class file, holding
   * the class as it was typed, bodies included. `Inspect` reads the files of the place a class was loaded from (a
-  * directory of classes, or a jar) and gives the compiler (`Compiler`) their trees. Nothing is compiled or run:
-  * the trees are read, and the terms built from them.
+  * directory of classes, or a jar) and gives their trees to what reads them (`steps.ClassCode`, `source`).
+  * Nothing is compiled or run: the trees are read.
   */
 object Inspect:
   /** What `reading` makes of the TASTy `cls` was compiled into; Scala it does not read is a `NotRead`. */

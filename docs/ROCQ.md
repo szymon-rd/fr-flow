@@ -63,6 +63,39 @@ a class and a constant is named by its whole path. Axioms a proof may rest on: `
 `constructive_definite_description` (the classical `if`), and, where two propositions or two functions are
 proven equal, `propositional_extensionality` and `functional_extensionality_dep`.
 
+### A statement's terms, in final form
+
+A statement is written with the DSL as a term, and from the term to Rocq's text there is one way a stage is
+written: an algebra (a trait of operations over an abstract carrier) and its interpreters. Nothing in between
+is a tree that a later stage takes apart.
+
+```text
+Final[A] = [T[_]] => Sym[T] => T[A]          a statement's term, read by every interpreter of `Sym`
+  ├── Evaluate            T[A] = Run[A]                 its value (examples)
+  ├── ToExpr              T[A] = Int => Expr            its initial form, for the analyses that need one
+  ├── Projected, Decided, Joined                        Final => Final, each a `Forward` (`fwd`, `bwd`)
+  └── ProverTerm[E]       T[A] = Scope => E             written for the prover into any `Syntax[E]`
+                                  │
+Syntax[E]                         ▼                     the prover's syntax, one operation for each form
+  ├── Tree                E = LExpr                     the form a generated module is kept in
+  ├── RocqSyntax          E = RocqTerm                  Rocq's text
+  ├── Notation            E = String                    the text a node's content is signed in
+  ├── Mentions, Identifiers, Params, Assumed            what a term names, binds, assumes
+  └── Shapes[E]           E = Shaped[E]                 any of these, each term kept with what it is
+```
+
+What a stage asks of a term it has written, the term carries: an optimization reads whether a term is a pair
+just made or a truth value written out; the prover's interpreter reads whether a term is a call it can add an
+input to. Each keeps that beside its result (`fwd` puts a term in with nothing known, `bwd` takes it out:
+`core.term.optimize`; `Seen[E]` for the prover's syntax). So the lowering is one for every `E`:
+`SyntaxLawsSuite` writes each generated term straight into the notation and gets the text of its tree.
+
+The tree `LExpr` is the syntax's initial form: one interpreter among the others (`Tree`), read by any of them
+(`into`). A generated module is kept in it because several read it at different times: Rocq's printer, the
+content's printer, the imports, the audit.
+
+Code read from a class is not a term: it is data in A-normal form ([CODE.md](CODE.md)).
+
 ## A project's Rocq
 
 ```

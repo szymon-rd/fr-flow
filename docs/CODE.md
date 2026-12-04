@@ -13,8 +13,9 @@ about an execution of code ([EXECUTIONS.md](EXECUTIONS.md)), and what that form 
 - Sections 11 to 13 list the generated files, the tests and the limits.
 - Section 14 lists work that is designed and not implemented, or implemented in part.
 
-Code whose statements are about values and not about an execution (`lifted[Class]`, [LIFTED.md](LIFTED.md))
-uses a different representation, which this document does not cover.
+A class given as a structure's code (`lifted[Class]`, [LIFTED.md](LIFTED.md)) is read into the same form and
+run by the same step function: a claim on one of its members is a statement about what the member's method
+computes (section 10). LIFTED.md specifies that use.
 
 ## 2. Terms
 

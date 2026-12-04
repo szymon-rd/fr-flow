@@ -113,7 +113,8 @@ val noStepMakesMoney = Node.claim("No step of handling a payment makes money or 
   they left there. `run.others` is what they did, so a claim can say what it takes of them (`neverCommitsAhead`:
   they leave a payment decided as it was, and posted if it was). These claims are proven of the classes' code as
   it runs ([docs/LIFTED.md](../../docs/LIFTED.md), "A call among other callers"). `call.among(between)` is a
-  call under one schedule, for an example.
+  call under one schedule, for an example: the class runs it on the JVM, the others' doings put between its
+  steps.
 - What a call takes of the others, each of its own steps grants (`everyStepLeavesOthersUndisturbed`): so it holds
   among calls of the same structure.
 
@@ -146,8 +147,9 @@ over the shared lemmas of `Lemmas.v`, which go through each method's code once. 
 (`Admitted`) or rests on anything but classical logic and extensionality (`docs/ROCQ.md`). Each of the 15
 conditions the claims are stated under is shown possible, two of them of values
 `rocq/Proofs/Payments/Whole.v` gives (a condition said inside `amongOthers` is not among them: it is said of
-runs of the code, and no run is exhibited for it), and Rocq shows each of the eight examples by running the
-handler's code on the values it gives.
+runs of the code, and no run is exhibited for it). The eight examples hold when the classes run them on the
+JVM. Rocq shows five of them by running the handler's code on the values they give; the three about one
+schedule of other calls (`call.among`, `call.steps`) are run on the JVM alone.
 
 Two statements are trusted and marked as design decisions in the model, for the developer to accept or reject:
 `deliveryIsAtLeastOnce`, that the log delivers every payment, in order from the committed position, and again
@@ -216,8 +218,7 @@ accepted: deciding them is the developer's, with their signing key.
   own (`EagerHandler`, `HastyHandler`) where plain Scala would have them implement `PaymentHandler`.
 - **Amounts, days and offsets are plain numbers.** Only ids have types of their own; the reader does not yet read
   arithmetic on an opaque type.
-- **A class FrFlow cannot read** cannot be given for a structure; nor is the classes' Scala tested against the
-  terms read from them on generated cases.
+- **A class FrFlow cannot read** cannot be given for a structure.
 - **A member no claim mentions** has its code, and nothing is proven of it.
 - **The breaking schedules are written by hand.** Rocq proves or does not; nothing searches for the schedule.
 - **One kind of event, one payment per call, a daily limit.** No refunds, no batches (the reader has no loops), no

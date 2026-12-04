@@ -2,6 +2,7 @@ package frflow.proof.whole
 
 import cats.data.NonEmptyList
 import frflow.core.analysis.resolution.{Constrained, Resolved}
+import frflow.core.code.Code
 import frflow.core.consistency.Consistency
 import frflow.core.example.Example
 import frflow.core.expr.Exprs
@@ -14,7 +15,8 @@ import frflow.proof.obligation.{Discharge, Hyp, Obligation, ObligationName, Prop
   * read computes stays as it is stated, taken to be what the method computes, and is replaced through its model
   * lemma where each such member has one (`Modelled`, `lemmas`); where one has none the example is not tried, and
   * shows "not shown" (`Discharge.Untried`): nothing FrFlow has decides it, and Rocq takes a minute to give up
-  * on each. Tried within a budget: an example
+  * on each. Nor is an example about a member run among the calls one schedule gives (`Code.Scheduled`), which
+  * only the run of the class says. Tried within a budget: an example
   * the claims do not decide is reported, and nothing else depends on it. An example giving values to provided
   * Definitions is checked against the code only (its values as hypotheses: not planned). The statements at the
   * bottom come first: what the code is held to, in its own terms (`grantWhenNoOverlap` before `grantWhenFree`, which
@@ -46,10 +48,15 @@ object ExampleGoals:
     def underClaims(fact: Prop) = Modelled.over(computed, about,
       NonEmptyList.fromList(hyps).fold(fact)(hs => Prop.Implies(Hyp.parts(hs.toList), fact)))
     val fact = Prop.Formula(e.fact, Stands.of(r, about) -- computed)
-    val tried = if Modelled.missing(computed, lemmas).nonEmpty then Discharge.Untried
+    val tried = if Modelled.missing(computed, lemmas).nonEmpty || scheduled(r, about) then Discharge.Untried
       else Modelled.by(computed, lemmas, Discharge.Attempt(Heartbeats))
     List(
       Obligation(ObligationName.Example(e.of, e.at), underClaims(fact), tried,
         s"${e.name}: what the claims say gives it."),
       Obligation(ObligationName.ExampleOpposite(e.of, e.at), underClaims(Prop.Not(fact)), tried,
         s"${e.name}: what the claims say contradicts it."))
+
+  private def scheduled(r: Resolved, about: List[SymbolName]): Boolean =
+    about.exists(s => r.theory.code.attached.get(s).exists(_.code match
+      case Code.Scheduled(_, _) => true
+      case _                    => false))

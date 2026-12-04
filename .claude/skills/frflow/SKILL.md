@@ -146,7 +146,7 @@ them.
   `Declaration[Trait]("…")` typed by its members: `bookings.book(request).result` is what a call gives,
   `bookings.booked.in(bookings.book(request).after)` a member read after it, `bookings.current` the structure as it
   stands. A claim on a structure holds of it in every state, so state an invariant as what each call keeps. Its
-  Definition is the class that implements the trait, `bookings.define(lifted[StoredBookings])`, compiled from its
+  Definition is the class that implements the trait, `bookings.define(lifted[StoredBookings])`, read from its
   TASTy and proven. "Eventually" cannot be stated. What calls say of each other has shorthands, each built of `.in`
   and `.after`: `q.following(c)` is `q.in(c.after)`, `c.again` is `c.in(c.after)`, `c.andThen(r => d(r))` is
   `d(c).in(c.after)`, `c.changesNothing` is `c.after` equal to the state `c` is made on, `q.unchangedBy(c)` is
@@ -253,7 +253,7 @@ extends `caps.Mutable`, with what changes it marked `update`, in a file with cap
 none does, a plain trait that is not sealed, its members over domain types; in the trait's companion `val limits = Declaration[CardLimits]("…")` and the claims,
 through the members (`limits.authorise(p).result`, `.after`, `limits.decided(id).in(state)`, `limits.current`); a
 class that implements the trait; and in the model its Definition, `limits.define(lifted[RecordedLimits])`, which
-compiles the class from its TASTy when the model is built (Scala it does not read is a `NotRead` then, with the
+reads the class from its TASTy when the model is built (a type it does not read is a `NotRead` then, with the
 file and line; the project names `scala3-tasty-inspector` as a dependency). A class
 made of structures is given their words (`lifted[StreamPaymentHandler](limits, ledger, offsets)`) and is proven
 from the claims on them, so wire those claims under its own with `.refines`; in a member that changes the class,

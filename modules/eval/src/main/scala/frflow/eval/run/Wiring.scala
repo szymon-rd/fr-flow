@@ -36,6 +36,8 @@ final class Wiring(semantics: Semantics, t: Theory):
     case Code.Provided | Code.Executing(_) | Code.Among(_, _) => None
     case Code.Computed(_, _, _, call)                         =>
       typeOf(d).collect { case Ty.FnOf(ins, _) => called(ins.size, call) }
+    case Code.Scheduled(_, call)                              =>
+      typeOf(d).collect { case Ty.FnOf(ins, _) => called(ins.size, call) }
     case other          => other.proven.flatMap(t.vocabulary.define).map(x => proven(x.written))
 
   /** A member run by its class on the JVM, as a function of the state and the inputs. */

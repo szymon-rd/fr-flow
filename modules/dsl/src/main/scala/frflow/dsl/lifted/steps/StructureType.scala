@@ -76,3 +76,9 @@ object StructureType:
     val f = of.getClass.getDeclaredField(field)
     f.setAccessible(true)
     f.get(of)
+
+  /** The same field, written: what another call left there (`Scheduled`). */
+  def write(of: Any, field: String, value: Any): Unit =
+    val f = of.getClass.getDeclaredField(field)
+    f.setAccessible(true)
+    f.set(of, value)

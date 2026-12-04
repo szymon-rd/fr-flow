@@ -160,20 +160,22 @@ class LinksExamples extends FrFlowExamples(links):
 
 ### From a class to a proof
 
-`lifted[RetiringLinks]` is an ordinary call that runs when the model is built. It is a compiler, with no macro
-and no second Scala compilation in it:
+`lifted[RetiringLinks]` is an ordinary call that runs when the model is built, with no macro and no second
+Scala compilation in it:
 
 1. The Scala compiler writes, beside each class file, a `.tasty` file: the class as it was typed, bodies included.
-2. FrFlow opens that file, walks each member's tree and builds the member's term: a function of the class's state
-   (a record of its constructor's fields) and the member's inputs, which gives its result and, of an `update`
-   member, the state after it. Scala it does not read is refused, with the file and line.
-3. The prover's printer prints each term as a definition, and the prover shows it meets each claim that names the
-   member.
+2. FrFlow reads that file, and those of the classes its code names, and puts each method into A-normal form:
+   data the prover is given, with a step function that runs it ([docs/CODE.md](docs/CODE.md)). It also reads the
+   class's shape: its state (a record of its constructor's fields) and each member's method. A type it has no
+   reading of is refused, with the file and line.
+3. A claim that names a member is asked, in the prover, of every function the member's method computes: a
+   function of the class's state and the member's inputs, which gives its result and, of an `update` member,
+   the state after it. An example is evaluated by calling the class itself on the JVM.
 
 A claim holds of the structure in every state, not only in those the class reaches from an empty one, so the class
 must be right in all of them: a new code is a number above every code given and every code removed, not a counter
 a state could hold below a code already given. A class that holds other services is proven from the claims on
-them, not from their classes, and a claim can say what holds of every step of an `update` member among other
+them, said of the classes the model gives for them, and a claim can say what holds of every step of an `update` member among other
 callers (`amongOthers`), who may act before each step ([docs/LIFTED.md](docs/LIFTED.md)).
 
 Rocq proves all seven claims of the example, each from a short proof by hand over shared lemmas on lists
@@ -222,7 +224,7 @@ Statements are about two kinds of values:
 |---|---|---|
 | Declaration | `Declaration[A](means)` | a word of the model: what statements speak of and code calls. One nothing defines is known only by what the statements say of it |
 | Structure | `Declaration[Trait](means)`, of a trait of the developer's | a value with members: a service, a store. Its members are called on terms as the trait declares them: `shortener.shorten(u).result` is what the call gives, `.after` the structure after it, `.in(state)` the same from a given state, `shortener.current` the structure as it stands, `.following(c)`, `.andThen`, `.isIdempotent` and the like what calls say of each other, `.amongOthers(run => …)` every step of the call among other calls. A claim on a class that holds it asks it as the holder has it: `shortener.resolve(c).following(service.shortenAndLog(u))`, of a service holding the shortener |
-| Definition | `d.define(…)` of a Declaration, listed in the model beside the nodes; or `define { … }`, declared and defined at once | a Declaration with a meaning, such as `shortener`: a class that implements a structure's trait (`d.define(lifted[Class])`, compiled from its TASTy and proven), a `define` (`d.define`, proven), or a value (`d.defineValue`, `d.provided`) |
+| Definition | `d.define(…)` of a Declaration, listed in the model beside the nodes; or `define { … }`, declared and defined at once | a Declaration with a meaning, such as `shortener`: a class that implements a structure's trait (`d.define(lifted[Class])`, read from its TASTy and proven), a `define` (`d.define`, proven), or a value (`d.defineValue`, `d.provided`) |
 
 They use two quantifiers: `forall`, every possible value, and `always`, every value of a type the code FrFlow covers
 can produce (`always[T](x => …)`). A claim on a structure is said of the structure in every state.
@@ -235,9 +237,9 @@ statement can refine several others, and there can be several roots, so the stat
 The code at the bottom of the graph is in one of two states, and `status` reports which:
 
 - **Proven** code is one of two things. A class that implements a structure's trait, lifted by its type
-  (`shortener.define(lifted[RetiringLinks])`): it is compiled from its TASTy as the model is built, and each member is
+  (`shortener.define(lifted[RetiringLinks])`): it is read from its TASTy as the model is built, and each member is
   proven to meet every claim on it, alone and among other calls. Or a `define` written in the DSL.
-  [docs/LIFTED.md](docs/LIFTED.md) lists the Scala that is read.
+  [docs/LIFTED.md](docs/LIFTED.md) says what is read.
 - **Assumed** code is known only by the assumptions about it, such as an outside system's API: Rocq takes them as
   given. A structure with no class is known
   the same way (`pricing.provided`); a model that holds one is valid, and the prover does not build it yet.
@@ -343,13 +345,12 @@ FrFlow's own suites test them whole (`sbt rocqTest`).
 - [docs/USAGE.md](docs/USAGE.md) describes the DSL, the commands, their output and exit codes, what Rocq proves, the
   warnings, the web view and the modules.
 - [docs/DAG.md](docs/DAG.md) describes the design of the refinement graph.
-- [docs/LIFTED.md](docs/LIFTED.md) describes plain Scala compiled into the model (`lifted[Class]`, `FrSpec`,
-  structures): what is read, what holds the Scala and the term to one meaning, and what is not built
-  yet.
+- [docs/LIFTED.md](docs/LIFTED.md) describes a class of plain Scala given as code (`lifted[Class]`, `FrSpec`,
+  structures): what is read, what a claim on a member means in Rocq and on the JVM, and what is not built yet.
 - [docs/ROCQ.md](docs/ROCQ.md) describes the prover: how a model reads in Rocq, how a check runs it, what is
   proven of the examples, and what is left.
-- [docs/CODE.md](docs/CODE.md) specifies the form compiled Scala has in the prover for a model about an
-  execution of code: one statement per unit of code, as data, and the step function that runs it; the machine,
+- [docs/CODE.md](docs/CODE.md) specifies the form Scala read from TASTy has in the prover, for a class given
+  as code and for a model about an execution of code: one statement per unit of code, as data, and the step function that runs it; the machine,
   the tests against the JVM, and the limits.
 - [docs/redesign/](docs/redesign/ARCHITECTURE.md) is the design record of the library as it was rebuilt, and the
   owner's decisions the sources cite.

@@ -39,7 +39,9 @@ final case class Method(owner: String, name: String, signature: String, effect: 
   * the code runs (bound by examples, passed in production), an execution of code read from its TASTy
   * (`Executing`: every statement about it is stated of an execution of that code, and Rocq says what that is), or
   * what holds of every call of a member made among other calls (`Among`: the member's word, and the words of the
-  * members a call of which is one of its steps).
+  * members a call of which is one of its steps), or a member run among the calls one schedule gives
+  * (`Scheduled`: the class's own method, run on the JVM with the others' doings put between its steps; what an
+  * example about one interleaving is judged by, and nothing in Rocq says what it gives).
   */
 enum Code:
   case Proven(define: DefName)
@@ -48,6 +50,7 @@ enum Code:
   case Provided
   case Executing(units: List[ReadUnit])
   case Among(member: SymbolName, steps: List[SymbolName])
+  case Scheduled(member: SymbolName, onJvm: List[Any] => Any)
 
   /** The define that says what it gives, if any. */
   def proven: Option[DefName] = this match

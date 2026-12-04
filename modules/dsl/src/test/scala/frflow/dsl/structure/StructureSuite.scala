@@ -63,12 +63,15 @@ import scala.annotation.experimental
 
   test("a member is its method of the code read, run by the class") {
     val read = ClassSyntax.compiled(lifted[Unread.Looping])
-    assertEquals(read.code.keySet, Set.empty[String])
     val (upTo, calls) = read.ran.methods("upTo")
     assertEquals((upTo.name, upTo.effect, calls), ("upTo", Effect.Changes, Nil))
     val shape = StructureType.Shape(classOf[Unread.Looping], List("at"))
     assertEquals(read.ran.onJvm(upTo)(List(StructureType.Held("Counter", List(BigInt(1)))(shape), BigInt(3))),
       (BigInt(3), StructureType.Held("Counter", List(BigInt(3)))(shape)))
+    val (was, left) = (StructureType.Held("Counter", List(BigInt(1)))(shape),
+      StructureType.Held("Counter", List(BigInt(3)))(shape))
+    assertEquals(read.ran.scheduled(upTo)(List(was, Map.empty[BigInt, Any], BigInt(3))),
+      ((BigInt(3), left), (List((was, left)), Nil)), "a class that holds no structure takes one step")
   }
 
   test("a trait no member changes, no `caps.Mutable`, is declared, lifted and held as any structure") {
